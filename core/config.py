@@ -73,6 +73,12 @@ def default_config() -> dict[str, Any]:
                 "color": "#888888",
                 "size": 9,
             },
+            "context_window": {
+                "rectangle_opacity": 0.35,
+                "rectangle_thickness": 1,
+                "button_size": 9,
+                "button_opacity": 0.8,
+            },
         },
     }
 

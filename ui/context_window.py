@@ -23,6 +23,28 @@ from ui.styles import (
 )
 
 
+def hex_to_rgb(hex_str: str, default: tuple[int, int, int] = (255, 255, 255)) -> tuple[int, int, int]:
+    h = str(hex_str).strip().lstrip("#")
+    if len(h) == 3:
+        h = "".join(c * 2 for c in h)
+    if len(h) == 6:
+        try:
+            return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+        except ValueError:
+            pass
+    return default
+
+
+def blend_colors(bg_hex: str, fg_hex: str, opacity: float) -> str:
+    alpha = max(0.0, min(float(opacity), 1.0))
+    bg_r, bg_g, bg_b = hex_to_rgb(bg_hex, (255, 255, 255))
+    fg_r, fg_g, fg_b = hex_to_rgb(fg_hex, (0, 0, 0))
+    r = int(bg_r * (1.0 - alpha) + fg_r * alpha)
+    g = int(bg_g * (1.0 - alpha) + fg_g * alpha)
+    b = int(bg_b * (1.0 - alpha) + fg_b * alpha)
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
 class ContextWindow:
     def __init__(self, parent: tk.Tk, ui_cfg: dict[str, Any]):
         self.parent = parent
@@ -88,6 +110,7 @@ class ContextWindow:
         self.top = tk.Toplevel(self.parent)
         self.top.title("AI Context")
 
+        # 1. Overall window geometry and position identical to OverlayWindow
         win_size = self.ui_cfg.get("window_size", DEFAULT_WINDOW_SIZE)
         if isinstance(win_size, (list, tuple)) and len(win_size) == 2:
             try:
@@ -119,74 +142,131 @@ class ContextWindow:
         border_color = str(self.ui_cfg.get("border_color", DEFAULT_BORDER_COLOR))
         border_thickness = max(int(self.ui_cfg.get("border_thickness", DEFAULT_BORDER_THICKNESS)), 0)
 
-        # Outer border frame identical to list_frame in OverlayWindow
-        input_frame = tk.Frame(self.top, bg=border_color, highlightthickness=0, bd=0)
-        input_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=8)
+        # 2. Parse context_window configuration
+        cw_cfg = self.ui_cfg.get("context_window")
+        if not isinstance(cw_cfg, dict):
+            cw_cfg = {}
+
+        rect_opacity = float(cw_cfg.get("rectangle_opacity", cw_cfg.get("rectangle", {}).get("opacity", 0.35)))
+        rect_thickness = max(int(cw_cfg.get("rectangle_thickness", cw_cfg.get("rectangle", {}).get("thickness", 1))), 1)
+        btn_size = max(int(cw_cfg.get("button_size", cw_cfg.get("button", {}).get("size", 9))), 6)
+        btn_opacity = float(cw_cfg.get("button_opacity", cw_cfg.get("button", {}).get("opacity", 0.8)))
 
         logs_cfg = self.ui_cfg.get("logs", {})
         logs_size = int(logs_cfg.get("size", DEFAULT_LOG_SIZE))
         logs_text_color = str(logs_cfg.get("text_color", DEFAULT_LOG_TEXT_COLOR))
 
-        # Main text editing area (matches listbox styling and padding)
+        hint_cfg = self.ui_cfg.get("hint", {})
+        hint_color = str(hint_cfg.get("color", DEFAULT_HINT_COLOR))
+        hint_size = int(hint_cfg.get("size", DEFAULT_HINT_SIZE))
+
+        # Determine outline color blended with background
+        explicit_rect_color = cw_cfg.get("rectangle_color")
+        if explicit_rect_color:
+            rect_base = str(explicit_rect_color)
+        elif border_color.lower() != bg_color.lower():
+            rect_base = border_color
+        else:
+            rect_base = logs_text_color
+
+        rect_outline_color = blend_colors(bg_color, rect_base, rect_opacity)
+
+        # 3. Outer container frame (same padding as list_frame in OverlayWindow)
+        outer_container = tk.Frame(self.top, bg=border_color, highlightthickness=0, bd=0)
+        outer_container.pack(fill=tk.BOTH, expand=True, padx=10, pady=8)
+
+        inner_container = tk.Frame(outer_container, bg=bg_color, highlightthickness=0, bd=0)
+        inner_container.pack(fill=tk.BOTH, expand=True, padx=border_thickness, pady=border_thickness)
+
+        # 4. Text Area with rectangle outline
+        outline_frame = tk.Frame(
+            inner_container,
+            bg=bg_color,
+            highlightbackground=rect_outline_color,
+            highlightcolor=rect_outline_color,
+            highlightthickness=rect_thickness,
+            bd=0,
+        )
+        outline_frame.pack(fill=tk.BOTH, expand=True, pady=(0, 6))
+
         self.text_widget = tk.Text(
-            input_frame,
+            outline_frame,
             font=("Segoe UI", max(logs_size, 8)),
             bg=bg_color,
             fg=logs_text_color,
             insertbackground=logs_text_color,
             highlightthickness=0,
             bd=0,
-            selectbackground=border_color,
+            selectbackground=rect_outline_color,
             wrap="word",
+            padx=6,
+            pady=6,
         )
-        self.text_widget.pack(fill=tk.BOTH, expand=True, padx=border_thickness, pady=border_thickness)
+        self.text_widget.pack(fill=tk.BOTH, expand=True)
 
-        # Bottom hint bar with reset, apply, and shortcuts
-        hint_cfg = self.ui_cfg.get("hint", {})
-        hint_color = str(hint_cfg.get("color", DEFAULT_HINT_COLOR))
-        hint_size = int(hint_cfg.get("size", DEFAULT_HINT_SIZE))
+        # 5. Buttons row below text area
+        btn_bar = tk.Frame(inner_container, bg=bg_color)
+        btn_bar.pack(fill=tk.X, pady=(0, 2))
 
-        hint_frame = tk.Frame(self.top, bg=bg_color)
-        hint_frame.pack(fill=tk.X, padx=10, pady=(0, 6))
+        # Blended button colors based on button_opacity
+        btn_fg = blend_colors(bg_color, logs_text_color, btn_opacity)
+        btn_border = blend_colors(bg_color, logs_text_color, btn_opacity * 0.45)
 
-        # Left buttons: reset and apply
         btn_reset = tk.Button(
-            hint_frame,
+            btn_bar,
             text="reset",
-            font=("Segoe UI", max(hint_size, 7)),
+            font=("Segoe UI", btn_size),
             bg=bg_color,
-            fg=hint_color,
+            fg=btn_fg,
             activebackground=bg_color,
             activeforeground=logs_text_color,
+            highlightbackground=btn_border,
+            highlightcolor=logs_text_color,
+            highlightthickness=1,
             relief="flat",
             bd=0,
-            padx=2,
-            pady=0,
+            padx=8,
+            pady=1,
             cursor="hand2",
             command=self._on_reset_clicked,
         )
-        btn_reset.pack(side=tk.LEFT, padx=(0, 10))
+        btn_reset.pack(side=tk.LEFT, padx=(0, 8))
 
         btn_apply = tk.Button(
-            hint_frame,
+            btn_bar,
             text="apply",
-            font=("Segoe UI", max(hint_size, 7), "bold"),
+            font=("Segoe UI", btn_size, "bold"),
             bg=bg_color,
-            fg=logs_text_color,
+            fg=btn_fg,
             activebackground=bg_color,
-            activeforeground=hint_color,
+            activeforeground=logs_text_color,
+            highlightbackground=btn_border,
+            highlightcolor=logs_text_color,
+            highlightthickness=1,
             relief="flat",
             bd=0,
-            padx=2,
-            pady=0,
+            padx=10,
+            pady=1,
             cursor="hand2",
             command=self._on_apply_clicked,
         )
         btn_apply.pack(side=tk.LEFT)
 
-        # Right hint text matching log window
+        # Button hover transitions
+        def _on_hover(btn: tk.Button, enter: bool):
+            if enter:
+                btn.configure(fg=logs_text_color, highlightbackground=logs_text_color)
+            else:
+                btn.configure(fg=btn_fg, highlightbackground=btn_border)
+
+        btn_reset.bind("<Enter>", lambda e: _on_hover(btn_reset, True))
+        btn_reset.bind("<Leave>", lambda e: _on_hover(btn_reset, False))
+        btn_apply.bind("<Enter>", lambda e: _on_hover(btn_apply, True))
+        btn_apply.bind("<Leave>", lambda e: _on_hover(btn_apply, False))
+
+        # Right-aligned hint label
         hint_label = tk.Label(
-            hint_frame,
+            btn_bar,
             text=";: toggle/save | enter: apply | esc: cancel",
             font=("Segoe UI", max(hint_size, 7)),
             bg=bg_color,

@@ -20,9 +20,9 @@ Source: "dist\{#AppName}.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "dist\{#AppName}_console.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "config.json"; DestDir: "{app}"; Flags: ignoreversion onlyifdoesntexist; Permissions: users-modify
 Source: "config_guide.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "crop_region.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
-Source: "update_credentials.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
-Source: "hotkey_configuration.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
+Source: "tools\crop_region.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
+Source: "tools\update_credentials.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
+Source: "tools\hotkey_configuration.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
 
 ; Tesseract to AppData
 Source: "tesseract\*"; DestDir: "{code:GetDataDir}\tesseract"; Flags: ignoreversion recursesubdirs createallsubdirs

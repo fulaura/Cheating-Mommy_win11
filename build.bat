@@ -1,8 +1,8 @@
 @echo off
 
-g++ -std=c++17 -O2 -static -static-libgcc -static-libstdc++ -o update_credentials.exe update_credentials.cpp
-g++ -std=c++17 -O2 -static -static-libgcc -static-libstdc++ -o crop_region.exe crop_region.cpp
-g++ -std=c++17 -O2 -static -static-libgcc -static-libstdc++ -o hotkey_configuration.exe hotkey_configuration.cpp -luser32
+g++ -std=c++17 -O2 -static -static-libgcc -static-libstdc++ -o tools\update_credentials.exe tools\update_credentials.cpp
+g++ -std=c++17 -O2 -static -static-libgcc -static-libstdc++ -o tools\crop_region.exe tools\crop_region.cpp
+g++ -std=c++17 -O2 -static -static-libgcc -static-libstdc++ -o tools\hotkey_configuration.exe tools\hotkey_configuration.cpp -luser32
 
 set "APP_NAME=Cheating Mommy"
 set "APP_VERSION=1.3.1"

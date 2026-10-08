@@ -4,8 +4,8 @@ import random
 import subprocess
 from pynput import mouse
 
-from mousemovement import move_cursor_smooth
 from vision.matcher import BBox
+from vision.mousemovement import move_cursor_smooth
 
 _MOUSE = mouse.Controller()
 

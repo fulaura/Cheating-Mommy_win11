@@ -38,9 +38,15 @@ int main() {
     if (len > 0) {
         exe_dir = std::filesystem::path(buffer).parent_path();
     }
-    std::string path = (exe_dir / "config.json").string();
-    if (exe_dir.empty()) {
-        path = "config.json";
+    std::string path = "config.json";
+    if (len > 0) {
+        if (std::filesystem::exists(exe_dir / "config.json")) {
+            path = (exe_dir / "config.json").string();
+        } else if (std::filesystem::exists(exe_dir.parent_path() / "config.json")) {
+            path = (exe_dir.parent_path() / "config.json").string();
+        } else {
+            path = (exe_dir / "config.json").string();
+        }
     }
 
     std::cout << "Move mouse to first corner, press C.\n";

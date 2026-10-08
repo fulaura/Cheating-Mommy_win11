@@ -1,12 +1,24 @@
 {
   "mouse": {
     "smooth": true,
-    "duration": [0.18, 0.25],
-    "steps": [20, 80],
-    "curve_strength": [20, 80],
+    "duration": [
+      0.18,
+      0.25
+    ],
+    "steps": [
+      20,
+      80
+    ],
+    "curve_strength": [
+      20,
+      80
+    ],
     "speed": 0,
     "path_mode": "indirect",
-    "jitter": [0, 5]
+    "jitter": [
+      0,
+      5
+    ]
   },
   "ocr": {
     "lang": "rus+eng",
@@ -30,7 +42,10 @@
   },
   "ui": {
     "window_pos": "mouse-(200, -160)",
-    "window_size": [420, 260],
+    "window_size": [
+      420,
+      260
+    ],
     "transparency": 1.0,
     "background_color": "#ffffff",
     "border_color": "#ffffff",
@@ -46,7 +61,7 @@
     "hint": {
       "visible": true,
       "color": "#111111",
-      "size": 9
+      "size": 6
     },
     "context_window": {
       "rectangle_opacity": 0.35,

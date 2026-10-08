@@ -15,6 +15,7 @@ class ContextWindow:
         self.on_apply: Callable[[str], None] | None = None
         self.on_reset: Callable[[], None] | None = None
         self._is_visible: bool = False
+        self._drag_data = {"x": 0, "y": 0}
 
     def is_visible(self) -> bool:
         if self.top is None or not self._is_visible:
@@ -52,6 +53,7 @@ class ContextWindow:
         try:
             self.top.lift()
             self.top.attributes("-topmost", True)
+            self.top.focus_force()
             set_capture_exclusion(self.top.winfo_id(), hide=True)
             set_taskbar_visibility(self.top.winfo_id(), hide=True)
         except Exception:
@@ -68,16 +70,30 @@ class ContextWindow:
     def _build_window(self) -> None:
         self.top = tk.Toplevel(self.parent)
         self.top.title("Prompt Context")
-        self.top.resizable(False, False)
+
+        # Headerless when header_visible is false (same as log overlay window)
+        if not self.ui_cfg.get("header_visible", False):
+            try:
+                self.top.overrideredirect(True)
+            except tk.TclError:
+                pass
+
+        # Transparency matching ui configuration
+        try:
+            trans = float(self.ui_cfg.get("transparency", 1.0))
+            self.top.attributes("-alpha", max(0.1, min(trans, 1.0)))
+        except (tk.TclError, ValueError, TypeError):
+            pass
 
         bg_color = str(self.ui_cfg.get("background_color", "#111111"))
         border_color = str(self.ui_cfg.get("border_color", "#2a2a2a"))
+        border_thickness = max(int(self.ui_cfg.get("border_thickness", 2)), 0)
+
         logs_cfg = self.ui_cfg.get("logs", {})
         text_color = str(logs_cfg.get("text_color", "#ffffff"))
         hint_cfg = self.ui_cfg.get("hint", {})
         hint_color = str(hint_cfg.get("color", "#888888"))
 
-        # Determine dark/light contrast for text box background
         is_dark = True
         try:
             if bg_color.startswith("#") and len(bg_color) == 7:
@@ -94,20 +110,41 @@ class ContextWindow:
         apply_btn_bg = "#0078d4"
         apply_btn_fg = "#ffffff"
 
-        self.top.configure(bg=bg_color)
+        self.top.configure(bg=border_color)
 
-        container = tk.Frame(self.top, bg=bg_color, padx=12, pady=10)
-        container.pack(fill=tk.BOTH, expand=True)
+        outer_frame = tk.Frame(self.top, bg=border_color, highlightthickness=0, bd=0)
+        outer_frame.pack(fill=tk.BOTH, expand=True)
+
+        container = tk.Frame(outer_frame, bg=bg_color, padx=12, pady=10)
+        container.pack(fill=tk.BOTH, expand=True, padx=border_thickness, pady=border_thickness)
+
+        # Top bar with title and close button
+        top_bar = tk.Frame(container, bg=bg_color)
+        top_bar.pack(fill=tk.X)
 
         header_lbl = tk.Label(
-            container,
+            top_bar,
             text="AI Prompt Context",
             font=("Segoe UI", 10, "bold"),
             bg=bg_color,
             fg=text_color,
             anchor="w",
         )
-        header_lbl.pack(fill=tk.X)
+        header_lbl.pack(side=tk.LEFT, fill=tk.X, expand=True)
+
+        close_btn = tk.Label(
+            top_bar,
+            text="✕",
+            font=("Segoe UI", 9),
+            bg=bg_color,
+            fg=hint_color,
+            cursor="hand2",
+            padx=2,
+        )
+        close_btn.pack(side=tk.RIGHT)
+        close_btn.bind("<Button-1>", lambda e: self.hide())
+        close_btn.bind("<Enter>", lambda e: close_btn.configure(fg=text_color))
+        close_btn.bind("<Leave>", lambda e: close_btn.configure(fg=hint_color))
 
         sub_lbl = tk.Label(
             container,
@@ -117,7 +154,7 @@ class ContextWindow:
             fg=hint_color,
             anchor="w",
         )
-        sub_lbl.pack(fill=tk.X, pady=(0, 6))
+        sub_lbl.pack(fill=tk.X, pady=(2, 6))
 
         text_frame = tk.Frame(container, bg=border_color, bd=1)
         text_frame.pack(fill=tk.BOTH, expand=True, pady=(0, 10))
@@ -136,6 +173,7 @@ class ContextWindow:
             pady=6,
         )
         self.text_widget.pack(fill=tk.BOTH, expand=True)
+        self.text_widget.bind("<Button-1>", lambda e: self.text_widget.focus_set())
 
         btn_row = tk.Frame(container, bg=bg_color)
         btn_row.pack(fill=tk.X)
@@ -173,6 +211,29 @@ class ContextWindow:
             cursor="hand2",
         )
         apply_btn.pack(side=tk.RIGHT)
+
+        # Allow dragging the headerless window by the header bar or container
+        def _on_drag_start(event):
+            self._drag_data["x"] = event.x
+            self._drag_data["y"] = event.y
+
+        def _on_drag_motion(event):
+            if not self.top:
+                return
+            deltax = event.x - self._drag_data["x"]
+            deltay = event.y - self._drag_data["y"]
+            x = self.top.winfo_x() + deltax
+            y = self.top.winfo_y() + deltay
+            self.top.geometry(f"+{x}+{y}")
+
+        container.bind("<Button-1>", _on_drag_start)
+        container.bind("<B1-Motion>", _on_drag_motion)
+        top_bar.bind("<Button-1>", _on_drag_start)
+        top_bar.bind("<B1-Motion>", _on_drag_motion)
+        header_lbl.bind("<Button-1>", _on_drag_start)
+        header_lbl.bind("<B1-Motion>", _on_drag_motion)
+        sub_lbl.bind("<Button-1>", _on_drag_start)
+        sub_lbl.bind("<B1-Motion>", _on_drag_motion)
 
         self.top.protocol("WM_DELETE_WINDOW", self.hide)
         self.top.bind("<Escape>", lambda e: self.hide())

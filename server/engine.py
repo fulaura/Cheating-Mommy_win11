@@ -113,9 +113,12 @@ def solve_quiz(
     creds: dict[str, str],
     app_version: str = "1.3.1",
     enable_google_search: bool = False,
+    context: str = "",
 ) -> dict:
     mode, server_url = get_effective_ai_mode_and_url(config, creds)
     effective_prompt = prompt if prompt else DEFAULT_USER_PROMPT
+    if context and str(context).strip():
+        effective_prompt = f"{effective_prompt}\n\nContext:\n{str(context).strip()}"
 
     if mode == "local":
         llm = get_ai_setting("llm", config, creds, default="gemini").lower().strip()

@@ -51,6 +51,7 @@ def default_config() -> dict[str, Any]:
             "answer_key": "p",
             "copy_key": "o",
             "info_key": "i",
+            "context_key": ";",
         },
         "ui": {
             "window_pos": "mouse",

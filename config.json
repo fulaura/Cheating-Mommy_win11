@@ -25,7 +25,8 @@
     "visible_by_default": false,
     "answer_key": "p",
     "copy_key": "o",
-    "info_key": "i"
+    "info_key": "i",
+    "context_key": ";"
   },
   "ui": {
     "window_pos": "mouse-(200, -160)",

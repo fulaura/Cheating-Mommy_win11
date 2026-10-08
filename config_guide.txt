@@ -113,6 +113,11 @@ hotkeys.info_key (string)
   Key or mouse button to request AI log-only response with Google search (default "i").
   Example: "i", "ctrl+middle", "alt+x1", "triple_right".
 
+hotkeys.context_key (string)
+  Key or mouse button to open the context input window (default ";").
+  Allows entering custom instructions or topic context that are attached to AI requests.
+  Example: ";", "ctrl+;", "alt+c".
+
 
 ui.window_pos (string or list)
   "mouse" to show near the cursor, "default" to keep current position.

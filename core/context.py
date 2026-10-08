@@ -20,6 +20,7 @@ class AppContext:
     window_visible: bool = False
     debug: bool = False
     save_screenshot: bool = False
+    custom_context: str = ""
 
     ui: Any = None
     busy_lock: threading.Lock = field(default_factory=threading.Lock)
@@ -74,3 +75,9 @@ class AppContext:
         if self.ui and hasattr(self.ui, "set_visible"):
             self.ui.set_visible(self.window_visible)
         return self.window_visible
+
+    def set_custom_context(self, text: str) -> None:
+        self.custom_context = text.strip()
+
+    def clear_custom_context(self) -> None:
+        self.custom_context = ""

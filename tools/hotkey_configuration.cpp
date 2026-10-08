@@ -358,6 +358,7 @@ int main() {
         {"answer_key",        "Answer & Click    (Take screenshot, AI find & click answer)", "p"},
         {"copy_key",          "Answer & Copy     (Take screenshot, AI solve & copy answer)", "o"},
         {"info_key",          "AI Info Log       (Take screenshot, AI web search & log)",   "i"},
+        {"context_key",       "Set AI Context    (Open context input window for prompts)",   ";"},
         {"toggle_commands",   "Toggle Commands   (Enable / disable all hotkey actions)",     "l"},
         {"window_visibility", "Toggle Window     (Show / hide UI overlay window)",          "k"}
     };

@@ -71,6 +71,7 @@ def action_find_answer(ctx: AppContext) -> None:
             creds=ctx.credentials,
             app_version=ctx.app_version,
             enable_google_search=False,
+            context=ctx.custom_context,
         )
 
         try:
@@ -133,6 +134,7 @@ def action_ans_cp(ctx: AppContext) -> None:
             creds=ctx.credentials,
             app_version=ctx.app_version,
             enable_google_search=False,
+            context=ctx.custom_context,
         )
     except Exception as e:
         print(f"Error calling AI: {e}", file=sys.stderr)
@@ -162,6 +164,7 @@ def action_ai_log_only(ctx: AppContext) -> None:
             creds=ctx.credentials,
             app_version=ctx.app_version,
             enable_google_search=True,
+            context=ctx.custom_context,
         )
     except Exception as e:
         print(f"Error calling AI: {e}", file=sys.stderr)
@@ -231,6 +234,30 @@ def main() -> int:
             if action_log and input_log:
                 ctx.log(f"{key_name} is pressed")
 
+    def _handle_context(key_name: str = ";") -> None:
+        if ui.is_context_window_open():
+            return
+        if action_log and input_log:
+            ctx.log(f"{key_name} is pressed")
+
+        def _on_apply(text: str) -> None:
+            ctx.set_custom_context(text)
+            if ctx.custom_context:
+                preview = ctx.custom_context if len(ctx.custom_context) <= 22 else f"{ctx.custom_context[:20]}..."
+                ctx.log(f"Context: {preview}")
+            else:
+                ctx.log("Context cleared")
+
+        def _on_reset() -> None:
+            ctx.clear_custom_context()
+            ctx.log("Context reset")
+
+        ui.open_context_dialog(
+            ctx.custom_context,
+            on_apply=_on_apply,
+            on_reset=_on_reset,
+        )
+
     listener = start_global_listener(
         hotkeys_cfg,
         on_toggle=lambda: (
@@ -241,6 +268,7 @@ def main() -> int:
         on_answer=lambda key="p": _trigger_action(key, lambda: action_find_answer(ctx)),
         on_copy=lambda key="o": _trigger_action(key, lambda: action_ans_cp(ctx)),
         on_info=lambda key="i": _trigger_action(key, lambda: action_ai_log_only(ctx)),
+        on_context=lambda key=";": _handle_context(key),
         on_exit=_do_exit,
         commands_enabled_getter=lambda: ctx.commands_enabled,
         debug=args.debug,

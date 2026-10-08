@@ -4,6 +4,7 @@ import re
 import tkinter as tk
 from typing import Any, Callable
 
+from ui.context_window import ContextWindow
 from ui.stealth import (
     hide_window,
     set_capture_exclusion,
@@ -42,6 +43,7 @@ class OverlayWindow:
 
         self.root = tk.Tk()
         self.root.title("AI window")
+        self.context_window = ContextWindow(self.root, ui_cfg)
 
         win_size = ui_cfg.get("window_size", DEFAULT_WINDOW_SIZE)
         if isinstance(win_size, (list, tuple)) and len(win_size) == 2:
@@ -101,7 +103,7 @@ class OverlayWindow:
             hint_size = int(hint_cfg.get("size", DEFAULT_HINT_SIZE))
             self.hint_label = tk.Label(
                 hint_frame,
-                text="k: hide/unhide | l: lock | p: ai clicks | o: ai copies | i: ai log",
+                text="k: hide/unhide | l: lock | p: ai clicks | o: ai copies | i: ai log | ;: context",
                 font=("Segoe UI", max(hint_size, 7)),
                 bg=bg_color,
                 fg=hint_color,
@@ -190,7 +192,31 @@ class OverlayWindow:
         except Exception:
             pass
 
+    def is_context_window_open(self) -> bool:
+        return bool(self.context_window and self.context_window.is_visible())
+
+    def open_context_dialog(
+        self,
+        current_text: str = "",
+        *,
+        on_apply: Callable[[str], None] | None = None,
+        on_reset: Callable[[], None] | None = None,
+    ) -> None:
+        def _do_open():
+            if self.context_window:
+                self.context_window.show(current_text, on_apply=on_apply, on_reset=on_reset)
+
+        try:
+            self.root.after(0, _do_open)
+        except Exception:
+            pass
+
     def close(self) -> None:
+        try:
+            if self.context_window:
+                self.context_window.hide()
+        except Exception:
+            pass
         try:
             self.root.destroy()
         except Exception:

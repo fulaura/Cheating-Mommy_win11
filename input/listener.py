@@ -32,6 +32,7 @@ def start_global_listener(
     on_answer: Callable[[str], None] | Callable[[], None],
     on_copy: Callable[[str], None] | Callable[[], None],
     on_info: Callable[[str], None] | Callable[[], None],
+    on_context: Callable[[str], None] | Callable[[], None] | None = None,
     on_exit: Callable[[], None],
     commands_enabled_getter: Callable[[], bool],
     debug: bool = False,
@@ -41,6 +42,7 @@ def start_global_listener(
     b_answer = HotkeyBinding(hotkeys_cfg.get("answer_key"), "p")
     b_copy = HotkeyBinding(hotkeys_cfg.get("copy_key"), "o")
     b_info = HotkeyBinding(hotkeys_cfg.get("info_key"), "i")
+    b_context = HotkeyBinding(hotkeys_cfg.get("context_key"), ";")
 
     click_tracker = ClickTracker(max_interval=0.45)
 
@@ -77,6 +79,10 @@ def start_global_listener(
         elif b_info.matches(trigger, mods):
             print(f"{b_info} is pressed", flush=True)
             _invoke(on_info, str(b_info))
+        elif b_context.matches(trigger, mods):
+            print(f"{b_context} is pressed", flush=True)
+            if on_context:
+                _invoke(on_context, str(b_context))
 
     def on_key_press(key: keyboard.Key | keyboard.KeyCode) -> bool | None:
         char = getattr(key, "char", None)
@@ -112,7 +118,7 @@ def start_global_listener(
     mouse_listener.start()
 
     print(
-        f"Hotkeys loaded: answer={b_answer} | copy={b_copy} | info={b_info} | toggle={b_toggle} | window={b_window}",
+        f"Hotkeys loaded: answer={b_answer} | copy={b_copy} | info={b_info} | context={b_context} | toggle={b_toggle} | window={b_window}",
         flush=True,
     )
     print(f"Listening globally for toggle '{b_toggle}' (Ctrl+C or Ctrl+Q to exit)...", flush=True)

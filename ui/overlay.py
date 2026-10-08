@@ -37,6 +37,7 @@ class OverlayWindow:
         logs_cfg = ui_cfg.get("logs", {})
         self.history_max = max(int(logs_cfg.get("history_max", 10)), 1)
         self.action_log = bool(logs_cfg.get("action_log", True))
+        self.input_log = bool(logs_cfg.get("input", True))
         self.is_visible = not start_hidden
 
         self.root = tk.Tk()

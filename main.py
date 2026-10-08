@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from typing import Callable
 
 from core.config import normalize_crop_bbox, resolve_int_range, resolve_range
 from core.context import AppContext
@@ -218,7 +219,17 @@ def main() -> int:
     ctx.attach_ui(ui)
 
     hotkeys_cfg = ctx.config.get("hotkeys", {})
-    action_log = bool(ctx.config.get("ui", {}).get("logs", {}).get("action_log", True))
+    logs_cfg = ctx.config.get("ui", {}).get("logs", {})
+    action_log = bool(logs_cfg.get("action_log", True))
+    input_log = bool(logs_cfg.get("input", True))
+
+    def _trigger_action(key_name: str, task_fn: Callable[[], None]) -> None:
+        def _task() -> None:
+            task_fn()
+
+        if ctx.try_run_task(_task):
+            if action_log and input_log:
+                ctx.log(f"{key_name} is pressed")
 
     listener = start_global_listener(
         hotkeys_cfg,
@@ -227,9 +238,9 @@ def main() -> int:
             ctx.log(f"commands {'enabled' if ctx.commands_enabled else 'disabled'}") if action_log else None,
         ),
         on_window_toggle=ctx.toggle_window,
-        on_answer=lambda: ctx.try_run_task(lambda: action_find_answer(ctx)),
-        on_copy=lambda: ctx.try_run_task(lambda: action_ans_cp(ctx)),
-        on_info=lambda: ctx.try_run_task(lambda: action_ai_log_only(ctx)),
+        on_answer=lambda key="p": _trigger_action(key, lambda: action_find_answer(ctx)),
+        on_copy=lambda key="o": _trigger_action(key, lambda: action_ans_cp(ctx)),
+        on_info=lambda key="i": _trigger_action(key, lambda: action_ai_log_only(ctx)),
         on_exit=_do_exit,
         commands_enabled_getter=lambda: ctx.commands_enabled,
         debug=args.debug,

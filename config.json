@@ -39,7 +39,8 @@
       "history_max": 10,
       "size": 11,
       "text_color": "#000000",
-      "action_log": true
+      "action_log": true,
+      "input": true
     },
     "hint": {
       "visible": true,

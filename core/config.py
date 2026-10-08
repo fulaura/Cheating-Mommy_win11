@@ -65,6 +65,7 @@ def default_config() -> dict[str, Any]:
                 "size": 11,
                 "text_color": "#ffffff",
                 "action_log": True,
+                "input": True,
             },
             "hint": {
                 "visible": True,

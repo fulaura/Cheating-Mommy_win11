@@ -147,7 +147,10 @@ ui.logs.text_color (string)
   Log text color (hex like "#ffffff").
 
 ui.logs.action_log (bool)
-  If true, logs keypress actions like "p is pressed" and "o is pressed".
+  If true, logs action status messages like "commands enabled" and "commands disabled".
+
+ui.logs.input (bool)
+  If true, logs user input triggers like "p is pressed", "o is pressed", or mouse clicks in the overlay logs window (default true).
 
 ui.hint.visible (bool)
   Show or hide the bottom hint text.

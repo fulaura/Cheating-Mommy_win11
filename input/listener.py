@@ -29,9 +29,9 @@ def start_global_listener(
     *,
     on_toggle: Callable[[], None],
     on_window_toggle: Callable[[], None],
-    on_answer: Callable[[], None],
-    on_copy: Callable[[], None],
-    on_info: Callable[[], None],
+    on_answer: Callable[[str], None] | Callable[[], None],
+    on_copy: Callable[[str], None] | Callable[[], None],
+    on_info: Callable[[str], None] | Callable[[], None],
     on_exit: Callable[[], None],
     commands_enabled_getter: Callable[[], bool],
     debug: bool = False,
@@ -43,6 +43,12 @@ def start_global_listener(
     b_info = HotkeyBinding(hotkeys_cfg.get("info_key"), "i")
 
     click_tracker = ClickTracker(max_interval=0.45)
+
+    def _invoke(cb: Callable[..., None], key_str: str) -> None:
+        try:
+            cb(key_str)
+        except TypeError:
+            cb()
 
     def _handle_trigger(trigger: str) -> None:
         mods = get_active_modifiers()
@@ -64,13 +70,13 @@ def start_global_listener(
 
         if b_answer.matches(trigger, mods):
             print(f"{b_answer} is pressed", flush=True)
-            on_answer()
+            _invoke(on_answer, str(b_answer))
         elif b_copy.matches(trigger, mods):
             print(f"{b_copy} is pressed", flush=True)
-            on_copy()
+            _invoke(on_copy, str(b_copy))
         elif b_info.matches(trigger, mods):
             print(f"{b_info} is pressed", flush=True)
-            on_info()
+            _invoke(on_info, str(b_info))
 
     def on_key_press(key: keyboard.Key | keyboard.KeyCode) -> bool | None:
         char = getattr(key, "char", None)

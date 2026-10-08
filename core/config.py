@@ -107,20 +107,26 @@ def load_config() -> dict[str, Any]:
 def load_app_metadata() -> tuple[str, str]:
     app_name = "Cheating Mommy"
     app_version = DEFAULT_APP_VERSION
-    if os.path.isfile(APP_META_PATH):
-        try:
-            with open(APP_META_PATH, "r", encoding="utf-8") as f:
-                for line in f:
-                    raw = line.strip()
-                    if not raw or raw.startswith("#") or "=" not in raw:
-                        continue
-                    key, value = raw.split("=", 1)
-                    if key.strip().upper() == "APP_NAME" and value.strip():
-                        app_name = value.strip()
-                    elif key.strip().upper() == "APP_VERSION" and value.strip():
-                        app_version = value.strip()
-        except OSError:
-            pass
+    candidates = [APP_META_PATH]
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+        candidates.append(os.path.join(sys._MEIPASS, "app.txt"))
+
+    for path in candidates:
+        if os.path.isfile(path):
+            try:
+                with open(path, "r", encoding="utf-8") as f:
+                    for line in f:
+                        raw = line.strip()
+                        if not raw or raw.startswith("#") or "=" not in raw:
+                            continue
+                        key, value = raw.split("=", 1)
+                        if key.strip().upper() == "APP_NAME" and value.strip():
+                            app_name = value.strip()
+                        elif key.strip().upper() == "APP_VERSION" and value.strip():
+                            app_version = value.strip()
+                break
+            except OSError:
+                pass
     return app_name, app_version
 
 

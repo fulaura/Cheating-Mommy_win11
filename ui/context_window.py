@@ -178,43 +178,17 @@ class ContextWindow:
         inner_container = tk.Frame(outer_container, bg=bg_color, highlightthickness=0, bd=0)
         inner_container.pack(fill=tk.BOTH, expand=True, padx=border_thickness, pady=border_thickness)
 
-        # 4. Text Area with rectangle outline
-        outline_frame = tk.Frame(
-            inner_container,
-            bg=bg_color,
-            highlightbackground=rect_outline_color,
-            highlightcolor=rect_outline_color,
-            highlightthickness=rect_thickness,
-            bd=0,
-        )
-        outline_frame.pack(fill=tk.BOTH, expand=True, pady=(0, 6))
-
-        self.text_widget = tk.Text(
-            outline_frame,
-            font=("Segoe UI", max(logs_size, 8)),
-            bg=bg_color,
-            fg=logs_text_color,
-            insertbackground=logs_text_color,
-            highlightthickness=0,
-            bd=0,
-            selectbackground=rect_outline_color,
-            wrap="word",
-            padx=6,
-            pady=6,
-        )
-        self.text_widget.pack(fill=tk.BOTH, expand=True)
-
-        # 5. Buttons row below text area
+        # 4. Buttons row docked to the bottom FIRST so it is always fully visible
         btn_bar = tk.Frame(inner_container, bg=bg_color)
-        btn_bar.pack(fill=tk.X, pady=(0, 2))
+        btn_bar.pack(side=tk.BOTTOM, fill=tk.X, pady=(8, 0))
 
         # Blended button colors based on button_opacity
         btn_fg = blend_colors(bg_color, logs_text_color, btn_opacity)
-        btn_border = blend_colors(bg_color, logs_text_color, btn_opacity * 0.45)
+        btn_border = blend_colors(bg_color, logs_text_color, max(btn_opacity * 0.5, 0.2))
 
         btn_reset = tk.Button(
             btn_bar,
-            text="reset",
+            text="Reset",
             font=("Segoe UI", btn_size),
             bg=bg_color,
             fg=btn_fg,
@@ -225,8 +199,8 @@ class ContextWindow:
             highlightthickness=1,
             relief="flat",
             bd=0,
-            padx=8,
-            pady=1,
+            padx=12,
+            pady=2,
             cursor="hand2",
             command=self._on_reset_clicked,
         )
@@ -234,7 +208,7 @@ class ContextWindow:
 
         btn_apply = tk.Button(
             btn_bar,
-            text="apply",
+            text="Apply",
             font=("Segoe UI", btn_size, "bold"),
             bg=bg_color,
             fg=btn_fg,
@@ -245,8 +219,8 @@ class ContextWindow:
             highlightthickness=1,
             relief="flat",
             bd=0,
-            padx=10,
-            pady=1,
+            padx=14,
+            pady=2,
             cursor="hand2",
             command=self._on_apply_clicked,
         )
@@ -275,6 +249,32 @@ class ContextWindow:
             justify="right",
         )
         hint_label.pack(side=tk.RIGHT, fill=tk.X, expand=True)
+
+        # 5. Text Area with rectangle outline occupying remaining space above buttons
+        outline_frame = tk.Frame(
+            inner_container,
+            bg=bg_color,
+            highlightbackground=rect_outline_color,
+            highlightcolor=rect_outline_color,
+            highlightthickness=rect_thickness,
+            bd=0,
+        )
+        outline_frame.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
+
+        self.text_widget = tk.Text(
+            outline_frame,
+            font=("Segoe UI", max(logs_size, 8)),
+            bg=bg_color,
+            fg=logs_text_color,
+            insertbackground=logs_text_color,
+            highlightthickness=0,
+            bd=0,
+            selectbackground=rect_outline_color,
+            wrap="word",
+            padx=6,
+            pady=6,
+        )
+        self.text_widget.pack(fill=tk.BOTH, expand=True)
 
         self.top.update()
         set_capture_exclusion(self.top.winfo_id(), hide=True)

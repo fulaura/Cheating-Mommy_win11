@@ -235,11 +235,6 @@ def main() -> int:
                 ctx.log(f"{key_name} is pressed")
 
     def _handle_context(key_name: str = ";") -> None:
-        if ui.is_context_window_open():
-            return
-        if action_log and input_log:
-            ctx.log(f"{key_name} is pressed")
-
         def _on_apply(text: str) -> None:
             ctx.set_custom_context(text)
             if ctx.custom_context:
@@ -252,7 +247,10 @@ def main() -> int:
             ctx.clear_custom_context()
             ctx.log("Context reset")
 
-        ui.open_context_dialog(
+        if action_log and input_log:
+            ctx.log(f"{key_name} is pressed")
+
+        ui.toggle_context_dialog(
             ctx.custom_context,
             on_apply=_on_apply,
             on_reset=_on_reset,

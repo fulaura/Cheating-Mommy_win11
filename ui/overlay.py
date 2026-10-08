@@ -211,6 +211,27 @@ class OverlayWindow:
         except Exception:
             pass
 
+    def toggle_context_dialog(
+        self,
+        current_text: str = "",
+        *,
+        on_apply: Callable[[str], None] | None = None,
+        on_reset: Callable[[], None] | None = None,
+    ) -> bool:
+        if self.is_context_window_open():
+            def _do_close():
+                if self.context_window:
+                    self.context_window.apply_and_close()
+
+            try:
+                self.root.after(0, _do_close)
+            except Exception:
+                pass
+            return False
+        else:
+            self.open_context_dialog(current_text, on_apply=on_apply, on_reset=on_reset)
+            return True
+
     def close(self) -> None:
         try:
             if self.context_window:

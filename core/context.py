@@ -1,0 +1,76 @@
+from __future__ import annotations
+
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from typing import Any, Callable
+
+from core.config import load_app_metadata, load_config
+from core.credentials import load_credentials
+from core.logger import log_ui, set_debug_enabled, set_ui_log_callback
+
+
+@dataclass
+class AppContext:
+    config: dict[str, Any] = field(default_factory=load_config)
+    credentials: dict[str, str] = field(default_factory=load_credentials)
+    app_name: str = "Cheating Mommy"
+    app_version: str = "1.3.1"
+    commands_enabled: bool = True
+    window_visible: bool = False
+    debug: bool = False
+    save_screenshot: bool = False
+
+    ui: Any = None
+    busy_lock: threading.Lock = field(default_factory=threading.Lock)
+    busy: bool = False
+    last_screen_hash: str | None = None
+    executor: ThreadPoolExecutor = field(default_factory=lambda: ThreadPoolExecutor(max_workers=4, thread_name_prefix="cm_worker"))
+
+    def __post_init__(self) -> None:
+        self.app_name, self.app_version = load_app_metadata()
+        hotkeys_cfg = self.config.get("hotkeys", {})
+        self.commands_enabled = bool(hotkeys_cfg.get("turned_on_by_default", True))
+        self.window_visible = bool(hotkeys_cfg.get("visible_by_default", False))
+        if self.debug:
+            set_debug_enabled(True)
+
+    def attach_ui(self, ui: Any) -> None:
+        self.ui = ui
+        if hasattr(ui, "log"):
+            set_ui_log_callback(ui.log)
+
+    def log(self, message: str) -> None:
+        log_ui(message)
+
+    def try_run_task(self, func: Callable[[], None]) -> bool:
+        with self.busy_lock:
+            if self.busy:
+                return False
+            self.busy = True
+
+        def _runner() -> None:
+            try:
+                func()
+            finally:
+                with self.busy_lock:
+                    self.busy = False
+
+        self.executor.submit(_runner)
+        return True
+
+    def toggle_commands(self) -> bool:
+        self.commands_enabled = not self.commands_enabled
+        state = "enabled" if self.commands_enabled else "disabled"
+        print(f"commands {state}", flush=True)
+        if self.ui and hasattr(self.ui, "on_commands_toggle"):
+            self.ui.on_commands_toggle(self.commands_enabled)
+        return self.commands_enabled
+
+    def toggle_window(self) -> bool:
+        if not self.commands_enabled:
+            return self.window_visible
+        self.window_visible = not self.window_visible
+        if self.ui and hasattr(self.ui, "set_visible"):
+            self.ui.set_visible(self.window_visible)
+        return self.window_visible

@@ -424,12 +424,12 @@ html[data-theme="light"] .icon-sun {
 .home-layout {
   width: min(980px, 88vw);
   margin: auto;
-  padding: 24px 0 6vh;
+  padding: 0 0 10vh;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: clamp(44px, 7vh, 72px);
+  gap: clamp(68px, 11vh, 112px);
 }
 
 /* Upper Centered Title Stage */

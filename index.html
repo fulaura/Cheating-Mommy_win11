@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cheating Mommy</title>
+  <!-- Sharp Geometric Google Fonts (Plus Jakarta Sans, Outfit, Space Grotesk, JetBrains Mono) + Medeo -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Outfit:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/medeo-font/dist/medeo.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- Screensaver with Cropped/Masked Video (Fade Out + Increase Blur) -->
+  <div id="screensaver" class="screensaver" aria-hidden="true">
+    <div class="screensaver-inner">
+      <div class="screensaver-video-mask">
+        <video
+          id="screensaverVideo"
+          class="screensaver-video"
+          src="ref/4-5.mp4"
+          autoplay
+          muted
+          playsinline
+        ></video>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Application Shell -->
+  <div id="launcher" class="launcher">
+
+    <!-- Windows Window Header -->
+    <header class="titlebar">
+      <!-- Left: Navigation & Theme Controls -->
+      <div class="titlebar-left" role="toolbar" aria-label="Navigation and Theme">
+        <button type="button" id="btnHome" class="nav-icon-btn hidden" aria-label="Back to Launcher" title="Launcher">
+          <svg viewBox="0 0 16 16">
+            <path d="M10 3.5L5.5 8 10 12.5" />
+          </svg>
+        </button>
+
+        <button type="button" class="nav-icon-btn" data-page-target="settings" aria-label="Settings" title="Settings">
+          <svg viewBox="0 0 16 16">
+            <path d="M8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z" />
+            <path d="M6.86 1.5h2.28l.31 1.63a5.2 5.2 0 0 1 1.24.72l1.58-.55 1.14 1.97-1.27 1.08c.09.43.09.87 0 1.3l1.27 1.08-1.14 1.97-1.58-.55a5.2 5.2 0 0 1-1.24.72l-.31 1.63H6.86l-.31-1.63a5.2 5.2 0 0 1-1.24-.72l-1.58.55-1.14-1.97 1.27-1.08a5.3 5.3 0 0 1 0-1.3L2.59 5.27 3.73 3.3l1.58.55c.38-.3.8-.54 1.24-.72L6.86 1.5Z" />
+          </svg>
+        </button>
+
+        <button type="button" class="nav-icon-btn" data-page-target="config" aria-label="Config" title="Config">
+          <svg viewBox="0 0 16 16">
+            <line x1="2" y1="4.5" x2="14" y2="4.5" />
+            <line x1="2" y1="8" x2="14" y2="8" />
+            <line x1="2" y1="11.5" x2="14" y2="11.5" />
+            <circle cx="5.5" cy="4.5" r="1.5" class="slider-knob" />
+            <circle cx="10.5" cy="8" r="1.5" class="slider-knob" />
+            <circle cx="6.5" cy="11.5" r="1.5" class="slider-knob" />
+          </svg>
+        </button>
+
+        <button type="button" id="btnThemeToggle" class="nav-icon-btn" aria-label="Toggle Dark/Light Theme" title="Toggle Theme">
+          <svg class="icon-moon" viewBox="0 0 16 16">
+            <path d="M13.2 10.1A5.8 5.8 0 0 1 5.9 2.8a5.8 5.8 0 1 0 7.3 7.3Z" />
+          </svg>
+          <svg class="icon-sun" viewBox="0 0 16 16">
+            <circle cx="8" cy="8" r="3.2" />
+            <path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M12.6 3.4l-1.3 1.3M4.7 11.3l-1.3 1.3" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Right: Windows Minimize, Maximize, Close -->
+      <div class="window-controls">
+        <button type="button" id="btnMinimize" class="win-control" aria-label="Minimize" title="Minimize">
+          <svg width="10" height="10" viewBox="0 0 10 10">
+            <path d="M1 5h8" />
+          </svg>
+        </button>
+        <button type="button" id="btnMaximize" class="win-control" aria-label="Maximize" title="Maximize">
+          <svg width="10" height="10" viewBox="0 0 10 10">
+            <rect x="1.5" y="1.5" width="7" height="7" />
+          </svg>
+        </button>
+        <button type="button" id="btnClose" class="win-control win-close" aria-label="Close" title="Close">
+          <svg width="10" height="10" viewBox="0 0 10 10">
+            <path d="M1.5 1.5l7 7M8.5 1.5l-7 7" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ======================================================================
+         PAGE VIEWS CONTAINER
+         ====================================================================== -->
+    <div class="pages-viewport">
+
+      <!-- PAGE 1: MAIN LAUNCHER -->
+      <main id="page-home" class="page-view active" aria-label="Launcher">
+        <div class="home-layout">
+
+          <!-- Upper Centered Title -->
+          <section class="hero-space" aria-label="Main Display">
+            <div class="hero-emblem-stage">
+              <div class="hero-ambient-halo" aria-hidden="true"></div>
+              <h1 id="mainDisplayTitle" class="hero-display-text">Cheating Mommy</h1>
+            </div>
+          </section>
+
+          <!-- Lower Split Stage: Left Vertical Menu Plates + Right Slow Animation Loop -->
+          <div class="stage-split">
+
+            <!-- Left: 3 Vertically Stacked Menu Plates -->
+            <section class="cards-dock" aria-label="Applications">
+              <div class="cards-stack" id="cardsGrid">
+
+                <!-- 1. Cheating Mommy -->
+                <button type="button" class="app-card" data-app="cheating-mommy">
+                  <div class="card-spotlight" aria-hidden="true"></div>
+                  <div class="card-left">
+                    <div class="card-icon">
+                      <svg viewBox="0 0 20 20">
+                        <path d="M10 2.2L16.8 6.1V13.9L10 17.8L3.2 13.9V6.1L10 2.2Z" />
+                        <path d="M10 10L16.8 6.1M10 10L3.2 6.1M10 10V17.8" stroke-opacity="0.45" />
+                      </svg>
+                    </div>
+                    <div class="card-meta">
+                      <span class="card-name">Cheating Mommy</span>
+                      <span class="card-state">
+                        <span class="state-dot"></span>
+                        <span class="card-status">Ready</span>
+                      </span>
+                    </div>
+                  </div>
+                  <div class="card-right">
+                    <span class="card-key">⌘1</span>
+                    <div class="card-launch-indicator" aria-hidden="true">
+                      <svg viewBox="0 0 16 16">
+                        <path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" />
+                      </svg>
+                    </div>
+                  </div>
+                </button>
+
+                <!-- 2. Cheating Mommy Console -->
+                <button type="button" class="app-card" data-app="cheating-mommy-console">
+                  <div class="card-spotlight" aria-hidden="true"></div>
+                  <div class="card-left">
+                    <div class="card-icon">
+                      <svg viewBox="0 0 20 20">
+                        <rect x="2.5" y="3.5" width="15" height="13" rx="2.5" />
+                        <path d="M6.2 8l2.5 2-2.5 2M10.5 12h3.3" />
+                      </svg>
+                    </div>
+                    <div class="card-meta">
+                      <span class="card-name">Cheating Mommy Console</span>
+                      <span class="card-state">
+                        <span class="state-dot"></span>
+                        <span class="card-status">Ready</span>
+                      </span>
+                    </div>
+                  </div>
+                  <div class="card-right">
+                    <span class="card-key">⌘2</span>
+                    <div class="card-launch-indicator" aria-hidden="true">
+                      <svg viewBox="0 0 16 16">
+                        <path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" />
+                      </svg>
+                    </div>
+                  </div>
+                </button>
+
+                <!-- 3. Mommy Tool -->
+                <button type="button" class="app-card" data-app="mommy-tool">
+                  <div class="card-spotlight" aria-hidden="true"></div>
+                  <div class="card-left">
+                    <div class="card-icon">
+                      <svg viewBox="0 0 20 20">
+                        <rect x="3" y="3" width="6" height="6" rx="1.5" />
+                        <rect x="11" y="3" width="6" height="6" rx="1.5" />
+                        <rect x="3" y="11" width="6" height="6" rx="1.5" />
+                        <rect x="11" y="11" width="6" height="6" rx="1.5" stroke-opacity="0.45" />
+                      </svg>
+                    </div>
+                    <div class="card-meta">
+                      <span class="card-name">Mommy Tool</span>
+                      <span class="card-state">
+                        <span class="state-dot"></span>
+                        <span class="card-status">Ready</span>
+                      </span>
+                    </div>
+                  </div>
+                  <div class="card-right">
+                    <span class="card-key">⌘3</span>
+                    <div class="card-launch-indicator" aria-hidden="true">
+                      <svg viewBox="0 0 16 16">
+                        <path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" />
+                      </svg>
+                    </div>
+                  </div>
+                </button>
+
+              </div>
+            </section>
+
+            <!-- Right: Bottom-Right Corner Video with Seamless Feather & Subtle Glow -->
+            <section class="visual-loop-stage" aria-label="Main Stage Visual">
+              <div class="video-ambient-bloom" aria-hidden="true"></div>
+              <div class="stage-placeholder-box">
+                <video
+                  id="stageLoopVideo"
+                  class="stage-loop-video"
+                  autoplay
+                  loop
+                  muted
+                  playsinline
+                >
+                  <source src="ref/135209-761287075_medium.mp4" type="video/mp4" />
+                  <source src="135209-761287075_medium.mp4" type="video/mp4" />
+                </video>
+              </div>
+            </section>
+
+          </div>
+
+        </div>
+      </main>
+
+      <!-- PAGE 2: SETTINGS PAGE -->
+      <section id="page-settings" class="page-view" aria-label="Settings Page">
+        <div class="subpage-container">
+          <div class="subpage-header">
+            <h2 class="subpage-title">Settings</h2>
+          </div>
+
+          <div class="subpage-list">
+            <label class="subpage-row">
+              <span class="row-label">Startup screensaver</span>
+              <input type="checkbox" id="chkSplash" class="linear-switch" checked />
+            </label>
+
+            <label class="subpage-row">
+              <span class="row-label">Framed window preview</span>
+              <input type="checkbox" id="chkFramed" class="linear-switch" />
+            </label>
+
+            <label class="subpage-row">
+              <span class="row-label">Minimize to tray on close</span>
+              <input type="checkbox" class="linear-switch" checked />
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGE 3: CONFIG PAGE -->
+      <section id="page-config" class="page-view" aria-label="Config Page">
+        <div class="subpage-container">
+          <div class="subpage-header">
+            <h2 class="subpage-title">Config</h2>
+          </div>
+
+          <div class="subpage-list">
+            <div class="subpage-row">
+              <span class="row-label">Display title</span>
+              <input type="text" id="titleInput" class="linear-input" value="Cheating Mommy" spellcheck="false" />
+            </div>
+
+            <label class="subpage-row">
+              <span class="row-label">Auto-launch Console with main app</span>
+              <input type="checkbox" class="linear-switch" />
+            </label>
+
+            <label class="subpage-row">
+              <span class="row-label">Load Mommy Tool modules on startup</span>
+              <input type="checkbox" class="linear-switch" checked />
+            </label>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+  </div>
+
+  <!-- Anchored Bottom-Right Version Label -->
+  <div class="version-watermark">version 2.0.0</div>
+
+  <script src="app.js"></script>
+</body>
+</html>

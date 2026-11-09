@@ -628,22 +628,20 @@ html[data-theme="light"] .bg-point-gradients {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 14px;
+  gap: 28px;
   width: 100%;
 }
 
 .app-card {
   appearance: none;
   text-align: left;
-  background-color: var(--card-bg);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
+  background: transparent;
   border: none;
-  border-radius: var(--radius-cards);
-  box-shadow: var(--card-shadow);
+  border-radius: 0;
+  box-shadow: none;
   width: 100%;
-  height: 68px;
-  padding: 0 18px;
+  height: 64px;
+  padding: 0 56px 0 28px;
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -651,11 +649,175 @@ html[data-theme="light"] .bg-point-gradients {
   gap: 12px;
   cursor: pointer;
   position: relative;
-  overflow: hidden;
-  transition:
-    background-color 0.2s ease,
-    box-shadow 0.2s ease,
-    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  overflow: visible;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Stepped rightward cascade shifted slightly to the left */
+.app-card:nth-child(1) {
+  margin-left: -48px;
+}
+
+.app-card:nth-child(2) {
+  margin-left: -4px;
+}
+
+.app-card:nth-child(3) {
+  margin-left: 40px;
+}
+
+/* Irregular Branch SVG Outline, Contoured Fill & Bottom Branch Extrusion */
+.card-branch-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 86px;
+  pointer-events: none;
+  z-index: 0;
+  overflow: visible;
+  filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.65));
+}
+
+html[data-theme="light"] .card-branch-svg {
+  filter: drop-shadow(0 10px 24px rgba(8, 9, 10, 0.08));
+}
+
+.branch-body-fill {
+  fill: rgba(12, 14, 17, 0.72);
+  transition: fill 0.2s ease;
+}
+
+html[data-theme="light"] .branch-body-fill {
+  fill: rgba(246, 247, 250, 0.88);
+}
+
+.app-card:hover .branch-body-fill {
+  fill: rgba(18, 21, 26, 0.86);
+}
+
+html[data-theme="light"] .app-card:hover .branch-body-fill {
+  fill: rgba(238, 240, 246, 0.96);
+}
+
+.app-card.active .branch-body-fill {
+  fill: rgba(22, 25, 31, 0.92);
+}
+
+.branch-outline,
+.branch-extrusion-stem,
+.branch-extrusion-leaf {
+  fill: none;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  transition: stroke 0.22s ease, opacity 0.22s ease;
+}
+
+.branch-extrusion-stem {
+  stroke-width: 1.15;
+}
+
+.branch-extrusion-leaf {
+  stroke-width: 1.1;
+  fill: rgba(255, 255, 255, 0.035);
+}
+
+/* Match Card 1 (Sage Green) & Card 2 (Periwinkle Lavender) branch strokes to their right-side flowers; keep Card 3 as is */
+.app-card[data-app="cheating-mommy"] .branch-outline,
+.app-card[data-app="cheating-mommy"] .branch-extrusion-stem,
+.app-card[data-app="cheating-mommy"] .branch-extrusion-leaf {
+  stroke: rgba(142, 172, 102, 0.48);
+}
+
+.app-card[data-app="cheating-mommy"]:hover .branch-outline,
+.app-card[data-app="cheating-mommy"]:hover .branch-extrusion-stem,
+.app-card[data-app="cheating-mommy"]:hover .branch-extrusion-leaf,
+.app-card[data-app="cheating-mommy"].active .branch-outline,
+.app-card[data-app="cheating-mommy"].active .branch-extrusion-stem,
+.app-card[data-app="cheating-mommy"].active .branch-extrusion-leaf {
+  stroke: rgba(164, 198, 120, 0.85);
+}
+
+.app-card[data-app="cheating-mommy-console"] .branch-outline,
+.app-card[data-app="cheating-mommy-console"] .branch-extrusion-stem,
+.app-card[data-app="cheating-mommy-console"] .branch-extrusion-leaf {
+  stroke: rgba(168, 162, 214, 0.48);
+}
+
+.app-card[data-app="cheating-mommy-console"]:hover .branch-outline,
+.app-card[data-app="cheating-mommy-console"]:hover .branch-extrusion-stem,
+.app-card[data-app="cheating-mommy-console"]:hover .branch-extrusion-leaf,
+.app-card[data-app="cheating-mommy-console"].active .branch-outline,
+.app-card[data-app="cheating-mommy-console"].active .branch-extrusion-stem,
+.app-card[data-app="cheating-mommy-console"].active .branch-extrusion-leaf {
+  stroke: rgba(188, 182, 238, 0.85);
+}
+
+.app-card[data-app="mommy-tool"] .branch-outline,
+.app-card[data-app="mommy-tool"] .branch-extrusion-stem,
+.app-card[data-app="mommy-tool"] .branch-extrusion-leaf {
+  stroke: rgba(220, 224, 232, 0.36);
+}
+
+.app-card[data-app="mommy-tool"]:hover .branch-outline,
+.app-card[data-app="mommy-tool"]:hover .branch-extrusion-stem,
+.app-card[data-app="mommy-tool"]:hover .branch-extrusion-leaf,
+.app-card[data-app="mommy-tool"].active .branch-outline,
+.app-card[data-app="mommy-tool"].active .branch-extrusion-stem,
+.app-card[data-app="mommy-tool"].active .branch-extrusion-leaf {
+  stroke: rgba(255, 255, 255, 0.78);
+}
+
+html[data-theme="light"] .branch-outline,
+html[data-theme="light"] .branch-extrusion-stem,
+html[data-theme="light"] .branch-extrusion-leaf {
+  stroke: rgba(35, 37, 42, 0.32);
+}
+
+html[data-theme="light"] .app-card:hover .branch-outline,
+html[data-theme="light"] .app-card:hover .branch-extrusion-stem,
+html[data-theme="light"] .app-card:hover .branch-extrusion-leaf {
+  stroke: rgba(8, 9, 10, 0.65);
+}
+
+/* Right-Side Plant Enclosure (from ref/button ref) Closing Each Card */
+.card-plant-enclosure {
+  position: absolute;
+  pointer-events: none;
+  z-index: 3;
+  width: auto;
+  opacity: 0.86;
+  transition: opacity 0.22s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), filter 0.22s ease;
+}
+
+.plant-enclosure-1 {
+  right: 16px;
+  top: -24px;
+  height: 96px;
+}
+
+.plant-enclosure-2 {
+  right: 18px;
+  top: -25px;
+  height: 98px;
+}
+
+.plant-enclosure-3 {
+  right: 14px;
+  top: -25px;
+  height: 98px;
+}
+
+.app-card:hover .card-plant-enclosure,
+.app-card.active .card-plant-enclosure {
+  opacity: 1;
+  transform: translateY(-1px) scale(1.03);
+}
+
+html[data-theme="light"] .card-plant-enclosure {
+  filter: invert(1) brightness(0.28);
 }
 
 /* Right: Anchored to Bottom-Right Window Corner — Full Video Visible + Seamless Outer Edge */
@@ -736,12 +898,13 @@ html[data-theme="light"] .video-ambient-bloom {
   opacity: 0;
   transition: opacity 0.25s ease;
   pointer-events: none;
+  clip-path: polygon(5% 15%, 92% 16%, 93% 90%, 2% 90%);
 }
 
 .app-card[data-app="cheating-mommy"] .card-spotlight {
   background: radial-gradient(
     220px circle at var(--mouse-x, 85%) var(--mouse-y, 50%),
-    rgba(56, 189, 248, 0.11),
+    rgba(142, 172, 102, 0.12),
     transparent 70%
   );
 }
@@ -749,7 +912,7 @@ html[data-theme="light"] .video-ambient-bloom {
 .app-card[data-app="cheating-mommy-console"] .card-spotlight {
   background: radial-gradient(
     220px circle at var(--mouse-x, 85%) var(--mouse-y, 50%),
-    rgba(139, 92, 246, 0.12),
+    rgba(168, 162, 214, 0.13),
     transparent 70%
   );
 }
@@ -764,8 +927,6 @@ html[data-theme="light"] .video-ambient-bloom {
 }
 
 .app-card:hover {
-  background-color: var(--card-bg-hover);
-  box-shadow: var(--card-shadow-hover);
   transform: translateY(-2px);
 }
 
@@ -776,11 +937,6 @@ html[data-theme="light"] .video-ambient-bloom {
 
 .app-card:active {
   transform: translateY(0) scale(0.995);
-}
-
-.app-card.active {
-  background-color: var(--card-bg-active);
-  box-shadow: var(--card-shadow-active);
 }
 
 /* Left Cluster: Anodized Icon Tile + Title & State Dot */
@@ -821,16 +977,16 @@ html[data-theme="light"] .video-ambient-bloom {
 
 .app-card[data-app="cheating-mommy"]:hover .card-icon,
 .app-card[data-app="cheating-mommy"].active .card-icon {
-  color: var(--c-blue);
-  background-color: rgba(56, 189, 248, 0.08);
-  box-shadow: rgba(56, 189, 248, 0.28) 0px 0px 0px 1px inset;
+  color: rgb(164, 198, 120);
+  background-color: rgba(142, 172, 102, 0.09);
+  box-shadow: rgba(142, 172, 102, 0.3) 0px 0px 0px 1px inset;
 }
 
 .app-card[data-app="cheating-mommy-console"]:hover .card-icon,
 .app-card[data-app="cheating-mommy-console"].active .card-icon {
-  color: var(--c-purple);
-  background-color: rgba(139, 92, 246, 0.09);
-  box-shadow: rgba(139, 92, 246, 0.28) 0px 0px 0px 1px inset;
+  color: rgb(188, 182, 238);
+  background-color: rgba(168, 162, 214, 0.09);
+  box-shadow: rgba(168, 162, 214, 0.3) 0px 0px 0px 1px inset;
 }
 
 .app-card[data-app="mommy-tool"]:hover .card-icon,

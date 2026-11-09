@@ -23,6 +23,8 @@ ACCESS_KEY / API_KEY (string)
 
 --------------------------------------------------------------------------------
 config.json reference (Application UI, Mouse, Hotkeys, OCR settings):
+  (Tip: If upgrading from an older version, run tools/fix_config.exe to automatically
+   add any new/missing parameters while preserving all your existing customizations!)
 
 mouse.smooth (bool)
   Enable or disable smooth movement. If false, the cursor jumps to the target.

@@ -3,3 +3,5 @@ Pillow
 pynput
 pytesseract
 google-genai
+fastapi
+uvicorn

@@ -29,6 +29,8 @@ def call_local_gemini(
     model: str = "",
     enable_google_search: bool = False,
     temperature: float = 0.75,
+    system_instruction: str = "",
+    response_schema: Any = None,
 ) -> dict:
     from google import genai
     from google.genai import types
@@ -72,13 +74,16 @@ def call_local_gemini(
         types.SafetySetting(category="HARM_CATEGORY_DANGEROUS_CONTENT", threshold="BLOCK_NONE"),
     ]
 
+    target_sys_instruction = system_instruction if system_instruction else AI_SYS_INSTRUCTION
+    target_schema = response_schema if response_schema is not None else resp_schema
+
     config_kwargs: dict[str, Any] = {
         "temperature": temperature,
         "safety_settings": safety_settings,
         "tools": tools,
-        "system_instruction": [types.Part.from_text(text=AI_SYS_INSTRUCTION)],
+        "system_instruction": [types.Part.from_text(text=target_sys_instruction)],
         "response_mime_type": "application/json",
-        "response_schema": resp_schema,
+        "response_schema": target_schema,
     }
 
     if model.startswith("gemini-3") or model.startswith("gemini-2.5"):

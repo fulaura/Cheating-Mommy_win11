@@ -32,6 +32,7 @@ def call_local_deepseek(
     api_key: str,
     model: str = "",
     temperature: float = 0.7,
+    system_instruction: str = "",
 ) -> dict:
     if not api_key:
         raise ValueError(
@@ -59,10 +60,13 @@ def call_local_deepseek(
             }
         })
 
-    deepseek_sys_prompt = (
-        AI_SYS_INSTRUCTION.strip()
-        + "\nYou must respond strictly in JSON format with key 'Correct option' containing a list of strings of the correct option(s). Example: {\"Correct option\": [\"option text\"]}"
-    )
+    if system_instruction:
+        deepseek_sys_prompt = system_instruction
+    else:
+        deepseek_sys_prompt = (
+            AI_SYS_INSTRUCTION.strip()
+            + "\nYou must respond strictly in JSON format with key 'Correct option' containing a list of strings of the correct option(s). Example: {\"Correct option\": [\"option text\"]}"
+        )
 
     payload = {
         "model": model,

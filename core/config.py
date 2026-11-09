@@ -80,6 +80,13 @@ def default_config() -> dict[str, Any]:
                 "button_opacity": 0.8,
             },
         },
+        "device": {
+            "active": True,
+            "save_photo": True,
+            "save_dir": "device/captures",
+            "save_session_log": "device/logs",
+            "device_context": "",
+        },
     }
 
 

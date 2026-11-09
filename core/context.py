@@ -21,6 +21,7 @@ class AppContext:
     debug: bool = False
     save_screenshot: bool = False
     custom_context: str = ""
+    device_context: str = ""
 
     ui: Any = None
     busy_lock: threading.Lock = field(default_factory=threading.Lock)
@@ -33,6 +34,9 @@ class AppContext:
         hotkeys_cfg = self.config.get("hotkeys", {})
         self.commands_enabled = bool(hotkeys_cfg.get("turned_on_by_default", True))
         self.window_visible = bool(hotkeys_cfg.get("visible_by_default", False))
+        device_cfg = self.config.get("device", {})
+        if "device_context" in device_cfg and not self.device_context:
+            self.device_context = str(device_cfg.get("device_context", "") or "")
         if self.debug:
             set_debug_enabled(True)
 
@@ -81,3 +85,9 @@ class AppContext:
 
     def clear_custom_context(self) -> None:
         self.custom_context = ""
+
+    def set_device_context(self, text: str) -> None:
+        self.device_context = text.strip()
+
+    def clear_device_context(self) -> None:
+        self.device_context = ""

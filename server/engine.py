@@ -4,11 +4,13 @@ import os
 from typing import Any
 from PIL import Image
 
-from core.config import DEFAULT_SERVER_URL, DEFAULT_API_KEY
+from core.config import DEFAULT_SERVER_URL, DEFAULT_API_KEY, load_config
+from core.credentials import load_credentials
 from server.client_cloud import call_remote_cloud_server
 from server.client_deepseek import call_local_deepseek
 from server.client_gemini import call_local_gemini
-from server.prompts import DEFAULT_USER_PROMPT
+from server.prompts import DEFAULT_USER_PROMPT, DEVICE_SYS_INSTRUCTION, DEVICE_USER_PROMPT
+from server.schemas import normalize_device_response
 
 
 def get_ai_setting(
@@ -163,3 +165,103 @@ def solve_quiz(
         prompt=effective_prompt,
         enable_google_search=enable_google_search,
     )
+
+
+def solve_device_query(
+    image: Image.Image | None,
+    *,
+    prompt: str = "",
+    config: dict[str, Any] | None = None,
+    creds: dict[str, str] | None = None,
+    app_version: str = "1.3.1",
+    device_context: str = "",
+) -> dict[str, Any]:
+    """
+    Solves test questions received from the ESP32 device ("Mommy Tool").
+    Returns normalized dictionary:
+    {
+        "number": int,   # Question number if visible (0 if none)
+        "option": int,   # 1-based option index (1=A, 2=B, 3=C...)
+        "answer": str    # Answer text
+    }
+    """
+    cfg = config if config is not None else load_config()
+    cr = creds if creds is not None else load_credentials()
+
+    eff_device_ctx = (
+        device_context
+        if device_context
+        else cfg.get("device", {}).get("device_context", "")
+    )
+    eff_device_ctx = str(eff_device_ctx).strip()
+
+    base_prompt = prompt.strip() if prompt and prompt.strip() else DEVICE_USER_PROMPT
+    if eff_device_ctx:
+        effective_prompt = f"{base_prompt}\n\nDevice Context:\n{eff_device_ctx}"
+    else:
+        effective_prompt = base_prompt
+
+    mode, server_url = get_effective_ai_mode_and_url(cfg, cr)
+    raw_result: dict[str, Any] = {}
+
+    if mode == "local":
+        llm = get_ai_setting("llm", cfg, cr, default="gemini").lower().strip()
+        api_key = get_api_key(llm, cfg, cr)
+        model = get_ai_setting("model", cfg, cr, default="").strip()
+
+        if llm == "gemini":
+            from google import genai
+            target_model = model or "gemini-2.5-flash"
+            print(f"[Device Pipeline] Calling local Gemini API (model={target_model})...", flush=True)
+
+            device_schema = genai.types.Schema(
+                type=genai.types.Type.OBJECT,
+                required=["option", "answer"],
+                properties={
+                    "number": genai.types.Schema(type=genai.types.Type.INTEGER),
+                    "option": genai.types.Schema(type=genai.types.Type.INTEGER),
+                    "answer": genai.types.Schema(type=genai.types.Type.STRING),
+                },
+            )
+
+            raw_result = call_local_gemini(
+                image=image,
+                prompt=effective_prompt,
+                api_key=api_key,
+                model=target_model,
+                enable_google_search=False,
+                system_instruction=DEVICE_SYS_INSTRUCTION,
+                response_schema=device_schema,
+            )
+        elif llm in ("deepseek", "deep-seek"):
+            target_model = model or "deepseek-flash"
+            print(f"[Device Pipeline] Calling local DeepSeek API (model={target_model})...", flush=True)
+            raw_result = call_local_deepseek(
+                image=image,
+                prompt=effective_prompt,
+                api_key=api_key,
+                model=target_model,
+                system_instruction=DEVICE_SYS_INSTRUCTION,
+            )
+        else:
+            raise ValueError(f"Unknown llm {llm!r}. Supported values are 'gemini' or 'deepseek'.")
+    else:
+        # Remote Cloud Run server
+        print(f"[Device Pipeline] Calling remote cloud server ({server_url})...", flush=True)
+        client_api_key = cr.get("API_KEY") or DEFAULT_API_KEY
+        access_key = cr.get("ACCESS_KEY", "")
+
+        cloud_prompt = f"{DEVICE_SYS_INSTRUCTION}\n\n{effective_prompt}"
+        raw_result = call_remote_cloud_server(
+            server_url,
+            api_key=client_api_key,
+            access_key=access_key,
+            app_version=app_version,
+            image=image,
+            prompt=cloud_prompt,
+            enable_google_search=False,
+        )
+
+    normalized = normalize_device_response(raw_result)
+    return normalized
+

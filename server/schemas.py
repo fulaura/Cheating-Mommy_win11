@@ -65,3 +65,116 @@ def normalize_correct_options(value: object) -> list[str]:
             return [s]
         return []
     return [str(value).strip()]
+
+
+def normalize_device_response(raw_data: Any) -> dict[str, Any]:
+    """
+    Normalizes AI model output for ESP32 device queries into:
+    {
+        "number": int,   # Question number (0 if not visible)
+        "option": int,   # 1-based option index: 1=A, 2=B, 3=C, 4=D...
+        "answer": str    # Text of the correct answer
+    }
+    """
+    data: dict[str, Any] = {}
+    if isinstance(raw_data, str):
+        data = parse_json_response(raw_data)
+    elif isinstance(raw_data, dict):
+        data = dict(raw_data)
+    elif isinstance(raw_data, (list, tuple)) and raw_data:
+        data = {"Correct option": list(raw_data)}
+    else:
+        data = {}
+
+    # 1. Parse question number
+    num_val = (
+        data.get("number")
+        if data.get("number") is not None
+        else data.get("question_number")
+        if data.get("question_number") is not None
+        else data.get("question")
+    )
+    final_number = 0
+    if isinstance(num_val, (int, float)):
+        final_number = max(0, int(num_val))
+    elif isinstance(num_val, str):
+        num_clean = num_val.strip()
+        if num_clean.lower() not in ("none", "null", "empty", "n/a", "no", "0"):
+            digit_match = re.search(r"\d+", num_clean)
+            if digit_match:
+                final_number = int(digit_match.group(0))
+
+    # 2. Parse option (1-based index)
+    opt_val = (
+        data.get("option")
+        if data.get("option") is not None
+        else data.get("correct_option")
+        if data.get("correct_option") is not None
+        else data.get("choice")
+    )
+    final_option = 0
+
+    letter_map = {"a": 1, "b": 2, "c": 3, "d": 4, "e": 5, "f": 6, "g": 7, "h": 8}
+    word_map = {
+        "first": 1, "1st": 1,
+        "second": 2, "2nd": 2,
+        "third": 3, "3rd": 3,
+        "fourth": 4, "4th": 4,
+        "fifth": 5, "5th": 5,
+        "sixth": 6, "6th": 6,
+    }
+
+    if isinstance(opt_val, (int, float)):
+        final_option = max(0, int(opt_val))
+    elif isinstance(opt_val, str):
+        opt_str = opt_val.strip().lower()
+        if opt_str.isdigit():
+            final_option = int(opt_str)
+        elif opt_str in letter_map:
+            final_option = letter_map[opt_str]
+        elif opt_str in word_map:
+            final_option = word_map[opt_str]
+        else:
+            # Check pattern like "Option B" or "(B)" or "b)"
+            match_letter = re.search(r"(?:option|choice)?\s*[\(\[]?([a-h])[\)\]\.]?", opt_str)
+            if match_letter and match_letter.group(1) in letter_map:
+                final_option = letter_map[match_letter.group(1)]
+            else:
+                match_digit = re.search(r"\b(\d+)\b", opt_str)
+                if match_digit:
+                    final_option = int(match_digit.group(1))
+
+    # 3. Parse answer text
+    ans_val = data.get("answer")
+    if ans_val is None:
+        co = data.get("Correct option")
+        if co:
+            norm_co = normalize_correct_options(co)
+            ans_val = ", ".join(norm_co)
+        else:
+            ans_val = str(data.get("text", "") or "")
+    elif isinstance(ans_val, list):
+        ans_val = ", ".join(str(x) for x in ans_val)
+    else:
+        ans_val = str(ans_val).strip()
+
+    # If option wasn't found in option field, check answer prefix e.g. "A) Paris" or "2. Photosynthesis"
+    if final_option == 0 and ans_val:
+        prefix_letter = re.match(r"^[\(\[]?([A-Ha-h])[\)\]\.\:\-]\s*", ans_val)
+        if prefix_letter and prefix_letter.group(1).lower() in letter_map:
+            final_option = letter_map[prefix_letter.group(1).lower()]
+        else:
+            prefix_num = re.match(r"^[\(\[]?(\d+)[\)\]\.\:\-]\s*", ans_val)
+            if prefix_num:
+                final_option = int(prefix_num.group(1))
+
+    # If option is still 0, default to 1 if we have an answer
+    if final_option == 0 and ans_val:
+        final_option = 1
+
+    return {
+        "number": final_number,
+        "option": final_option,
+        "answer": ans_val,
+    }
+

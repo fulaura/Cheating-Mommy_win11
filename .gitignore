@@ -1,5 +1,14 @@
 .env
 img/
-__pycache__
-.venv
+__pycache__/
+*/__pycache__
+**/**/__pycache__
+.venv/
 build/
+Output/
+launcher.log
+credentials.txt
+device/captures/
+device/logs/
+scratch/
+launcher/web_backup/

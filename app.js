@@ -18,6 +18,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const titleInput = document.getElementById('titleInput');
   const mainDisplayTitle = document.getElementById('mainDisplayTitle');
   const screensaverVideo = document.getElementById('screensaverVideo');
+  const apiSeedInput = document.getElementById('apiSeedInput');
+  const btnSimulateApi = document.getElementById('btnSimulateApi');
+  const btnRestoreDefaultSeed = document.getElementById('btnRestoreDefaultSeed');
+  const seedHashDisplay = document.getElementById('seedHashDisplay');
 
   // 1. 1-Second Video Screensaver -> Smooth Cross-Fade + Blur Transition
   let splashTimer = null;
@@ -95,7 +99,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.classList.toggle('framed-preview', e.target.checked);
   });
 
-  // 5. Procedural Random Multi-Side Branch Extrusions (Top & Bottom only, Natural Flow, Woody Bend + Pointed Leaf)
+  // 5. API-to-Seed Deterministic Branch Distribution Engine (with Preserved Default Preset)
   function getTopEdgeY(x) {
     if (x < 100) return 9 - ((x - 50) / 50) * 3;
     if (x < 160) return 5.6;
@@ -113,17 +117,46 @@ document.addEventListener('DOMContentLoaded', () => {
     return 57.8;
   }
 
+  // Deterministic 32-bit FNV-1a hash from any API payload, token, or string -> unsigned 32-bit seed
+  function deriveSeedFromApi(apiPayload) {
+    const raw =
+      typeof apiPayload === 'string'
+        ? apiPayload.trim()
+        : JSON.stringify(apiPayload ?? 'default');
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < raw.length; i++) {
+      hash ^= raw.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193);
+    }
+    const uint32 = hash >>> 0;
+    const hex = uint32.toString(16).toUpperCase().padStart(8, '0');
+    return {
+      raw,
+      uint32,
+      code: `CM-${hex.slice(0, 4)}-${hex.slice(4, 8)}`,
+    };
+  }
+
+  // Deterministic Mulberry32 PRNG driven by the 32-bit API seed
+  function createSeededRng(seedUint32) {
+    let a = seedUint32 >>> 0;
+    return function nextFloat() {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
   function buildPointedLeaf(tx, ty, angleRad, leafLen = 13.5, halfWidth = 3.8) {
     const ux = Math.cos(angleRad);
     const uy = Math.sin(angleRad);
     const nx = -uy;
     const ny = ux;
 
-    // Sharp pointed apex
     const lx = tx + ux * leafLen;
     const ly = ty + uy * leafLen;
 
-    // Slightly asymmetric botanical belly (fuller near base, tapering sharply to tip)
     const c1x = tx + ux * (leafLen * 0.28) + nx * (halfWidth * 1.08);
     const c1y = ty + uy * (leafLen * 0.28) + ny * (halfWidth * 1.08);
     const c2x = tx + ux * (leafLen * 0.68) + nx * (halfWidth * 0.42);
@@ -134,7 +167,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const c4x = tx + ux * (leafLen * 0.24) - nx * (halfWidth * 0.92);
     const c4y = ty + uy * (leafLen * 0.24) - ny * (halfWidth * 0.92);
 
-    // Subtle midrib vein extending 58% into the leaf
     const vx = tx + ux * (leafLen * 0.58) + nx * 0.35;
     const vy = ty + uy * (leafLen * 0.58) + ny * 0.35;
     const vcx = tx + ux * (leafLen * 0.28) + nx * 0.55;
@@ -147,95 +179,227 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
-  function randomizeBranchExtrusions() {
-    // Curated per-card slot plans so cards never overcrowd or collide in the vertical gaps:
-    // Each card gets 1 or 2 sprouts on top/bottom only, spaced into distinct horizontal zones.
-    const layoutPlans = [
-      [
-        [{ side: 'top', minX: 70, maxX: 145, hasNodeBud: true }, { side: 'bottom', minX: 225, maxX: 300, hasNodeBud: false }],
-        [{ side: 'bottom', minX: 90, maxX: 165, hasNodeBud: true }],
-        [{ side: 'top', minX: 210, maxX: 285, hasNodeBud: false }, { side: 'bottom', minX: 135, maxX: 215, hasNodeBud: true }],
-      ],
-      [
-        [{ side: 'bottom', minX: 110, maxX: 185, hasNodeBud: true }],
-        [{ side: 'top', minX: 220, maxX: 295, hasNodeBud: true }, { side: 'bottom', minX: 80, maxX: 150, hasNodeBud: false }],
-        [{ side: 'top', minX: 95, maxX: 170, hasNodeBud: false }, { side: 'bottom', minX: 230, maxX: 305, hasNodeBud: true }],
-      ],
-      [
-        [{ side: 'top', minX: 185, maxX: 265, hasNodeBud: false }, { side: 'bottom', minX: 95, maxX: 165, hasNodeBud: true }],
-        [{ side: 'top', minX: 75, maxX: 140, hasNodeBud: true }, { side: 'bottom', minX: 235, maxX: 305, hasNodeBud: false }],
-        [{ side: 'bottom', minX: 140, maxX: 220, hasNodeBud: true }],
-      ],
-    ];
-
-    const chosenPlan = layoutPlans[Math.floor(Math.random() * layoutPlans.length)];
+  function renderSproutSpec({ side, sx, dx1, dy1Mag, dx2, dy2Mag, leafLen, halfWidth, hasNodeBud, budTilt }) {
     const r = (n) => n.toFixed(1);
+    const isTop = side === 'top';
+    const sy = isTop ? getTopEdgeY(sx) : getBottomEdgeY(sx);
+    const signY = isTop ? -1 : 1;
 
-    appCards.forEach((card, cardIdx) => {
-      const stemEl = card.querySelector('.branch-extrusion-stem');
-      const leafEl = card.querySelector('.branch-extrusion-leaf');
-      if (!stemEl || !leafEl) return;
+    const dy1 = signY * dy1Mag;
+    const kx = sx + dx1;
+    const ky = sy + dy1;
 
-      const slots = chosenPlan[cardIdx] || chosenPlan[0];
-      const stems = [];
-      const leaves = [];
+    const dy2 = signY * dy2Mag;
+    const tx = kx + dx2;
+    const ty = ky + dy2;
 
-      slots.forEach(({ side, minX, maxX, hasNodeBud }) => {
-        const sx = minX + Math.random() * (maxX - minX);
-        const isTop = side === 'top';
-        const sy = isTop ? getTopEdgeY(sx) : getBottomEdgeY(sx);
-        const signY = isTop ? -1 : 1;
+    const c1x = sx + dx1 * 0.55;
+    const c1y = sy + dy1 * 0.18;
+    const c2x = sx + dx1 * 0.82;
+    const c2y = sy + dy1 * 0.88;
 
-        // Always grow left-to-right (+x) with a shallow tangent peel-off and subtle woody kink
-        const dx1 = 15 + Math.random() * 5;
-        const dy1 = signY * (5.2 + Math.random() * 1.8);
-        const kx = sx + dx1;
-        const ky = sy + dy1;
+    const c3x = kx + dx2 * 0.38;
+    const c3y = ky + dy2 * 0.15;
+    const c4x = kx + dx2 * 0.74;
+    const c4y = ky + dy2 * 0.88;
 
-        const dx2 = 16 + Math.random() * 6;
-        const dy2 = signY * (3.2 + Math.random() * 1.8);
-        const tx = kx + dx2;
-        const ty = ky + dy2;
+    const stems = [
+      `M ${r(sx)},${r(sy)} C ${r(c1x)},${r(c1y)} ${r(c2x)},${r(c2y)} ${r(kx)},${r(ky)} C ${r(c3x)},${r(c3y)} ${r(c4x)},${r(c4y)} ${r(tx)},${r(ty)}`,
+    ];
+    const leaves = [];
 
-        // Segment 1: Shallow tangent split from main branch outline to woody node (kx, ky)
-        const c1x = sx + dx1 * 0.55;
-        const c1y = sy + dy1 * 0.18;
-        const c2x = sx + dx1 * 0.82;
-        const c2y = sy + dy1 * 0.88;
+    const tipAngle = Math.atan2(ty - c4y, tx - c4x) * 0.65;
+    const mainLeaf = buildPointedLeaf(tx, ty, tipAngle, leafLen, halfWidth);
+    leaves.push(mainLeaf.leafPath);
+    stems.push(mainLeaf.veinPath);
 
-        // Segment 2: From woody node (kx, ky) leveling softly into leaf base (tx, ty)
-        const c3x = kx + dx2 * 0.38;
-        const c3y = ky + dy2 * 0.15;
-        const c4x = kx + dx2 * 0.74;
-        const c4y = ky + dy2 * 0.88;
+    if (hasNodeBud) {
+      const budAngle = signY * budTilt;
+      const bx = kx + Math.cos(budAngle) * 5.2;
+      const by = ky + Math.sin(budAngle) * 5.2;
+      stems.push(`M ${r(kx)},${r(ky)} Q ${r((kx + bx) / 2)},${r(ky)} ${r(bx)},${r(by)}`);
+      const sideBud = buildPointedLeaf(bx, by, budAngle * 0.85, 7.6, 2.2);
+      leaves.push(sideBud.leafPath);
+    }
 
-        stems.push(
-          `M ${r(sx)},${r(sy)} C ${r(c1x)},${r(c1y)} ${r(c2x)},${r(c2y)} ${r(kx)},${r(ky)} C ${r(c3x)},${r(c3y)} ${r(c4x)},${r(c4y)} ${r(tx)},${r(ty)}`
-        );
-
-        // Main pointed terminal leaf + inner midrib vein
-        const tipAngle = Math.atan2(ty - c4y, tx - c4x) * 0.65;
-        const mainLeaf = buildPointedLeaf(tx, ty, tipAngle, 13.5 + Math.random() * 1.8, 3.6 + Math.random() * 0.4);
-        leaves.push(mainLeaf.leafPath);
-        stems.push(mainLeaf.veinPath);
-
-        // Optional tiny secondary side bud/leaflet at the woody node (kx, ky)
-        if (hasNodeBud) {
-          const budAngle = signY * (0.42 + Math.random() * 0.12);
-          const bx = kx + Math.cos(budAngle) * 5.2;
-          const by = ky + Math.sin(budAngle) * 5.2;
-          stems.push(`M ${r(kx)},${r(ky)} Q ${r((kx + bx) / 2)},${r(ky)} ${r(bx)},${r(by)}`);
-          const sideBud = buildPointedLeaf(bx, by, budAngle * 0.85, 7.6, 2.2);
-          leaves.push(sideBud.leafPath);
-        }
-      });
-
-      stemEl.setAttribute('d', stems.join(' '));
-      leafEl.setAttribute('d', leaves.join(' '));
-    });
+    return { stems, leaves };
   }
 
-  randomizeBranchExtrusions();
+  // Preserved Favorite Default Branch Distribution (locked when source is 'default')
+  const SAVED_DEFAULT_DISTRIBUTION = [
+    // Card 1: Cheating Mommy — Top-left shoot (with node bud) + Bottom-right shoot
+    [
+      { side: 'top', sx: 108, dx1: 17.2, dy1Mag: 5.9, dx2: 18.4, dy2Mag: 3.9, leafLen: 14.3, halfWidth: 3.8, hasNodeBud: true, budTilt: 0.47 },
+      { side: 'bottom', sx: 256, dx1: 16.8, dy1Mag: 5.7, dx2: 17.8, dy2Mag: 3.7, leafLen: 14.0, halfWidth: 3.7, hasNodeBud: false, budTilt: 0.45 },
+    ],
+    // Card 2: Cheating Mommy Console — Single Bottom-left shoot (with node bud)
+    [
+      { side: 'bottom', sx: 128, dx1: 17.5, dy1Mag: 6.0, dx2: 18.6, dy2Mag: 4.0, leafLen: 14.4, halfWidth: 3.8, hasNodeBud: true, budTilt: 0.48 },
+    ],
+    // Card 3: Mommy Tool — Top-right shoot + Bottom-center shoot (with node bud)
+    [
+      { side: 'top', sx: 238, dx1: 16.9, dy1Mag: 5.8, dx2: 18.0, dy2Mag: 3.8, leafLen: 14.1, halfWidth: 3.7, hasNodeBud: false, budTilt: 0.45 },
+      { side: 'bottom', sx: 172, dx1: 17.4, dy1Mag: 5.9, dx2: 18.5, dy2Mag: 3.9, leafLen: 14.3, halfWidth: 3.8, hasNodeBud: true, budTilt: 0.47 },
+    ],
+  ];
+
+  const SEED_LAYOUT_PLANS = [
+    [
+      [{ side: 'top', minX: 70, maxX: 145, hasNodeBud: true }, { side: 'bottom', minX: 225, maxX: 300, hasNodeBud: false }],
+      [{ side: 'bottom', minX: 90, maxX: 165, hasNodeBud: true }],
+      [{ side: 'top', minX: 210, maxX: 285, hasNodeBud: false }, { side: 'bottom', minX: 135, maxX: 215, hasNodeBud: true }],
+    ],
+    [
+      [{ side: 'bottom', minX: 110, maxX: 185, hasNodeBud: true }],
+      [{ side: 'top', minX: 220, maxX: 295, hasNodeBud: true }, { side: 'bottom', minX: 80, maxX: 150, hasNodeBud: false }],
+      [{ side: 'top', minX: 95, maxX: 170, hasNodeBud: false }, { side: 'bottom', minX: 230, maxX: 305, hasNodeBud: true }],
+    ],
+    [
+      [{ side: 'top', minX: 185, maxX: 265, hasNodeBud: false }, { side: 'bottom', minX: 95, maxX: 165, hasNodeBud: true }],
+      [{ side: 'top', minX: 75, maxX: 140, hasNodeBud: true }, { side: 'bottom', minX: 235, maxX: 305, hasNodeBud: false }],
+      [{ side: 'bottom', minX: 140, maxX: 220, hasNodeBud: true }],
+    ],
+    [
+      [{ side: 'top', minX: 85, maxX: 155, hasNodeBud: false }],
+      [{ side: 'top', minX: 195, maxX: 275, hasNodeBud: false }, { side: 'bottom', minX: 115, maxX: 190, hasNodeBud: true }],
+      [{ side: 'top', minX: 80, maxX: 145, hasNodeBud: true }, { side: 'bottom', minX: 235, maxX: 305, hasNodeBud: false }],
+    ],
+  ];
+
+  let activeSeedInfo = {
+    source: 'default',
+    code: 'CM-DEFAULT (Saved)',
+    isDefaultPreset: true,
+  };
+
+  function distributeBranchesByApiSeed(apiInput = 'default') {
+    const normalized =
+      typeof apiInput === 'string' ? apiInput.trim() : JSON.stringify(apiInput ?? 'default');
+    const isDefault =
+      !normalized ||
+      normalized.toLowerCase() === 'default' ||
+      normalized.toUpperCase() === 'CM-DEFAULT';
+
+    if (isDefault) {
+      appCards.forEach((card, cardIdx) => {
+        const stemEl = card.querySelector('.branch-extrusion-stem');
+        const leafEl = card.querySelector('.branch-extrusion-leaf');
+        if (!stemEl || !leafEl) return;
+
+        const specs = SAVED_DEFAULT_DISTRIBUTION[cardIdx] || SAVED_DEFAULT_DISTRIBUTION[0];
+        const allStems = [];
+        const allLeaves = [];
+        specs.forEach((spec) => {
+          const { stems, leaves } = renderSproutSpec(spec);
+          allStems.push(...stems);
+          allLeaves.push(...leaves);
+        });
+        stemEl.setAttribute('d', allStems.join(' '));
+        leafEl.setAttribute('d', allLeaves.join(' '));
+      });
+
+      activeSeedInfo = {
+        source: 'default',
+        code: 'CM-DEFAULT (Saved)',
+        isDefaultPreset: true,
+      };
+    } else {
+      const derived = deriveSeedFromApi(normalized);
+      const rng = createSeededRng(derived.uint32);
+      const chosenPlan = SEED_LAYOUT_PLANS[Math.floor(rng() * SEED_LAYOUT_PLANS.length)];
+
+      appCards.forEach((card, cardIdx) => {
+        const stemEl = card.querySelector('.branch-extrusion-stem');
+        const leafEl = card.querySelector('.branch-extrusion-leaf');
+        if (!stemEl || !leafEl) return;
+
+        const slots = chosenPlan[cardIdx] || chosenPlan[0];
+        const allStems = [];
+        const allLeaves = [];
+
+        slots.forEach(({ side, minX, maxX, hasNodeBud }) => {
+          const spec = {
+            side,
+            sx: minX + rng() * (maxX - minX),
+            dx1: 15 + rng() * 5,
+            dy1Mag: 5.2 + rng() * 1.8,
+            dx2: 16 + rng() * 6,
+            dy2Mag: 3.2 + rng() * 1.8,
+            leafLen: 13.5 + rng() * 1.8,
+            halfWidth: 3.6 + rng() * 0.4,
+            hasNodeBud: rng() < 0.25 ? !hasNodeBud : hasNodeBud,
+            budTilt: 0.42 + rng() * 0.12,
+          };
+          const { stems, leaves } = renderSproutSpec(spec);
+          allStems.push(...stems);
+          allLeaves.push(...leaves);
+        });
+
+        stemEl.setAttribute('d', allStems.join(' '));
+        leafEl.setAttribute('d', allLeaves.join(' '));
+      });
+
+      activeSeedInfo = {
+        source: normalized,
+        uint32: derived.uint32,
+        code: derived.code,
+        isDefaultPreset: false,
+      };
+    }
+
+    if (seedHashDisplay) {
+      seedHashDisplay.textContent = activeSeedInfo.code;
+    }
+    if (btnRestoreDefaultSeed) {
+      btnRestoreDefaultSeed.classList.toggle('active-preset', activeSeedInfo.isDefaultPreset);
+    }
+    return activeSeedInfo;
+  }
+
+  // Initialize with the user's saved favorite branch distribution
+  distributeBranchesByApiSeed('default');
+
+  // Wire Config Page Seed Controls
+  apiSeedInput?.addEventListener('input', (e) => {
+    distributeBranchesByApiSeed(e.target.value);
+  });
+
+  let sampleApiCounter = 1;
+  btnSimulateApi?.addEventListener('click', () => {
+    const samplePayload = `api_v2:session_${1040 + sampleApiCounter++}`;
+    if (apiSeedInput) apiSeedInput.value = samplePayload;
+    distributeBranchesByApiSeed(samplePayload);
+  });
+
+  btnRestoreDefaultSeed?.addEventListener('click', () => {
+    if (apiSeedInput) apiSeedInput.value = 'default';
+    distributeBranchesByApiSeed('default');
+  });
+
+  // Expose Public API Hook for Future App Backend Integration
+  window.CheatingMommyLauncher = {
+    applyApiSeed(apiResponseOrKey) {
+      if (apiSeedInput) {
+        apiSeedInput.value =
+          typeof apiResponseOrKey === 'string'
+            ? apiResponseOrKey
+            : JSON.stringify(apiResponseOrKey);
+      }
+      return distributeBranchesByApiSeed(apiResponseOrKey);
+    },
+    async syncSeedFromApi(endpointUrl, fetchOptions = {}) {
+      const response = await fetch(endpointUrl, fetchOptions);
+      const text = await response.text();
+      return this.applyApiSeed(text);
+    },
+    restoreSavedDefault() {
+      if (apiSeedInput) apiSeedInput.value = 'default';
+      return distributeBranchesByApiSeed('default');
+    },
+    getSeedState() {
+      return { ...activeSeedInfo };
+    },
+  };
 
   // 6. Application Cards Interaction + Precision Cursor Spotlight
   function toggleCard(card) {

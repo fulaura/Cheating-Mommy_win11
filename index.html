@@ -361,6 +361,34 @@
               <input type="text" id="titleInput" class="linear-input" value="Cheating Mommy" spellcheck="false" />
             </div>
 
+            <div class="subpage-row">
+              <div class="row-label-group">
+                <span class="row-label">API seed source</span>
+                <span class="row-sublabel">Derives deterministic branch seed from API payload or key</span>
+              </div>
+              <div class="seed-controls-cluster">
+                <input
+                  type="text"
+                  id="apiSeedInput"
+                  class="linear-input seed-input"
+                  value="default"
+                  placeholder="API key / payload or 'default'"
+                  spellcheck="false"
+                />
+                <button type="button" id="btnSimulateApi" class="linear-mini-btn" title="Simulate new API response seed">
+                  Test API
+                </button>
+                <button type="button" id="btnRestoreDefaultSeed" class="linear-mini-btn active-preset" title="Restore saved favorite branch distribution">
+                  Saved Default
+                </button>
+              </div>
+            </div>
+
+            <div class="subpage-row">
+              <span class="row-label">Active branch seed</span>
+              <code id="seedHashDisplay" class="seed-hash-badge">CM-DEFAULT (Saved)</code>
+            </div>
+
             <label class="subpage-row">
               <span class="row-label">Auto-launch Console with main app</span>
               <input type="checkbox" class="linear-switch" />

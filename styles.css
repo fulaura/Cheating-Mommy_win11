@@ -421,6 +421,112 @@ html[data-theme="light"] .icon-sun {
   overflow: hidden;
 }
 
+/* ==========================================================================
+   Posterized Point Gradients Across Other Background Regions
+   (Tuned to the stepped dark botanical green & dusk plum tones of Photo 2)
+   ========================================================================== */
+
+.bg-point-gradients {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.point-grad {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  /* Softened posterized contour bands */
+  filter: blur(26px);
+}
+
+/* Upper-Left Region: Soft stepped dark forest-moss point gradient */
+.point-grad-top-left {
+  width: clamp(420px, 46vw, 740px);
+  height: clamp(340px, 42vh, 600px);
+  left: -6%;
+  top: 4%;
+  background: radial-gradient(
+    ellipse 50% 50% at 50% 50%,
+    rgba(20, 35, 15, 0.34) 0%,
+    rgba(20, 35, 15, 0.34) 14%,
+    rgba(14, 25, 11, 0.27) 21%,
+    rgba(14, 25, 11, 0.27) 33%,
+    rgba(9, 17, 7, 0.20) 40%,
+    rgba(9, 17, 7, 0.20) 53%,
+    rgba(5, 10, 4, 0.13) 61%,
+    rgba(5, 10, 4, 0.13) 74%,
+    rgba(2, 5, 2, 0.06) 82%,
+    transparent 98%
+  );
+}
+
+/* Bottom-Left Region (below/around menu cards): Soft stepped botanical shadow point gradient */
+.point-grad-bottom-left {
+  width: clamp(480px, 52vw, 820px);
+  height: clamp(380px, 46vh, 660px);
+  left: 2%;
+  bottom: -10%;
+  background: radial-gradient(
+    ellipse 50% 50% at 50% 50%,
+    rgba(23, 40, 17, 0.38) 0%,
+    rgba(23, 40, 17, 0.38) 14%,
+    rgba(16, 28, 12, 0.30) 21%,
+    rgba(16, 28, 12, 0.30) 33%,
+    rgba(10, 19, 8, 0.22) 40%,
+    rgba(10, 19, 8, 0.22) 53%,
+    rgba(6, 11, 5, 0.14) 61%,
+    rgba(6, 11, 5, 0.14) 74%,
+    rgba(3, 6, 3, 0.07) 82%,
+    transparent 98%
+  );
+}
+
+/* Mid-Left / Center Bridge: Soft stepped dark olive contour */
+.point-grad-mid-left {
+  width: clamp(380px, 40vw, 620px);
+  height: clamp(300px, 36vh, 520px);
+  left: 24%;
+  top: 44%;
+  background: radial-gradient(
+    ellipse 50% 50% at 50% 50%,
+    rgba(16, 28, 13, 0.28) 0%,
+    rgba(16, 28, 13, 0.28) 16%,
+    rgba(11, 20, 9, 0.21) 24%,
+    rgba(11, 20, 9, 0.21) 39%,
+    rgba(7, 13, 6, 0.14) 47%,
+    rgba(7, 13, 6, 0.14) 64%,
+    rgba(3, 6, 3, 0.07) 73%,
+    transparent 96%
+  );
+}
+
+/* Upper-Right Region (above the flowers): Soft stepped deep dusk plum & moss point gradient */
+.point-grad-top-right {
+  width: clamp(440px, 48vw, 760px);
+  height: clamp(340px, 40vh, 580px);
+  right: 4%;
+  top: 2%;
+  background: radial-gradient(
+    ellipse 50% 50% at 50% 50%,
+    rgba(19, 15, 25, 0.32) 0%,
+    rgba(19, 15, 25, 0.32) 15%,
+    rgba(13, 21, 13, 0.24) 23%,
+    rgba(13, 21, 13, 0.24) 38%,
+    rgba(8, 14, 8, 0.16) 46%,
+    rgba(8, 14, 8, 0.16) 62%,
+    rgba(4, 8, 5, 0.08) 72%,
+    transparent 96%
+  );
+}
+
+html[data-theme="light"] .bg-point-gradients {
+  filter: invert(1);
+  opacity: 0.35;
+}
+
 .home-layout {
   width: min(980px, 88vw);
   margin: auto;

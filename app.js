@@ -402,12 +402,21 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   // 6. Application Cards Interaction + Precision Cursor Spotlight
+  function getIdleStatusLabel(card, statusEl) {
+    if (statusEl?.dataset?.idleLabel) return statusEl.dataset.idleLabel;
+    const app = card?.getAttribute('data-app');
+    if (app === 'cheating-mommy') return 'invisible';
+    if (app === 'cheating-mommy-console') return 'terminal';
+    if (app === 'mommy-tool') return 'device';
+    return 'Ready';
+  }
+
   function toggleCard(card) {
     if (!card) return;
     const isActive = card.classList.toggle('active');
     const statusEl = card.querySelector('.card-status');
     if (statusEl) {
-      statusEl.textContent = isActive ? 'Running' : 'Ready';
+      statusEl.textContent = isActive ? 'Running' : getIdleStatusLabel(card, statusEl);
     }
   }
 
@@ -440,7 +449,7 @@ document.addEventListener('DOMContentLoaded', () => {
     appCards.forEach((c) => {
       c.classList.remove('active');
       const statusEl = c.querySelector('.card-status');
-      if (statusEl) statusEl.textContent = 'Ready';
+      if (statusEl) statusEl.textContent = getIdleStatusLabel(c, statusEl);
     });
     navigateTo('home');
     if (!chkSplash || chkSplash.checked) {

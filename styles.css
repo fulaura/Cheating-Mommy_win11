@@ -1585,10 +1585,16 @@ body.page-config-active .seed-watermark {
    Config page — botanical, compact restyle
    ========================================================================== */
 
-#page-settings .subpage-container,
+#page-settings .subpage-container {
+  max-width: 560px;
+  gap: 14px;
+}
+
 #page-config .subpage-container {
   max-width: 560px;
   gap: 14px;
+  padding: 56px 24px clamp(24px, 4vh, 40px);
+  position: relative;
 }
 
 /* ==========================================================================
@@ -1617,26 +1623,48 @@ body.page-config-active .seed-watermark {
   width: 100%;
   max-width: 380px;
   position: relative;
+  padding-top: 36px;
 }
 
 .config-roots-tree {
-  display: block;
+  position: absolute;
+  top: -56px;
+  left: 0;
   width: 100%;
-  height: 38px;
+  height: 94px;
   overflow: visible;
+  pointer-events: none;
+}
+
+.root-collar {
+  fill: none;
+  stroke: rgba(164, 198, 120, 0.7);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .root-trunk {
   fill: none;
-  stroke: rgba(138, 143, 152, 0.35);
+  stroke: rgba(164, 198, 120, 0.75);
   stroke-width: 1.6;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: stroke 0.25s ease;
+  filter: drop-shadow(0 0 4px rgba(142, 172, 102, 0.45));
+  transition: stroke 0.25s ease, filter 0.25s ease;
+}
+
+.root-bark {
+  fill: none;
+  stroke: rgba(138, 143, 152, 0.25);
+  stroke-width: 0.95;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .config-root-branch {
   cursor: pointer;
+  pointer-events: auto;
 }
 
 .config-root-branch .root-line {
@@ -1713,8 +1741,13 @@ body.page-config-active .seed-watermark {
 }
 
 /* Light mode adjustments */
+html[data-theme="light"] .root-collar,
 html[data-theme="light"] .root-trunk {
-  stroke: rgba(96, 124, 62, 0.45);
+  stroke: rgba(78, 106, 46, 0.75);
+  filter: drop-shadow(0 0 3px rgba(78, 106, 46, 0.3));
+}
+html[data-theme="light"] .root-bark {
+  stroke: rgba(120, 126, 134, 0.3);
 }
 html[data-theme="light"] .config-root-branch .root-line {
   stroke: rgba(120, 126, 134, 0.35);

@@ -1591,6 +1591,281 @@ body.page-config-active .seed-watermark {
   gap: 14px;
 }
 
+/* ==========================================================================
+   Config Root & Branch Navigation Tabs
+   ========================================================================== */
+
+.config-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  position: relative;
+  margin-bottom: 2px;
+}
+
+.config-header .subpage-title {
+  padding-bottom: 4px;
+  margin: 0;
+  line-height: 1;
+}
+
+.config-tabs-nav {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 380px;
+  position: relative;
+}
+
+.config-roots-tree {
+  display: block;
+  width: 100%;
+  height: 38px;
+  overflow: visible;
+}
+
+.root-trunk {
+  fill: none;
+  stroke: rgba(138, 143, 152, 0.35);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 0.25s ease;
+}
+
+.config-root-branch {
+  cursor: pointer;
+}
+
+.config-root-branch .root-line {
+  fill: none;
+  stroke: rgba(138, 143, 152, 0.25);
+  stroke-width: 1.15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 0.25s ease, stroke-width 0.25s ease, filter 0.25s ease;
+}
+
+.config-root-branch .root-twig {
+  fill: none;
+  stroke: rgba(138, 143, 152, 0.2);
+  stroke-width: 0.95;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 0.25s ease;
+}
+
+.config-root-branch .root-leaf {
+  fill: rgba(138, 143, 152, 0.08);
+  stroke: rgba(138, 143, 152, 0.2);
+  stroke-width: 0.85;
+  transition: fill 0.25s ease, stroke 0.25s ease;
+}
+
+.config-root-branch .root-bud {
+  fill: rgba(138, 143, 152, 0.35);
+  transition: fill 0.25s ease, filter 0.25s ease, transform 0.25s ease;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Active branch illumination — living sage glow */
+.config-root-branch.active .root-line {
+  stroke: rgb(164, 198, 120);
+  stroke-width: 1.6;
+  filter: drop-shadow(0 0 5px rgba(142, 172, 102, 0.75));
+}
+
+.config-root-branch.active .root-twig {
+  stroke: rgba(164, 198, 120, 0.8);
+  stroke-width: 1.1;
+}
+
+.config-root-branch.active .root-leaf {
+  fill: rgba(142, 172, 102, 0.22);
+  stroke: rgba(164, 198, 120, 0.85);
+}
+
+.config-root-branch.active .root-bud {
+  fill: rgb(164, 198, 120);
+  filter: drop-shadow(0 0 6px rgba(164, 198, 120, 0.95));
+  animation: rootPulse 3s ease-in-out infinite;
+}
+
+/* Hover highlight on inactive branch */
+.config-root-branch:not(.active):hover .root-line,
+.config-tabs-nav:has([data-config-tab="credentials"]:hover) [data-root-target="credentials"]:not(.active) .root-line,
+.config-tabs-nav:has([data-config-tab="rules"]:hover) [data-root-target="rules"]:not(.active) .root-line,
+.config-tabs-nav:has([data-config-tab="bindings"]:hover) [data-root-target="bindings"]:not(.active) .root-line,
+.config-tabs-nav:has([data-config-tab="appearance"]:hover) [data-root-target="appearance"]:not(.active) .root-line {
+  stroke: rgba(164, 198, 120, 0.65);
+  filter: drop-shadow(0 0 3px rgba(142, 172, 102, 0.45));
+}
+
+.config-root-branch:not(.active):hover .root-bud,
+.config-tabs-nav:has([data-config-tab="credentials"]:hover) [data-root-target="credentials"]:not(.active) .root-bud,
+.config-tabs-nav:has([data-config-tab="rules"]:hover) [data-root-target="rules"]:not(.active) .root-bud,
+.config-tabs-nav:has([data-config-tab="bindings"]:hover) [data-root-target="bindings"]:not(.active) .root-bud,
+.config-tabs-nav:has([data-config-tab="appearance"]:hover) [data-root-target="appearance"]:not(.active) .root-bud {
+  fill: rgba(164, 198, 120, 0.75);
+}
+
+/* Light mode adjustments */
+html[data-theme="light"] .root-trunk {
+  stroke: rgba(96, 124, 62, 0.45);
+}
+html[data-theme="light"] .config-root-branch .root-line {
+  stroke: rgba(120, 126, 134, 0.35);
+}
+html[data-theme="light"] .config-root-branch.active .root-line {
+  stroke: rgb(78, 106, 46);
+  filter: drop-shadow(0 0 4px rgba(78, 106, 46, 0.5));
+}
+html[data-theme="light"] .config-root-branch.active .root-bud {
+  fill: rgb(78, 106, 46);
+  filter: drop-shadow(0 0 5px rgba(78, 106, 46, 0.7));
+}
+
+/* Tabs list & buttons */
+.config-tabs-list {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  width: 100%;
+  gap: 0;
+  margin-top: -2px;
+}
+
+.config-tab-btn {
+  background: transparent;
+  border: none;
+  padding: 4px 2px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--color-ash);
+  cursor: pointer;
+  letter-spacing: -0.01em;
+  text-align: center;
+  user-select: none;
+  transition: color 0.2s ease, text-shadow 0.2s ease;
+  outline: none;
+  position: relative;
+}
+
+.config-tab-btn:hover {
+  color: var(--color-paper);
+}
+
+.config-tab-btn.active {
+  color: rgb(164, 198, 120);
+  font-weight: 500;
+  text-shadow: 0 0 10px rgba(142, 172, 102, 0.4);
+}
+
+html[data-theme="light"] .config-tab-btn.active {
+  color: rgb(78, 106, 46);
+  text-shadow: 0 0 8px rgba(96, 124, 62, 0.3);
+}
+
+/* Breathing pulse for the glowing active bud */
+@keyframes rootPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.4);
+    opacity: 1;
+    filter: drop-shadow(0 0 8px rgba(164, 198, 120, 1));
+  }
+}
+
+/* Tab Panels */
+.config-tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: configPanelFade 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.config-tab-panel.hidden {
+  display: none;
+}
+
+@keyframes configPanelFade {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Placeholder card for upcoming sections */
+.config-placeholder-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 44px 24px;
+  text-align: center;
+  gap: 10px;
+  position: relative;
+  z-index: 1;
+}
+
+.placeholder-sprout-icon {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(142, 172, 102, 0.75);
+  margin-bottom: 2px;
+}
+
+.placeholder-sprout-icon svg {
+  width: 30px;
+  height: 30px;
+}
+
+.placeholder-title {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-paper);
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+.placeholder-desc {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--color-ash);
+  max-width: 320px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.config-tab-tag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-ash);
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.04);
+  letter-spacing: -0.01em;
+}
+
+html[data-theme="light"] .config-tab-tag {
+  background: rgba(0, 0, 0, 0.05);
+  color: var(--color-ash);
+}
+
 .config-panel {
   position: relative;
   padding: 14px 6px 8px;

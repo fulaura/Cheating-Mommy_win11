@@ -583,13 +583,54 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  let currentConfigTab = 'credentials';
+
   function isCredDirty() {
     return CRED_FIELDS.some(({ key }) => (credDraft[key] || '') !== (credState[key] || ''));
   }
 
   function updateCredDirty() {
-    credSaveBar?.classList.toggle('visible', isCredDirty());
+    const show = isCredDirty() && currentConfigTab === 'credentials';
+    credSaveBar?.classList.toggle('visible', show);
   }
+
+  function switchConfigTab(tabId) {
+    if (!tabId) return;
+    currentConfigTab = tabId;
+
+    document.querySelectorAll('.config-tab-btn').forEach((btn) => {
+      const match = btn.getAttribute('data-config-tab') === tabId;
+      btn.classList.toggle('active', match);
+      btn.setAttribute('aria-selected', match ? 'true' : 'false');
+    });
+
+    document.querySelectorAll('.config-root-branch').forEach((branch) => {
+      const match = branch.getAttribute('data-root-target') === tabId;
+      branch.classList.toggle('active', match);
+    });
+
+    document.querySelectorAll('.config-tab-panel').forEach((panel) => {
+      panel.classList.toggle('hidden', panel.id !== `config-tab-${tabId}`);
+    });
+
+    updateCredDirty();
+  }
+
+  // Botanical tab switching
+  document.querySelectorAll('.config-tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tabId = btn.getAttribute('data-config-tab');
+      switchConfigTab(tabId);
+    });
+  });
+
+  // Clicking directly on an SVG root branch activates that tab as well
+  document.querySelectorAll('.config-root-branch').forEach((branch) => {
+    branch.addEventListener('click', () => {
+      const tabId = branch.getAttribute('data-root-target');
+      switchConfigTab(tabId);
+    });
+  });
 
   // Branch seed is bound to the configured API credential:
   // local server -> API, otherwise -> API_KEY (falls back to the other, then 'default').

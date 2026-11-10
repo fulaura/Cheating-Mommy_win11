@@ -397,59 +397,233 @@
       <!-- PAGE 3: CONFIG PAGE -->
       <section id="page-config" class="page-view" aria-label="Config Page">
         <div class="subpage-container">
-          <div class="subpage-header">
+          <div class="subpage-header config-header">
             <h2 class="subpage-title">Config</h2>
-          </div>
+            <div class="config-tabs-nav" role="tablist" aria-label="Config Sections">
+              <svg class="config-roots-tree" viewBox="0 0 380 48" preserveAspectRatio="none" aria-hidden="true">
+                <!-- Shared trunk entering from top -->
+                <path class="root-trunk" d="M 190,0 C 189,4 191,8 190,12" />
 
-          <!-- Credentials (.env-style) -->
-          <div class="config-panel">
-            <img class="config-flower" src="ref/button%20ref/enclosure-2.png" alt="" aria-hidden="true" />
+                <!-- Branch: credentials -->
+                <g class="config-root-branch active" data-root-target="credentials">
+                  <path class="root-line" d="M 190,12 C 168,13 146,18 128,22 C 108,26 92,32 74,36 C 58,40 50,42 47.5,46" />
+                  <path class="root-twig" d="M 128,22 C 120,18 112,17 102,19" />
+                  <path class="root-leaf" d="M 102,19 C 98,16 93,17 91,20 C 95,21 99,21 102,19 Z" />
+                  <circle class="root-bud" cx="47.5" cy="46" r="2.2" />
+                </g>
 
-            <!-- Irregular branch frame (same language as the app plates) -->
-            <svg class="config-branch-svg" viewBox="0 0 560 430" preserveAspectRatio="none" aria-hidden="true">
-              <path
-                class="config-branch-fill"
-                d="M 548,14 C 470,10 400,18 320,12 C 240,7 170,16 96,13 C 64,12 40,13 30,18 C 22,21 21,32 20,52 C 18,120 25,200 16,268 C 12,318 20,360 12,400 C 10,410 18,415 30,414 C 140,408 230,418 330,412 C 420,407 490,416 548,410 C 543,330 552,200 546,120 C 543,70 551,40 548,14 Z"
-              />
-              <path
-                class="config-branch-line"
-                d="M 548,14 C 470,10 400,18 320,12 C 240,7 170,16 96,13 C 64,12 40,13 30,18 C 22,21 21,32 20,52 C 18,120 25,200 16,268 C 12,318 20,360 12,400 C 10,410 18,415 30,414 C 140,408 230,418 330,412 C 420,407 490,416 548,410 C 543,330 552,200 546,120 C 543,70 551,40 548,14 Z"
-              />
-              <path class="config-branch-twig" d="M 300,12.5 C 310,6 318,2 332,0 M 120,413 C 130,420 138,426 152,428 M 392,409 C 402,416 410,421 423,422" />
-              <path class="config-branch-leaf" d="M 332,0 C 336,-5 343,-3 347,2 C 341,4 335,4 332,0 Z M 152,428 C 156,423 163,425 167,430 C 161,432 155,432 152,428 Z M 423,422 C 427,417 434,419 438,424 C 432,426 426,426 423,422 Z" />
-            </svg>
+                <!-- Branch: rules -->
+                <g class="config-root-branch" data-root-target="rules">
+                  <path class="root-line" d="M 190,12 C 184,18 174,25 166,30 C 156,36 148,40 142.5,46" />
+                  <path class="root-twig" d="M 166,30 C 159,28 153,27 148,29" />
+                  <circle class="root-bud" cx="142.5" cy="46" r="2.2" />
+                </g>
 
-            <div class="config-panel-head">
-              <h3 class="subpage-subtitle">Credentials</h3>
-              <div class="credentials-actions">
-                <button type="button" id="btnImportEnv" class="linear-mini-btn" title="Paste the contents of your .env file">Import .env</button>
-                <button type="button" id="btnClearCreds" class="linear-mini-btn" title="Remove all saved credentials from this device">Clear</button>
+                <!-- Branch: bindings -->
+                <g class="config-root-branch" data-root-target="bindings">
+                  <path class="root-line" d="M 190,12 C 196,18 206,25 214,30 C 224,36 232,40 237.5,46" />
+                  <path class="root-twig" d="M 214,30 C 221,28 227,27 232,29" />
+                  <circle class="root-bud" cx="237.5" cy="46" r="2.2" />
+                </g>
+
+                <!-- Branch: appearance -->
+                <g class="config-root-branch" data-root-target="appearance">
+                  <path class="root-line" d="M 190,12 C 212,13 234,18 252,22 C 272,26 288,32 306,36 C 322,40 330,42 332.5,46" />
+                  <path class="root-twig" d="M 252,22 C 260,18 268,17 278,19" />
+                  <path class="root-leaf" d="M 278,19 C 282,16 287,17 289,20 C 285,21 281,21 278,19 Z" />
+                  <circle class="root-bud" cx="332.5" cy="46" r="2.2" />
+                </g>
+              </svg>
+              <div class="config-tabs-list">
+                <button type="button" class="config-tab-btn active" data-config-tab="credentials" role="tab" aria-selected="true" aria-controls="config-tab-credentials">credentials</button>
+                <button type="button" class="config-tab-btn" data-config-tab="rules" role="tab" aria-selected="false" aria-controls="config-tab-rules">rules</button>
+                <button type="button" class="config-tab-btn" data-config-tab="bindings" role="tab" aria-selected="false" aria-controls="config-tab-bindings">bindings</button>
+                <button type="button" class="config-tab-btn" data-config-tab="appearance" role="tab" aria-selected="false" aria-controls="config-tab-appearance">appearance</button>
               </div>
             </div>
+          </div>
 
-            <svg class="config-branch-divider" viewBox="0 0 560 12" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M 0,7 C 60,3 110,10 180,6 C 250,2 300,9 380,6 C 450,3 500,8 560,6" />
-              <path d="M 150,6.4 C 154,1 160,2 164,4.2 C 160,8 154,9 150,6.4 Z" />
-            </svg>
+          <!-- TAB 1: Credentials (.env-style) -->
+          <div id="config-tab-credentials" class="config-tab-panel active" role="tabpanel" aria-label="Credentials">
+            <div class="config-panel">
+              <img class="config-flower" src="ref/button%20ref/enclosure-2.png" alt="" aria-hidden="true" />
 
-            <div class="env-import-panel hidden" id="envImportPanel">
-              <textarea
-                id="envImportText"
-                class="env-import-text"
-                rows="5"
-                spellcheck="false"
-                placeholder="SERVER_URL=local&#10;LLM=deepseek&#10;MODEL=deepseek-flash&#10;API_KEY=..."
-              ></textarea>
-              <div class="env-import-actions">
-                <button type="button" id="btnApplyEnv" class="linear-mini-btn active-preset">Apply</button>
-                <button type="button" id="btnCancelEnv" class="linear-mini-btn">Cancel</button>
+              <!-- Irregular branch frame (same language as the app plates) -->
+              <svg class="config-branch-svg" viewBox="0 0 560 430" preserveAspectRatio="none" aria-hidden="true">
+                <path
+                  class="config-branch-fill"
+                  d="M 548,14 C 470,10 400,18 320,12 C 240,7 170,16 96,13 C 64,12 40,13 30,18 C 22,21 21,32 20,52 C 18,120 25,200 16,268 C 12,318 20,360 12,400 C 10,410 18,415 30,414 C 140,408 230,418 330,412 C 420,407 490,416 548,410 C 543,330 552,200 546,120 C 543,70 551,40 548,14 Z"
+                />
+                <path
+                  class="config-branch-line"
+                  d="M 548,14 C 470,10 400,18 320,12 C 240,7 170,16 96,13 C 64,12 40,13 30,18 C 22,21 21,32 20,52 C 18,120 25,200 16,268 C 12,318 20,360 12,400 C 10,410 18,415 30,414 C 140,408 230,418 330,412 C 420,407 490,416 548,410 C 543,330 552,200 546,120 C 543,70 551,40 548,14 Z"
+                />
+                <path class="config-branch-twig" d="M 300,12.5 C 310,6 318,2 332,0 M 120,413 C 130,420 138,426 152,428 M 392,409 C 402,416 410,421 423,422" />
+                <path class="config-branch-leaf" d="M 332,0 C 336,-5 343,-3 347,2 C 341,4 335,4 332,0 Z M 152,428 C 156,423 163,425 167,430 C 161,432 155,432 152,428 Z M 423,422 C 427,417 434,419 438,424 C 432,426 426,426 423,422 Z" />
+              </svg>
+
+              <div class="config-panel-head">
+                <h3 class="subpage-subtitle">Credentials</h3>
+                <div class="credentials-actions">
+                  <button type="button" id="btnImportEnv" class="linear-mini-btn" title="Paste the contents of your .env file">Import .env</button>
+                  <button type="button" id="btnClearCreds" class="linear-mini-btn" title="Remove all saved credentials from this device">Clear</button>
+                </div>
+              </div>
+
+              <svg class="config-branch-divider" viewBox="0 0 560 12" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M 0,7 C 60,3 110,10 180,6 C 250,2 300,9 380,6 C 450,3 500,8 560,6" />
+                <path d="M 150,6.4 C 154,1 160,2 164,4.2 C 160,8 154,9 150,6.4 Z" />
+              </svg>
+
+              <div class="env-import-panel hidden" id="envImportPanel">
+                <textarea
+                  id="envImportText"
+                  class="env-import-text"
+                  rows="5"
+                  spellcheck="false"
+                  placeholder="SERVER_URL=local&#10;LLM=deepseek&#10;MODEL=deepseek-flash&#10;API_KEY=..."
+                ></textarea>
+                <div class="env-import-actions">
+                  <button type="button" id="btnApplyEnv" class="linear-mini-btn active-preset">Apply</button>
+                  <button type="button" id="btnCancelEnv" class="linear-mini-btn">Cancel</button>
+                </div>
+              </div>
+
+              <div class="cred-group" id="credentialsList"></div>
+              <div class="cred-group cred-group-secrets" id="credentialsSecrets"></div>
+            </div>
+            <p class="credentials-note">Stored locally in this browser only. Keys show only their first and last 4 characters until you press the eye.</p>
+          </div>
+
+          <!-- TAB 2: Rules -->
+          <div id="config-tab-rules" class="config-tab-panel hidden" role="tabpanel" aria-label="Rules">
+            <div class="config-panel">
+              <img class="config-flower" src="ref/button%20ref/enclosure-2.png" alt="" aria-hidden="true" />
+              <svg class="config-branch-svg" viewBox="0 0 560 430" preserveAspectRatio="none" aria-hidden="true">
+                <path
+                  class="config-branch-fill"
+                  d="M 548,14 C 470,10 400,18 320,12 C 240,7 170,16 96,13 C 64,12 40,13 30,18 C 22,21 21,32 20,52 C 18,120 25,200 16,268 C 12,318 20,360 12,400 C 10,410 18,415 30,414 C 140,408 230,418 330,412 C 420,407 490,416 548,410 C 543,330 552,200 546,120 C 543,70 551,40 548,14 Z"
+                />
+                <path
+                  class="config-branch-line"
+                  d="M 548,14 C 470,10 400,18 320,12 C 240,7 170,16 96,13 C 64,12 40,13 30,18 C 22,21 21,32 20,52 C 18,120 25,200 16,268 C 12,318 20,360 12,400 C 10,410 18,415 30,414 C 140,408 230,418 330,412 C 420,407 490,416 548,410 C 543,330 552,200 546,120 C 543,70 551,40 548,14 Z"
+                />
+                <path class="config-branch-twig" d="M 300,12.5 C 310,6 318,2 332,0 M 120,413 C 130,420 138,426 152,428 M 392,409 C 402,416 410,421 423,422" />
+                <path class="config-branch-leaf" d="M 332,0 C 336,-5 343,-3 347,2 C 341,4 335,4 332,0 Z M 152,428 C 156,423 163,425 167,430 C 161,432 155,432 152,428 Z M 423,422 C 427,417 434,419 438,424 C 432,426 426,426 423,422 Z" />
+              </svg>
+
+              <div class="config-panel-head">
+                <h3 class="subpage-subtitle">Rules</h3>
+                <div class="credentials-actions">
+                  <span class="config-tab-tag">Active profile: Default</span>
+                </div>
+              </div>
+
+              <svg class="config-branch-divider" viewBox="0 0 560 12" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M 0,7 C 60,3 110,10 180,6 C 250,2 300,9 380,6 C 450,3 500,8 560,6" />
+                <path d="M 150,6.4 C 154,1 160,2 164,4.2 C 160,8 154,9 150,6.4 Z" />
+              </svg>
+
+              <div class="config-placeholder-card">
+                <div class="placeholder-sprout-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22v-9" />
+                    <path d="M12 13c0-4.5 3.5-7 8-7 0 4.5-2.5 8-8 7z" />
+                    <path d="M12 15c0-3.5-2.8-5.5-6.5-5.5 0 3.5 2 6.5 6.5 5.5z" />
+                  </svg>
+                </div>
+                <p class="placeholder-title">Rules Section</p>
+                <p class="placeholder-desc">Define automated actions, gameplay conditions, and logic rules here.</p>
               </div>
             </div>
-
-            <div class="cred-group" id="credentialsList"></div>
-            <div class="cred-group cred-group-secrets" id="credentialsSecrets"></div>
+            <p class="credentials-note">Rules customize real-time behavior and response patterns.</p>
           </div>
-          <p class="credentials-note">Stored locally in this browser only. Keys show only their first and last 4 characters until you press the eye.</p>
+
+          <!-- TAB 3: Bindings -->
+          <div id="config-tab-bindings" class="config-tab-panel hidden" role="tabpanel" aria-label="Bindings">
+            <div class="config-panel">
+              <img class="config-flower" src="ref/button%20ref/enclosure-2.png" alt="" aria-hidden="true" />
+              <svg class="config-branch-svg" viewBox="0 0 560 430" preserveAspectRatio="none" aria-hidden="true">
+                <path
+                  class="config-branch-fill"
+                  d="M 548,14 C 470,10 400,18 320,12 C 240,7 170,16 96,13 C 64,12 40,13 30,18 C 22,21 21,32 20,52 C 18,120 25,200 16,268 C 12,318 20,360 12,400 C 10,410 18,415 30,414 C 140,408 230,418 330,412 C 420,407 490,416 548,410 C 543,330 552,200 546,120 C 543,70 551,40 548,14 Z"
+                />
+                <path
+                  class="config-branch-line"
+                  d="M 548,14 C 470,10 400,18 320,12 C 240,7 170,16 96,13 C 64,12 40,13 30,18 C 22,21 21,32 20,52 C 18,120 25,200 16,268 C 12,318 20,360 12,400 C 10,410 18,415 30,414 C 140,408 230,418 330,412 C 420,407 490,416 548,410 C 543,330 552,200 546,120 C 543,70 551,40 548,14 Z"
+                />
+                <path class="config-branch-twig" d="M 300,12.5 C 310,6 318,2 332,0 M 120,413 C 130,420 138,426 152,428 M 392,409 C 402,416 410,421 423,422" />
+                <path class="config-branch-leaf" d="M 332,0 C 336,-5 343,-3 347,2 C 341,4 335,4 332,0 Z M 152,428 C 156,423 163,425 167,430 C 161,432 155,432 152,428 Z M 423,422 C 427,417 434,419 438,424 C 432,426 426,426 423,422 Z" />
+              </svg>
+
+              <div class="config-panel-head">
+                <h3 class="subpage-subtitle">Bindings</h3>
+                <div class="credentials-actions">
+                  <span class="config-tab-tag">Preset: Standard</span>
+                </div>
+              </div>
+
+              <svg class="config-branch-divider" viewBox="0 0 560 12" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M 0,7 C 60,3 110,10 180,6 C 250,2 300,9 380,6 C 450,3 500,8 560,6" />
+                <path d="M 150,6.4 C 154,1 160,2 164,4.2 C 160,8 154,9 150,6.4 Z" />
+              </svg>
+
+              <div class="config-placeholder-card">
+                <div class="placeholder-sprout-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="4" width="20" height="16" rx="2" />
+                    <path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M8 16h8" />
+                  </svg>
+                </div>
+                <p class="placeholder-title">Bindings Section</p>
+                <p class="placeholder-desc">Configure hotkeys, overlay toggles, and emergency concealment triggers.</p>
+              </div>
+            </div>
+            <p class="credentials-note">Custom key and mouse bindings are bound to local system input hooks.</p>
+          </div>
+
+          <!-- TAB 4: Appearance -->
+          <div id="config-tab-appearance" class="config-tab-panel hidden" role="tabpanel" aria-label="Appearance">
+            <div class="config-panel">
+              <img class="config-flower" src="ref/button%20ref/enclosure-2.png" alt="" aria-hidden="true" />
+              <svg class="config-branch-svg" viewBox="0 0 560 430" preserveAspectRatio="none" aria-hidden="true">
+                <path
+                  class="config-branch-fill"
+                  d="M 548,14 C 470,10 400,18 320,12 C 240,7 170,16 96,13 C 64,12 40,13 30,18 C 22,21 21,32 20,52 C 18,120 25,200 16,268 C 12,318 20,360 12,400 C 10,410 18,415 30,414 C 140,408 230,418 330,412 C 420,407 490,416 548,410 C 543,330 552,200 546,120 C 543,70 551,40 548,14 Z"
+                />
+                <path
+                  class="config-branch-line"
+                  d="M 548,14 C 470,10 400,18 320,12 C 240,7 170,16 96,13 C 64,12 40,13 30,18 C 22,21 21,32 20,52 C 18,120 25,200 16,268 C 12,318 20,360 12,400 C 10,410 18,415 30,414 C 140,408 230,418 330,412 C 420,407 490,416 548,410 C 543,330 552,200 546,120 C 543,70 551,40 548,14 Z"
+                />
+                <path class="config-branch-twig" d="M 300,12.5 C 310,6 318,2 332,0 M 120,413 C 130,420 138,426 152,428 M 392,409 C 402,416 410,421 423,422" />
+                <path class="config-branch-leaf" d="M 332,0 C 336,-5 343,-3 347,2 C 341,4 335,4 332,0 Z M 152,428 C 156,423 163,425 167,430 C 161,432 155,432 152,428 Z M 423,422 C 427,417 434,419 438,424 C 432,426 426,426 423,422 Z" />
+              </svg>
+
+              <div class="config-panel-head">
+                <h3 class="subpage-subtitle">Appearance</h3>
+                <div class="credentials-actions">
+                  <span class="config-tab-tag">Theme: Dynamic</span>
+                </div>
+              </div>
+
+              <svg class="config-branch-divider" viewBox="0 0 560 12" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M 0,7 C 60,3 110,10 180,6 C 250,2 300,9 380,6 C 450,3 500,8 560,6" />
+                <path d="M 150,6.4 C 154,1 160,2 164,4.2 C 160,8 154,9 150,6.4 Z" />
+              </svg>
+
+              <div class="config-placeholder-card">
+                <div class="placeholder-sprout-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 3a9 9 0 0 0 0 18v-18z" />
+                  </svg>
+                </div>
+                <p class="placeholder-title">Appearance Section</p>
+                <p class="placeholder-desc">Visual themes, botanical foliage density, and custom accent colors.</p>
+              </div>
+            </div>
+            <p class="credentials-note">Themes, visual accents, and UI styling choices for Cheating Mommy.</p>
+          </div>
         </div>
       </section>
 

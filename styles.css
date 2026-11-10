@@ -1585,6 +1585,7 @@ body.page-config-active .seed-watermark {
    Config page — botanical, compact restyle
    ========================================================================== */
 
+#page-settings .subpage-container,
 #page-config .subpage-container {
   max-width: 560px;
   gap: 14px;
@@ -2013,4 +2014,177 @@ html[data-theme="light"] .cred-savebar {
 
 html[data-theme="light"] .cred-savebar-btn.is-primary {
   color: rgb(78, 106, 46);
+}
+
+
+/* ==========================================================================
+   Settings Page — Botanical Panel & Tri-state Switch
+   ========================================================================== */
+
+.settings-panel {
+  position: relative;
+  z-index: 1;
+}
+
+.settings-flower {
+  position: absolute;
+  right: -28px;
+  top: -20px;
+  height: 98px;
+  width: auto;
+  opacity: 0.35;
+  pointer-events: none;
+  z-index: 0;
+}
+
+html[data-theme="light"] .settings-flower {
+  filter: brightness(0.62) saturate(1.3);
+  opacity: 0.42;
+}
+
+.settings-group {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-panel .subpage-row {
+  min-height: 36px;
+  padding: 6px 18px;
+  gap: 12px;
+  border-top: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.settings-panel .subpage-row + .subpage-row {
+  border-top: none;
+}
+
+.settings-panel .row-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-paper);
+  letter-spacing: -0.012em;
+}
+
+/* Sub-row indentation with gentle botanical twig connector */
+.settings-subrow {
+  padding-left: 36px !important;
+}
+
+.settings-sublabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-fog) !important;
+  font-size: 12.5px !important;
+}
+
+.subrow-stem {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-left: 1.2px solid rgba(142, 172, 102, 0.45);
+  border-bottom: 1.2px solid rgba(142, 172, 102, 0.45);
+  border-bottom-left-radius: 3px;
+  margin-top: -3px;
+  flex-shrink: 0;
+}
+
+html[data-theme="light"] .subrow-stem {
+  border-left-color: rgba(96, 124, 62, 0.55);
+  border-bottom-color: rgba(96, 124, 62, 0.55);
+}
+
+/* Botanical Theme Switch Checked & Middle/Indeterminate States */
+.config-panel .linear-switch:checked,
+.settings-panel .linear-switch:checked {
+  background-color: rgb(142, 172, 102);
+}
+
+html[data-theme="light"] .config-panel .linear-switch:checked,
+html[data-theme="light"] .settings-panel .linear-switch:checked {
+  background-color: rgb(96, 124, 62);
+}
+
+/* Middle / Indeterminate state for Invisible mode */
+.linear-switch:indeterminate,
+.linear-switch[data-indeterminate="true"] {
+  background-color: rgba(142, 172, 102, 0.46) !important;
+}
+
+.linear-switch:indeterminate::after,
+.linear-switch[data-indeterminate="true"]::after {
+  transform: translateX(8px) !important;
+  background-color: #ffffff !important;
+}
+
+html[data-theme="light"] .linear-switch:indeterminate,
+html[data-theme="light"] .linear-switch[data-indeterminate="true"] {
+  background-color: rgba(96, 124, 62, 0.52) !important;
+}
+
+
+/* ==========================================================================
+   Settings Page — Credits Section (Unwrapped, Pure Typography)
+   ========================================================================== */
+
+.settings-credits {
+  margin-top: 18px;
+  padding: 0 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.credits-title {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--color-ash);
+}
+
+.credits-content {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.credits-line {
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  color: var(--color-ash);
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+
+.credits-line strong {
+  font-weight: 600;
+  color: var(--color-fog);
+}
+
+.credits-link {
+  color: rgba(142, 172, 102, 0.85);
+  text-decoration: none;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0;
+  transition: color 0.16s ease, text-decoration-color 0.16s ease;
+}
+
+.credits-link:hover {
+  color: rgb(188, 224, 144);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+html[data-theme="light"] .credits-link {
+  color: rgb(78, 106, 46);
+}
+
+html[data-theme="light"] .credits-link:hover {
+  color: rgb(58, 86, 30);
 }

@@ -318,21 +318,78 @@
             <h2 class="subpage-title">Settings</h2>
           </div>
 
-          <div class="subpage-list">
-            <label class="subpage-row">
-              <span class="row-label">Startup screensaver</span>
-              <input type="checkbox" id="chkSplash" class="linear-switch" checked />
-            </label>
+          <div class="config-panel settings-panel">
+            <img class="config-flower settings-flower" src="ref/button%20ref/enclosure-1.png" alt="" aria-hidden="true" />
 
-            <label class="subpage-row">
-              <span class="row-label">Framed window preview</span>
-              <input type="checkbox" id="chkFramed" class="linear-switch" />
-            </label>
+            <!-- Irregular branch frame (botanical theme) -->
+            <svg class="config-branch-svg settings-branch-svg" viewBox="0 0 560 230" preserveAspectRatio="none" aria-hidden="true">
+              <path
+                class="config-branch-fill"
+                d="M 548,14 C 470,10 400,18 320,12 C 240,7 170,16 96,13 C 64,12 40,13 30,18 C 22,21 21,32 20,48 C 18,80 24,120 17,160 C 13,185 19,202 12,212 C 10,218 18,221 30,220 C 140,216 230,222 330,218 C 420,214 490,221 548,216 C 544,175 550,110 546,70 C 544,45 550,28 548,14 Z"
+              />
+              <path
+                class="config-branch-line"
+                d="M 548,14 C 470,10 400,18 320,12 C 240,7 170,16 96,13 C 64,12 40,13 30,18 C 22,21 21,32 20,48 C 18,80 24,120 17,160 C 13,185 19,202 12,212 C 10,218 18,221 30,220 C 140,216 230,222 330,218 C 420,214 490,221 548,216 C 544,175 550,110 546,70 C 544,45 550,28 548,14 Z"
+              />
+              <path class="config-branch-twig" d="M 285,12 C 295,6 303,2 316,0 M 130,219 C 140,225 148,229 160,230 M 380,216 C 390,222 398,225 410,226" />
+              <path class="config-branch-leaf" d="M 316,0 C 320,-5 327,-3 331,2 C 325,4 319,4 316,0 Z M 160,230 C 164,225 171,227 175,232 C 169,234 163,234 160,230 Z M 410,226 C 414,221 421,223 425,228 C 419,230 413,230 410,226 Z" />
+            </svg>
 
-            <label class="subpage-row">
-              <span class="row-label">Minimize to tray on close</span>
-              <input type="checkbox" class="linear-switch" checked />
-            </label>
+            <div class="config-panel-head">
+              <h3 class="subpage-subtitle">Launcher</h3>
+            </div>
+
+            <svg class="config-branch-divider" viewBox="0 0 560 12" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M 0,7 C 60,3 110,10 180,6 C 250,2 300,9 380,6 C 450,3 500,8 560,6" />
+              <path d="M 150,6.4 C 154,1 160,2 164,4.2 C 160,8 154,9 150,6.4 Z" />
+            </svg>
+
+            <div class="settings-group">
+              <!-- Option 0: loading menu (screensaver toggle) -->
+              <label class="subpage-row settings-row">
+                <span class="row-label">Loading menu</span>
+                <input type="checkbox" id="chkLoadingMenu" class="linear-switch" checked />
+              </label>
+
+              <!-- Option 1: close launcher when app is running -->
+              <label class="subpage-row settings-row">
+                <span class="row-label">Close launcher when app is running</span>
+                <input type="checkbox" id="chkCloseOnRun" class="linear-switch" />
+              </label>
+
+              <!-- Option 2: invisible mode (master toggle with middle/indeterminate support) -->
+              <label class="subpage-row settings-row">
+                <span class="row-label">Invisible mode</span>
+                <input type="checkbox" id="chkInvisibleMaster" class="linear-switch" />
+              </label>
+
+              <!-- Sub-option 2a: hide from capture -->
+              <label class="subpage-row settings-row settings-subrow">
+                <span class="row-label settings-sublabel">
+                  <span class="subrow-stem" aria-hidden="true"></span>
+                  Hide from capture
+                </span>
+                <input type="checkbox" id="chkHideCapture" class="linear-switch" />
+              </label>
+
+              <!-- Sub-option 2b: hide from tray -->
+              <label class="subpage-row settings-row settings-subrow">
+                <span class="row-label settings-sublabel">
+                  <span class="subrow-stem" aria-hidden="true"></span>
+                  Hide from tray
+                </span>
+                <input type="checkbox" id="chkHideTray" class="linear-switch" />
+              </label>
+            </div>
+          </div>
+
+          <!-- Credits Section (Clean uncarded typography) -->
+          <div class="settings-credits">
+            <h3 class="credits-title">Credits</h3>
+            <div class="credits-content">
+              <p class="credits-line">Cheating Mommy by <strong>Midnight</strong></p>
+              <p class="credits-line">Telegram channel: <a href="https://t.me/cheating_mommy" class="credits-link" target="_blank" rel="noopener noreferrer">https://t.me/cheating_mommy</a></p>
+            </div>
           </div>
         </div>
       </section>

@@ -20,12 +20,43 @@ document.addEventListener('DOMContentLoaded', () => {
   const screensaverVideo = document.getElementById('screensaverVideo');
   const seedHashDisplay = document.getElementById('seedHashDisplay');
 
+  // Global Settings State (loaded immediately on startup)
+  const SETTINGS_STORAGE_KEY = 'cm.settings.v1';
+  const settingsState = {
+    loadingMenu: true,
+    closeLauncherOnRun: false,
+    hideCapture: false,
+    hideTray: false,
+  };
+
+  function loadSettings() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) || '{}');
+      if (typeof saved.loadingMenu === 'boolean') settingsState.loadingMenu = saved.loadingMenu;
+      if (typeof saved.closeLauncherOnRun === 'boolean') settingsState.closeLauncherOnRun = saved.closeLauncherOnRun;
+      if (typeof saved.hideCapture === 'boolean') settingsState.hideCapture = saved.hideCapture;
+      if (typeof saved.hideTray === 'boolean') settingsState.hideTray = saved.hideTray;
+    } catch (_) {}
+  }
+
+  function saveSettings() {
+    try {
+      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settingsState));
+    } catch (_) {}
+  }
+
   // 1. 1-Second Video Screensaver -> Smooth Cross-Fade + Blur Transition
   let splashTimer = null;
 
-  function runScreensaver() {
+  function runScreensaver(force = false) {
     if (!screensaver || !launcher) return;
     clearTimeout(splashTimer);
+
+    if (!force && !settingsState.loadingMenu) {
+      screensaver.classList.add('exiting');
+      launcher.classList.add('entered');
+      return;
+    }
 
     screensaver.classList.remove('exiting');
     launcher.classList.remove('entered');
@@ -44,6 +75,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 1000);
   }
 
+  loadSettings();
   runScreensaver();
 
   // 2. Direct Dark / Light Theme Toggle Button
@@ -389,6 +421,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (statusEl) {
       statusEl.textContent = isActive ? 'Running' : getIdleStatusLabel(card, statusEl);
     }
+    if (isActive && settingsState.closeLauncherOnRun) {
+      document.body.classList.add('minimized');
+      setTimeout(() => {
+        document.body.classList.remove('minimized');
+      }, 900);
+    }
   }
 
   appCards.forEach((card) => {
@@ -423,10 +461,92 @@ document.addEventListener('DOMContentLoaded', () => {
       if (statusEl) statusEl.textContent = getIdleStatusLabel(c, statusEl);
     });
     navigateTo('home');
-    if (!chkSplash || chkSplash.checked) {
+    if (settingsState.loadingMenu) {
       runScreensaver();
     }
   });
+
+  // 6a. Settings Page: Launcher Controls & Tri-State Invisible Mode
+  const chkCloseOnRun = document.getElementById('chkCloseOnRun');
+  const chkInvisibleMaster = document.getElementById('chkInvisibleMaster');
+  const chkHideCapture = document.getElementById('chkHideCapture');
+  const chkHideTray = document.getElementById('chkHideTray');
+
+  function updateInvisibleMasterUI() {
+    if (!chkInvisibleMaster || !chkHideCapture || !chkHideTray) return;
+    const capture = !!chkHideCapture.checked;
+    const tray = !!chkHideTray.checked;
+
+    if (capture && tray) {
+      chkInvisibleMaster.checked = true;
+      chkInvisibleMaster.indeterminate = false;
+      chkInvisibleMaster.dataset.indeterminate = 'false';
+    } else if (!capture && !tray) {
+      chkInvisibleMaster.checked = false;
+      chkInvisibleMaster.indeterminate = false;
+      chkInvisibleMaster.dataset.indeterminate = 'false';
+    } else {
+      // Independent change -> Invisible mode switch sets to the middle (indeterminate)
+      chkInvisibleMaster.checked = false;
+      chkInvisibleMaster.indeterminate = true;
+      chkInvisibleMaster.dataset.indeterminate = 'true';
+    }
+  }
+
+  function initSettings() {
+    loadSettings();
+    const chkLoadingMenu = document.getElementById('chkLoadingMenu');
+    if (chkLoadingMenu) chkLoadingMenu.checked = settingsState.loadingMenu;
+    chkLoadingMenu?.addEventListener('change', () => {
+      settingsState.loadingMenu = chkLoadingMenu.checked;
+      saveSettings();
+    });
+
+    if (chkCloseOnRun) chkCloseOnRun.checked = settingsState.closeLauncherOnRun;
+    if (chkHideCapture) chkHideCapture.checked = settingsState.hideCapture;
+    if (chkHideTray) chkHideTray.checked = settingsState.hideTray;
+    updateInvisibleMasterUI();
+
+    chkCloseOnRun?.addEventListener('change', () => {
+      settingsState.closeLauncherOnRun = chkCloseOnRun.checked;
+      saveSettings();
+    });
+
+    chkInvisibleMaster?.addEventListener('click', () => {
+      const wasIndeterminate = chkInvisibleMaster.dataset.indeterminate === 'true';
+      let nextState;
+      if (wasIndeterminate) {
+        nextState = true;
+      } else {
+        nextState = chkInvisibleMaster.checked;
+      }
+
+      chkInvisibleMaster.checked = nextState;
+      chkInvisibleMaster.indeterminate = false;
+      chkInvisibleMaster.dataset.indeterminate = 'false';
+
+      if (chkHideCapture) chkHideCapture.checked = nextState;
+      if (chkHideTray) chkHideTray.checked = nextState;
+
+      settingsState.hideCapture = nextState;
+      settingsState.hideTray = nextState;
+      saveSettings();
+    });
+
+    chkHideCapture?.addEventListener('change', () => {
+      settingsState.hideCapture = chkHideCapture.checked;
+      updateInvisibleMasterUI();
+      saveSettings();
+    });
+
+    chkHideTray?.addEventListener('change', () => {
+      settingsState.hideTray = chkHideTray.checked;
+      updateInvisibleMasterUI();
+      saveSettings();
+    });
+  }
+
+  initSettings();
 
   // 6b. Credentials (.env-style) — stored locally, secrets masked (head/tail only) until revealed
   const CRED_STORAGE_KEY = 'cm.credentials.v1';
@@ -672,6 +792,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Public read access for the future app integration
   window.CheatingMommyLauncher = window.CheatingMommyLauncher || {};
   window.CheatingMommyLauncher.getCredentials = () => ({ ...credState });
+  window.CheatingMommyLauncher.getSettings = () => ({ ...settingsState });
 
   // 7. Keyboard Shortcuts (⌘1, ⌘2, ⌘3, Escape)
   document.addEventListener('keydown', (e) => {

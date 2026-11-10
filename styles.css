@@ -1430,3 +1430,502 @@ html[data-theme="light"] .app-card.active .card-icon-img {
   color: var(--color-ash);
   pointer-events: none;
 }
+
+/* ==========================================================================
+   Config: Credentials (.env-style) with masked secrets
+   ========================================================================== */
+
+.credentials-header {
+  margin-top: 8px;
+}
+
+.subpage-subtitle {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--color-paper);
+}
+
+.credentials-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.env-key-label {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  letter-spacing: 0;
+}
+
+.cred-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cred-input {
+  width: 260px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.cred-input.is-masked {
+  color: var(--color-fog);
+  letter-spacing: 0.02em;
+  cursor: default;
+}
+
+.cred-eye {
+  appearance: none;
+  border: none;
+  background: transparent;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-ash);
+  cursor: pointer;
+  transition: color 0.16s ease, background-color 0.16s ease;
+}
+
+.cred-eye:hover {
+  color: var(--color-paper);
+  background: rgba(138, 143, 152, 0.12);
+}
+
+.cred-eye svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.env-import-panel.hidden {
+  display: none;
+}
+
+.env-import-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 20px;
+}
+
+.env-import-text {
+  width: 100%;
+  resize: vertical;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.env-import-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.credentials-note {
+  font-size: 11.5px;
+  color: var(--color-ash);
+  margin-top: -8px;
+}
+
+.subpage-row[hidden] {
+  display: none;
+}
+
+/* Hide scrollbars globally (scrolling still works) */
+html,
+body,
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Active branch seed — bottom-left, Config page only */
+.seed-watermark {
+  position: fixed;
+  left: 16px;
+  bottom: 12px;
+  z-index: 1000000;
+  display: none;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: -0.013em;
+  color: var(--color-ash);
+  pointer-events: none;
+}
+
+.seed-watermark span {
+  color: var(--color-fog);
+}
+
+body.page-config-active .seed-watermark {
+  display: block;
+}
+
+
+/* ==========================================================================
+   Config page — botanical, compact restyle
+   ========================================================================== */
+
+#page-config .subpage-container {
+  max-width: 560px;
+  gap: 14px;
+}
+
+.config-panel {
+  position: relative;
+  padding: 14px 6px 8px;
+  border-radius: 18px;
+  background: rgba(12, 14, 17, 0.55);
+  box-shadow: rgba(255, 255, 255, 0.04) 0 0 0 1px inset;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+html[data-theme="light"] .config-panel {
+  background: rgba(255, 255, 255, 0.62);
+  box-shadow: rgba(8, 9, 10, 0.07) 0 0 0 1px inset;
+}
+
+.config-flower {
+  position: absolute;
+  right: -30px;
+  top: -20px;
+  height: 104px;
+  width: auto;
+  opacity: 0.22;
+  pointer-events: none;
+  z-index: 0;
+}
+
+html[data-theme="light"] .config-flower {
+  filter: brightness(0.62) saturate(1.3);
+  opacity: 0.34;
+}
+
+.config-panel-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+}
+
+.config-panel .subpage-subtitle {
+  font-size: 14px;
+}
+
+.config-branch-divider {
+  display: block;
+  width: calc(100% - 28px);
+  height: 10px;
+  margin: 8px 14px 4px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.config-branch-divider path {
+  fill: none;
+  stroke: rgba(142, 172, 102, 0.5);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.config-branch-divider path + path {
+  fill: rgba(142, 172, 102, 0.1);
+}
+
+html[data-theme="light"] .config-branch-divider path {
+  stroke: rgba(96, 124, 62, 0.6);
+}
+
+.cred-group {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.cred-group-secrets {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid transparent;
+  border-image: linear-gradient(90deg, transparent, var(--color-graphite) 20%, var(--color-graphite) 80%, transparent) 1;
+}
+
+.cred-group:empty,
+.cred-group-secrets:empty {
+  display: none;
+}
+
+.config-panel .subpage-row {
+  min-height: 34px;
+  padding: 4px 14px;
+  gap: 12px;
+  border-top: none;
+  cursor: default;
+}
+
+.config-panel .subpage-row + .subpage-row {
+  border-top: none;
+}
+
+.config-panel .env-key-label {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--color-ash);
+}
+
+.config-panel .cred-control {
+  gap: 2px;
+}
+
+.config-panel .cred-input {
+  width: 232px;
+  padding: 4px 6px;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  border-bottom: 1px solid transparent;
+  text-align: right;
+  font-size: 11.5px;
+  color: var(--color-paper);
+  transition: border-color 0.16s ease, color 0.16s ease;
+}
+
+.config-panel .cred-input::placeholder {
+  color: var(--color-ash);
+  opacity: 0.5;
+}
+
+.config-panel .cred-input:hover {
+  border-bottom-color: var(--color-graphite);
+}
+
+.config-panel .cred-input:focus {
+  box-shadow: none;
+  border-bottom-color: rgba(142, 172, 102, 0.7);
+}
+
+.config-panel .cred-input.is-masked {
+  color: var(--color-fog);
+}
+
+.config-panel .cred-eye {
+  width: 22px;
+  height: 22px;
+}
+
+.config-panel .cred-eye[aria-pressed="true"] {
+  color: rgb(164, 198, 120);
+}
+
+html[data-theme="light"] .config-panel .cred-eye[aria-pressed="true"] {
+  color: rgb(78, 106, 46);
+}
+
+.config-panel .env-import-panel {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 14px 10px;
+}
+
+.config-panel .env-import-panel.hidden {
+  display: none;
+}
+
+.config-panel .env-import-text {
+  width: 100%;
+  resize: vertical;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 10px;
+  background: rgba(138, 143, 152, 0.07);
+  box-shadow: none;
+  color: var(--color-paper);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  outline: none;
+}
+
+.config-panel .env-import-text:focus {
+  background: rgba(142, 172, 102, 0.08);
+}
+
+.config-panel .linear-mini-btn {
+  padding: 4px 9px;
+  font-size: 11.5px;
+  background: transparent;
+  box-shadow: rgba(138, 143, 152, 0.22) 0 0 0 1px inset;
+}
+
+.config-panel .linear-mini-btn:hover {
+  box-shadow: rgba(142, 172, 102, 0.5) 0 0 0 1px inset;
+}
+
+.config-panel .linear-mini-btn.active-preset {
+  background: rgba(142, 172, 102, 0.1);
+}
+
+.credentials-note {
+  padding: 0 6px;
+  margin-top: 0;
+}
+
+
+/* ==========================================================================
+   Config page — branch-frame panel (replaces the rounded box)
+   ========================================================================== */
+
+.config-panel,
+html[data-theme="light"] .config-panel {
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 18px 8px 14px;
+}
+
+.config-branch-svg {
+  position: absolute;
+  top: -16px;
+  left: -22px;
+  width: calc(100% + 36px);
+  height: calc(100% + 32px);
+  overflow: visible;
+  pointer-events: none;
+  z-index: 0;
+  filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.55));
+}
+
+html[data-theme="light"] .config-branch-svg {
+  filter: drop-shadow(0 10px 22px rgba(8, 9, 10, 0.08));
+}
+
+.config-branch-fill {
+  fill: rgba(12, 14, 17, 0.62);
+}
+
+html[data-theme="light"] .config-branch-fill {
+  fill: rgba(246, 247, 250, 0.82);
+}
+
+.config-branch-line,
+.config-branch-twig,
+.config-branch-leaf {
+  fill: none;
+  stroke: rgba(142, 172, 102, 0.46);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.config-branch-twig {
+  stroke-width: 1.1;
+}
+
+.config-branch-leaf {
+  stroke-width: 1.05;
+  fill: rgba(142, 172, 102, 0.07);
+}
+
+html[data-theme="light"] .config-branch-line,
+html[data-theme="light"] .config-branch-twig,
+html[data-theme="light"] .config-branch-leaf {
+  stroke: rgba(96, 124, 62, 0.58);
+}
+
+.config-panel-head {
+  padding: 0 18px;
+}
+
+.config-branch-divider {
+  width: calc(100% - 36px);
+  margin: 8px 18px 4px;
+}
+
+.config-panel .subpage-row {
+  padding: 4px 18px;
+}
+
+.config-panel .env-import-panel {
+  padding: 8px 18px 10px;
+}
+
+/* Group divider: short wavy sage stroke instead of a hairline */
+.cred-group-secrets {
+  margin-top: 8px;
+  padding-top: 8px;
+  border: none;
+  border-image: none;
+}
+
+.cred-group-secrets::before {
+  content: "";
+  display: block;
+  height: 6px;
+  margin: 0 18px 4px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 6' preserveAspectRatio='none'%3E%3Cpath d='M0 3 C50 0 90 6 150 3 S260 1 320 3 S380 5 400 3' fill='none' stroke='%238eac66' stroke-opacity='0.42' stroke-width='1'/%3E%3C/svg%3E") no-repeat center / 100% 6px;
+}
+
+/* Buttons become quiet text with a wavy underline on hover */
+.config-panel .linear-mini-btn,
+.config-panel .linear-mini-btn:hover,
+.config-panel .linear-mini-btn.active-preset {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 2px 4px;
+  color: var(--color-ash);
+  font-size: 12px;
+  text-decoration: underline wavy transparent;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+  transition: color 0.16s ease, text-decoration-color 0.16s ease;
+}
+
+.config-panel .linear-mini-btn:hover {
+  color: var(--color-paper);
+  text-decoration-color: rgba(142, 172, 102, 0.7);
+}
+
+.config-panel .linear-mini-btn.active-preset {
+  color: rgb(164, 198, 120);
+}
+
+html[data-theme="light"] .config-panel .linear-mini-btn.active-preset {
+  color: rgb(78, 106, 46);
+}
+
+.config-panel .credentials-actions {
+  gap: 10px;
+}

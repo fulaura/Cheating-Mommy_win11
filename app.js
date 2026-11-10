@@ -18,9 +18,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const titleInput = document.getElementById('titleInput');
   const mainDisplayTitle = document.getElementById('mainDisplayTitle');
   const screensaverVideo = document.getElementById('screensaverVideo');
-  const apiSeedInput = document.getElementById('apiSeedInput');
-  const btnSimulateApi = document.getElementById('btnSimulateApi');
-  const btnRestoreDefaultSeed = document.getElementById('btnRestoreDefaultSeed');
   const seedHashDisplay = document.getElementById('seedHashDisplay');
 
   // 1. 1-Second Video Screensaver -> Smooth Cross-Fade + Blur Transition
@@ -73,6 +70,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (btnHome) {
       btnHome.classList.toggle('hidden', pageId === 'home');
     }
+    document.body.classList.toggle('page-config-active', pageId === 'config');
   }
 
   pageButtons.forEach((btn) => {
@@ -350,41 +348,15 @@ document.addEventListener('DOMContentLoaded', () => {
     if (seedHashDisplay) {
       seedHashDisplay.textContent = activeSeedInfo.code;
     }
-    if (btnRestoreDefaultSeed) {
-      btnRestoreDefaultSeed.classList.toggle('active-preset', activeSeedInfo.isDefaultPreset);
-    }
     return activeSeedInfo;
   }
 
   // Initialize with the user's saved favorite branch distribution
   distributeBranchesByApiSeed('default');
 
-  // Wire Config Page Seed Controls
-  apiSeedInput?.addEventListener('input', (e) => {
-    distributeBranchesByApiSeed(e.target.value);
-  });
-
-  let sampleApiCounter = 1;
-  btnSimulateApi?.addEventListener('click', () => {
-    const samplePayload = `api_v2:session_${1040 + sampleApiCounter++}`;
-    if (apiSeedInput) apiSeedInput.value = samplePayload;
-    distributeBranchesByApiSeed(samplePayload);
-  });
-
-  btnRestoreDefaultSeed?.addEventListener('click', () => {
-    if (apiSeedInput) apiSeedInput.value = 'default';
-    distributeBranchesByApiSeed('default');
-  });
-
   // Expose Public API Hook for Future App Backend Integration
   window.CheatingMommyLauncher = {
     applyApiSeed(apiResponseOrKey) {
-      if (apiSeedInput) {
-        apiSeedInput.value =
-          typeof apiResponseOrKey === 'string'
-            ? apiResponseOrKey
-            : JSON.stringify(apiResponseOrKey);
-      }
       return distributeBranchesByApiSeed(apiResponseOrKey);
     },
     async syncSeedFromApi(endpointUrl, fetchOptions = {}) {
@@ -393,7 +365,6 @@ document.addEventListener('DOMContentLoaded', () => {
       return this.applyApiSeed(text);
     },
     restoreSavedDefault() {
-      if (apiSeedInput) apiSeedInput.value = 'default';
       return distributeBranchesByApiSeed('default');
     },
     getSeedState() {
@@ -456,6 +427,219 @@ document.addEventListener('DOMContentLoaded', () => {
       runScreensaver();
     }
   });
+
+  // 6b. Credentials (.env-style) — stored locally, secrets masked (head/tail only) until revealed
+  const CRED_STORAGE_KEY = 'cm.credentials.v1';
+  const CRED_FIELDS = [
+    { key: 'SERVER_URL', secret: false, def: 'local' },
+    { key: 'LLM', secret: false, def: 'deepseek', localOnly: true },
+    { key: 'MODEL', secret: false, def: 'deepseek-flash', localOnly: true },
+    { key: 'API', secret: true, def: '', localOnly: true },
+    { key: 'ACCESS_KEY', secret: true, def: '' },
+    { key: 'API_KEY', secret: true, def: '' },
+    { key: 'DEEPSEEK_API_KEY', secret: true, def: '', localOnly: true },
+    { key: 'GEMINI_API_KEY', secret: true, def: '', localOnly: true },
+  ];
+
+  const credentialsList = document.getElementById('credentialsList');
+  const credentialsSecrets = document.getElementById('credentialsSecrets');
+  const envImportPanel = document.getElementById('envImportPanel');
+  const envImportText = document.getElementById('envImportText');
+  const credState = {};
+  const credRevealed = {};
+
+  function loadCredentials() {
+    let saved = {};
+    try {
+      saved = JSON.parse(localStorage.getItem(CRED_STORAGE_KEY) || '{}') || {};
+    } catch (_) {
+      saved = {};
+    }
+    CRED_FIELDS.forEach(({ key, def }) => {
+      credState[key] = typeof saved[key] === 'string' ? saved[key] : def;
+    });
+  }
+
+  // Branch seed is bound to the configured API credential:
+  // local server -> API, otherwise -> API_KEY (falls back to the other, then 'default').
+  // The key itself is never displayed; only its derived seed code is.
+  function syncSeedFromCredentials() {
+    const isLocal = (credState.SERVER_URL || '').trim().toLowerCase() === 'local';
+    const primary = isLocal ? credState.API : credState.API_KEY;
+    const secondary = isLocal ? credState.API_KEY : credState.API;
+    const source = (primary || secondary || '').trim();
+    return distributeBranchesByApiSeed(source || 'default');
+  }
+
+  function saveCredentials() {
+    try {
+      localStorage.setItem(CRED_STORAGE_KEY, JSON.stringify(credState));
+    } catch (_) {}
+    syncSeedFromCredentials();
+  }
+
+  function maskSecret(value) {
+    if (!value) return '';
+    if (value.length <= 8) return '•'.repeat(value.length);
+    return `${value.slice(0, 4)}${'•'.repeat(10)}${value.slice(-4)}`;
+  }
+
+  const EYE_OPEN =
+    '<svg viewBox="0 0 16 16"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z"/><circle cx="8" cy="8" r="2"/></svg>';
+  const EYE_OFF =
+    '<svg viewBox="0 0 16 16"><path d="M1.5 8S4 3.5 8 3.5c1 0 1.9.3 2.7.7M14.5 8S12 12.5 8 12.5c-1 0-1.9-.3-2.7-.7"/><path d="M2.5 2.5l11 11"/></svg>';
+
+  function refreshCredInput(key) {
+    const input = document.querySelector(`#page-config [data-env-key="${key}"]`);
+    const eye = document.querySelector(`#page-config [data-env-eye="${key}"]`);
+    if (!input) return;
+    const field = CRED_FIELDS.find((f) => f.key === key);
+    const value = credState[key] || '';
+    if (field.secret) {
+      const masked = !credRevealed[key] && value.length > 0;
+      input.value = masked ? maskSecret(value) : value;
+      input.readOnly = masked;
+      input.classList.toggle('is-masked', masked);
+      if (eye) {
+        eye.innerHTML = credRevealed[key] ? EYE_OFF : EYE_OPEN;
+        eye.setAttribute('aria-label', credRevealed[key] ? `Hide ${key}` : `Show ${key}`);
+        eye.setAttribute('aria-pressed', credRevealed[key] ? 'true' : 'false');
+      }
+    } else {
+      input.value = value;
+    }
+  }
+
+  // LLM / MODEL / provider keys are only relevant when SERVER_URL is "local"
+  function updateCredVisibility() {
+    if (!credentialsList) return;
+    const isLocal = (credState.SERVER_URL || '').trim().toLowerCase() === 'local';
+    document.querySelectorAll('#page-config [data-local-only]').forEach((row) => {
+      row.hidden = !isLocal;
+    });
+  }
+
+  function renderCredentials() {
+    if (!credentialsList) return;
+    credentialsList.innerHTML = '';
+    if (credentialsSecrets) credentialsSecrets.innerHTML = '';
+    CRED_FIELDS.forEach(({ key, secret, localOnly }) => {
+      const row = document.createElement('div');
+      row.className = 'subpage-row';
+      if (localOnly) row.setAttribute('data-local-only', 'true');
+
+      const label = document.createElement('span');
+      label.className = 'row-label env-key-label';
+      label.textContent = key;
+
+      const cluster = document.createElement('div');
+      cluster.className = 'cred-control';
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'linear-input cred-input';
+      input.setAttribute('data-env-key', key);
+      input.spellcheck = false;
+      input.autocomplete = 'off';
+      input.placeholder = secret ? 'not set' : '';
+      input.addEventListener('input', () => {
+        credState[key] = input.value.trim();
+        saveCredentials();
+        if (key === 'SERVER_URL') updateCredVisibility();
+      });
+      cluster.appendChild(input);
+
+      if (secret) {
+        // Auto-hide as soon as the field loses focus (also masks freshly typed values)
+        input.addEventListener('blur', () => {
+          credRevealed[key] = false;
+          refreshCredInput(key);
+        });
+
+        const eye = document.createElement('button');
+        eye.type = 'button';
+        eye.className = 'cred-eye';
+        eye.setAttribute('data-env-eye', key);
+        // Keep focus in the field so pressing the eye doesn't trigger the blur auto-hide first
+        eye.addEventListener('mousedown', (e) => e.preventDefault());
+        eye.addEventListener('click', () => {
+          credRevealed[key] = !credRevealed[key];
+          refreshCredInput(key);
+        });
+        cluster.appendChild(eye);
+      }
+
+      row.appendChild(label);
+      row.appendChild(cluster);
+      (secret && credentialsSecrets ? credentialsSecrets : credentialsList).appendChild(row);
+      refreshCredInput(key);
+    });
+    updateCredVisibility();
+  }
+
+  function parseEnv(text) {
+    const out = {};
+    String(text || '')
+      .split(/\r?\n/)
+      .forEach((line) => {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith('#')) return;
+        const idx = trimmed.indexOf('=');
+        if (idx < 1) return;
+        const k = trimmed.slice(0, idx).trim().replace(/^export\s+/, '');
+        let v = trimmed.slice(idx + 1).trim();
+        if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) {
+          v = v.slice(1, -1);
+        }
+        out[k] = v;
+      });
+    return out;
+  }
+
+  function applyEnvText(text) {
+    const parsed = parseEnv(text);
+    CRED_FIELDS.forEach(({ key }) => {
+      if (Object.prototype.hasOwnProperty.call(parsed, key)) {
+        credState[key] = parsed[key];
+        credRevealed[key] = false;
+      }
+    });
+    saveCredentials();
+    renderCredentials();
+  }
+
+  loadCredentials();
+  renderCredentials();
+  syncSeedFromCredentials();
+
+  document.getElementById('btnImportEnv')?.addEventListener('click', () => {
+    envImportPanel?.classList.toggle('hidden');
+    if (envImportText) envImportText.focus();
+  });
+
+  document.getElementById('btnCancelEnv')?.addEventListener('click', () => {
+    if (envImportText) envImportText.value = '';
+    envImportPanel?.classList.add('hidden');
+  });
+
+  document.getElementById('btnApplyEnv')?.addEventListener('click', () => {
+    applyEnvText(envImportText?.value || '');
+    if (envImportText) envImportText.value = '';
+    envImportPanel?.classList.add('hidden');
+  });
+
+  document.getElementById('btnClearCreds')?.addEventListener('click', () => {
+    CRED_FIELDS.forEach(({ key, def }) => {
+      credState[key] = def;
+      credRevealed[key] = false;
+    });
+    saveCredentials();
+    renderCredentials();
+  });
+
+  // Public read access for the future app integration
+  window.CheatingMommyLauncher = window.CheatingMommyLauncher || {};
+  window.CheatingMommyLauncher.getCredentials = () => ({ ...credState });
 
   // 7. Keyboard Shortcuts (⌘1, ⌘2, ⌘3, Escape)
   document.addEventListener('keydown', (e) => {

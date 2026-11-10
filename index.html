@@ -517,7 +517,7 @@
               <div class="config-panel-head">
                 <h3 class="subpage-subtitle">Rules</h3>
                 <div class="credentials-actions">
-                  <span class="config-tab-tag">Active profile: Default</span>
+                  <button type="button" id="btnResetRules" class="linear-mini-btn" title="Reset rules to default configuration">Defaults</button>
                 </div>
               </div>
 
@@ -526,19 +526,120 @@
                 <path d="M 150,6.4 C 154,1 160,2 164,4.2 C 160,8 154,9 150,6.4 Z" />
               </svg>
 
-              <div class="config-placeholder-card">
-                <div class="placeholder-sprout-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M12 22v-9" />
-                    <path d="M12 13c0-4.5 3.5-7 8-7 0 4.5-2.5 8-8 7z" />
-                    <path d="M12 15c0-3.5-2.8-5.5-6.5-5.5 0 3.5 2 6.5 6.5 5.5z" />
-                  </svg>
+              <!-- Group 1: Mouse -->
+              <div class="config-group-header">
+                <span class="group-header-label">Mouse Movement</span>
+              </div>
+              <div class="cred-group" id="rulesMouseGroup">
+                <label class="subpage-row" for="rule_mouse_smooth">
+                  <span class="env-key-label">smooth</span>
+                  <input type="checkbox" id="rule_mouse_smooth" class="linear-switch" data-rules-path="mouse.smooth" checked />
+                </label>
+                <div class="subpage-row">
+                  <span class="env-key-label">duration [min, max]</span>
+                  <div class="range-dual-input">
+                    <input type="number" step="0.01" class="range-num-input" id="rule_mouse_duration_0" data-rules-path="mouse.duration.0" value="0.28" />
+                    <span class="range-dash">—</span>
+                    <input type="number" step="0.01" class="range-num-input" id="rule_mouse_duration_1" data-rules-path="mouse.duration.1" value="0.45" />
+                  </div>
                 </div>
-                <p class="placeholder-title">Rules Section</p>
-                <p class="placeholder-desc">Define automated actions, gameplay conditions, and logic rules here.</p>
+                <div class="subpage-row">
+                  <span class="env-key-label">steps [min, max]</span>
+                  <div class="range-dual-input">
+                    <input type="number" step="1" class="range-num-input" id="rule_mouse_steps_0" data-rules-path="mouse.steps.0" value="20" />
+                    <span class="range-dash">—</span>
+                    <input type="number" step="1" class="range-num-input" id="rule_mouse_steps_1" data-rules-path="mouse.steps.1" value="80" />
+                  </div>
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">curve_strength [min, max]</span>
+                  <div class="range-dual-input">
+                    <input type="number" step="1" class="range-num-input" id="rule_mouse_curve_0" data-rules-path="mouse.curve_strength.0" value="20" />
+                    <span class="range-dash">—</span>
+                    <input type="number" step="1" class="range-num-input" id="rule_mouse_curve_1" data-rules-path="mouse.curve_strength.1" value="80" />
+                  </div>
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">speed</span>
+                  <input type="number" class="config-mono-input" id="rule_mouse_speed" data-rules-path="mouse.speed" value="0" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">path_mode</span>
+                  <input type="text" class="config-mono-input" id="rule_mouse_path_mode" data-rules-path="mouse.path_mode" value="indirect" spellcheck="false" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">jitter [min, max]</span>
+                  <div class="range-dual-input">
+                    <input type="number" step="1" class="range-num-input" id="rule_mouse_jitter_0" data-rules-path="mouse.jitter.0" value="0" />
+                    <span class="range-dash">—</span>
+                    <input type="number" step="1" class="range-num-input" id="rule_mouse_jitter_1" data-rules-path="mouse.jitter.1" value="5" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Group 2: OCR -->
+              <div class="config-group-header">
+                <span class="group-header-label">OCR Vision</span>
+              </div>
+              <div class="cred-group" id="rulesOcrGroup">
+                <div class="subpage-row">
+                  <span class="env-key-label">config</span>
+                  <input type="text" class="config-mono-input" id="rule_ocr_config" data-rules-path="ocr.config" value="" placeholder="optional flags" spellcheck="false" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">mode</span>
+                  <input type="text" class="config-mono-input" id="rule_ocr_mode" data-rules-path="ocr.mode" value="chunk" spellcheck="false" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">x_thresh</span>
+                  <input type="number" class="config-mono-input" id="rule_ocr_x_thresh" data-rules-path="ocr.x_thresh" value="20" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">y_thresh</span>
+                  <input type="number" class="config-mono-input" id="rule_ocr_y_thresh" data-rules-path="ocr.y_thresh" value="4" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">group_y_thresh</span>
+                  <input type="number" class="config-mono-input" id="rule_ocr_group_y_thresh" data-rules-path="ocr.group_y_thresh" value="35" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">crop_bbox</span>
+                  <input type="text" class="config-mono-input" id="rule_ocr_crop_bbox" data-rules-path="ocr.crop_bbox" value="" placeholder="[] (full screen)" spellcheck="false" />
+                </div>
+                <label class="subpage-row" for="rule_ocr_crop_clamp">
+                  <span class="env-key-label">crop_clamp</span>
+                  <input type="checkbox" id="rule_ocr_crop_clamp" class="linear-switch" data-rules-path="ocr.crop_clamp" checked />
+                </label>
+              </div>
+
+              <!-- Group 3: Device -->
+              <div class="config-group-header">
+                <span class="group-header-label">Device Capture</span>
+              </div>
+              <div class="cred-group" id="rulesDeviceGroup">
+                <label class="subpage-row" for="rule_device_active">
+                  <span class="env-key-label">active</span>
+                  <input type="checkbox" id="rule_device_active" class="linear-switch" data-rules-path="device.active" checked />
+                </label>
+                <label class="subpage-row" for="rule_device_save_photo">
+                  <span class="env-key-label">save_photo</span>
+                  <input type="checkbox" id="rule_device_save_photo" class="linear-switch" data-rules-path="device.save_photo" checked />
+                </label>
+                <div class="subpage-row">
+                  <span class="env-key-label">save_dir</span>
+                  <input type="text" class="config-mono-input" id="rule_device_save_dir" data-rules-path="device.save_dir" value="device/captures" spellcheck="false" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">save_session_log</span>
+                  <input type="text" class="config-mono-input" id="rule_device_save_session_log" data-rules-path="device.save_session_log" value="device/logs" spellcheck="false" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">device_context</span>
+                  <input type="text" class="config-mono-input" id="rule_device_context" data-rules-path="device.device_context" value="" placeholder="context string" spellcheck="false" />
+                </div>
               </div>
             </div>
-            <p class="credentials-note">Rules customize real-time behavior and response patterns.</p>
+            <p class="credentials-note">Rules customize mouse kinematics, OCR parsing thresholds, and device capture storage.</p>
           </div>
 
           <!-- TAB 3: Bindings -->
@@ -561,7 +662,7 @@
               <div class="config-panel-head">
                 <h3 class="subpage-subtitle">Bindings</h3>
                 <div class="credentials-actions">
-                  <span class="config-tab-tag">Preset: Standard</span>
+                  <button type="button" id="btnResetBindings" class="linear-mini-btn" title="Reset hotkeys to defaults">Defaults</button>
                 </div>
               </div>
 
@@ -570,18 +671,85 @@
                 <path d="M 150,6.4 C 154,1 160,2 164,4.2 C 160,8 154,9 150,6.4 Z" />
               </svg>
 
-              <div class="config-placeholder-card">
-                <div class="placeholder-sprout-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="2" y="4" width="20" height="16" rx="2" />
-                    <path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M8 16h8" />
-                  </svg>
+              <!-- Startup State Toggles -->
+              <div class="cred-group bindings-toggles-group">
+                <label class="subpage-row" for="bind_turned_on_by_default">
+                  <span class="env-key-label">turned_on_by_default</span>
+                  <input type="checkbox" id="bind_turned_on_by_default" class="linear-switch" data-binding-path="turned_on_by_default" checked />
+                </label>
+                <label class="subpage-row" for="bind_visible_by_default">
+                  <span class="env-key-label">visible_by_default</span>
+                  <input type="checkbox" id="bind_visible_by_default" class="linear-switch" data-binding-path="visible_by_default" />
+                </label>
+              </div>
+
+              <div class="config-group-header">
+                <span class="group-header-label">Hotkeys & Mouse Click</span>
+              </div>
+
+              <!-- Split Hotkey Layout -->
+              <div class="bindings-split-layout">
+                <!-- Left: Actions List -->
+                <div class="bindings-actions-column" id="bindingsActionsList" role="listbox" aria-label="Hotkey actions">
+                  <button type="button" class="binding-action-row active" data-action-key="toggle_commands">
+                    <span class="action-row-name">Toggle Commands</span>
+                    <span class="action-row-code">toggle_commands</span>
+                    <span class="action-row-badge" id="badge_toggle_commands">L</span>
+                  </button>
+                  <button type="button" class="binding-action-row" data-action-key="window_visibility">
+                    <span class="action-row-name">Window Visibility</span>
+                    <span class="action-row-code">window_visibility</span>
+                    <span class="action-row-badge" id="badge_window_visibility">K</span>
+                  </button>
+                  <button type="button" class="binding-action-row" data-action-key="answer_key">
+                    <span class="action-row-name">Answer Key</span>
+                    <span class="action-row-code">answer_key</span>
+                    <span class="action-row-badge" id="badge_answer_key">P</span>
+                  </button>
+                  <button type="button" class="binding-action-row" data-action-key="copy_key">
+                    <span class="action-row-name">Copy Key</span>
+                    <span class="action-row-code">copy_key</span>
+                    <span class="action-row-badge" id="badge_copy_key">O</span>
+                  </button>
+                  <button type="button" class="binding-action-row" data-action-key="info_key">
+                    <span class="action-row-name">Info Key</span>
+                    <span class="action-row-code">info_key</span>
+                    <span class="action-row-badge" id="badge_info_key">I</span>
+                  </button>
                 </div>
-                <p class="placeholder-title">Bindings Section</p>
-                <p class="placeholder-desc">Configure hotkeys, overlay toggles, and emergency concealment triggers.</p>
+
+                <!-- Right: Capture Box -->
+                <div class="bindings-capture-column">
+                  <div class="binding-capture-card" id="bindingCaptureCard">
+                    <div class="capture-target-header">
+                      <span class="capture-target-subtitle">Assigning Action:</span>
+                      <strong class="capture-target-name" id="bindingActiveTargetName">Toggle Commands</strong>
+                    </div>
+
+                    <!-- Clickable / Keypress listening pad -->
+                    <div class="binding-capture-pad" id="bindingCapturePad" tabindex="0" role="button" aria-label="Press key or click with mouse to rebind">
+                      <div class="capture-pad-visual">
+                        <span class="capture-pad-key" id="bindingActiveKeyDisplay">L</span>
+                        <span class="capture-pad-hint" id="bindingPadHint">Press key or click with mouse</span>
+                      </div>
+                    </div>
+
+                    <!-- Mouse Presets / Direct Clicks -->
+                    <div class="capture-mouse-shortcuts">
+                      <span class="capture-mouse-title">Quick Mouse Bind:</span>
+                      <div class="mouse-chips-grid">
+                        <button type="button" class="mouse-chip-btn" data-mouse-bind="Mouse 1" title="Bind to Left Mouse Button">M1</button>
+                        <button type="button" class="mouse-chip-btn" data-mouse-bind="Mouse 2" title="Bind to Right Mouse Button">M2</button>
+                        <button type="button" class="mouse-chip-btn" data-mouse-bind="Mouse 3" title="Bind to Middle Scroll Click">M3</button>
+                        <button type="button" class="mouse-chip-btn" data-mouse-bind="Mouse 4" title="Bind to Back Side Button">M4</button>
+                        <button type="button" class="mouse-chip-btn" data-mouse-bind="Mouse 5" title="Bind to Forward Side Button">M5</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
-            <p class="credentials-note">Custom key and mouse bindings are bound to local system input hooks.</p>
+            <p class="credentials-note">Select an action on the left, then press any keyboard key or click the assignment box with your mouse.</p>
           </div>
 
           <!-- TAB 4: Appearance -->
@@ -604,7 +772,7 @@
               <div class="config-panel-head">
                 <h3 class="subpage-subtitle">Appearance</h3>
                 <div class="credentials-actions">
-                  <span class="config-tab-tag">Theme: Dynamic</span>
+                  <button type="button" id="btnResetAppearance" class="linear-mini-btn" title="Reset appearance to defaults">Defaults</button>
                 </div>
               </div>
 
@@ -613,18 +781,132 @@
                 <path d="M 150,6.4 C 154,1 160,2 164,4.2 C 160,8 154,9 150,6.4 Z" />
               </svg>
 
-              <div class="config-placeholder-card">
-                <div class="placeholder-sprout-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M12 3a9 9 0 0 0 0 18v-18z" />
-                  </svg>
+              <!-- Group 1: Window Geometry -->
+              <div class="config-group-header">
+                <span class="group-header-label">Window Geometry</span>
+              </div>
+              <div class="cred-group" id="appearanceUiGroup">
+                <div class="subpage-row">
+                  <span class="env-key-label">window_pos</span>
+                  <input type="text" class="config-mono-input" id="app_ui_window_pos" data-appearance-path="ui.window_pos" value="mouse-(200, -160)" spellcheck="false" />
                 </div>
-                <p class="placeholder-title">Appearance Section</p>
-                <p class="placeholder-desc">Visual themes, botanical foliage density, and custom accent colors.</p>
+                <div class="subpage-row">
+                  <span class="env-key-label">window_size [W, H]</span>
+                  <div class="range-dual-input">
+                    <input type="number" step="1" class="range-num-input" id="app_ui_window_size_0" data-appearance-path="ui.window_size.0" value="420" />
+                    <span class="range-dash">×</span>
+                    <input type="number" step="1" class="range-num-input" id="app_ui_window_size_1" data-appearance-path="ui.window_size.1" value="260" />
+                  </div>
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">transparency</span>
+                  <div class="slider-cluster">
+                    <input type="range" min="0.1" max="1.0" step="0.05" class="config-range-slider" id="app_ui_transparency" data-appearance-path="ui.transparency" value="1.0" />
+                    <span class="slider-readout" id="app_ui_transparency_val">1.0</span>
+                  </div>
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">background_color</span>
+                  <div class="color-picker-cluster">
+                    <input type="color" class="color-swatch-picker" id="app_ui_bg_color_pick" value="#ffffff" />
+                    <input type="text" class="config-mono-input color-hex-text" id="app_ui_background_color" data-appearance-path="ui.background_color" value="#ffffff" spellcheck="false" />
+                  </div>
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">border_color</span>
+                  <div class="color-picker-cluster">
+                    <input type="color" class="color-swatch-picker" id="app_ui_border_color_pick" value="#ffffff" />
+                    <input type="text" class="config-mono-input color-hex-text" id="app_ui_border_color" data-appearance-path="ui.border_color" value="#ffffff" spellcheck="false" />
+                  </div>
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">border_thickness</span>
+                  <input type="number" class="config-mono-input" id="app_ui_border_thickness" data-appearance-path="ui.border_thickness" value="2" />
+                </div>
+                <label class="subpage-row" for="app_ui_header_visible">
+                  <span class="env-key-label">header_visible</span>
+                  <input type="checkbox" id="app_ui_header_visible" class="linear-switch" data-appearance-path="ui.header_visible" />
+                </label>
+              </div>
+
+              <!-- Group 2: Execution Logs -->
+              <div class="config-group-header">
+                <span class="group-header-label">Execution Logs</span>
+              </div>
+              <div class="cred-group" id="appearanceLogsGroup">
+                <label class="subpage-row" for="app_ui_logs_action_log">
+                  <span class="env-key-label">action_log</span>
+                  <input type="checkbox" id="app_ui_logs_action_log" class="linear-switch" data-appearance-path="ui.logs.action_log" checked />
+                </label>
+                <div class="subpage-row">
+                  <span class="env-key-label">history_max</span>
+                  <input type="number" class="config-mono-input" id="app_ui_logs_history_max" data-appearance-path="ui.logs.history_max" value="10" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">size</span>
+                  <input type="number" class="config-mono-input" id="app_ui_logs_size" data-appearance-path="ui.logs.size" value="11" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">text_color</span>
+                  <div class="color-picker-cluster">
+                    <input type="color" class="color-swatch-picker" id="app_ui_logs_color_pick" value="#000000" />
+                    <input type="text" class="config-mono-input color-hex-text" id="app_ui_logs_text_color" data-appearance-path="ui.logs.text_color" value="#000000" spellcheck="false" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Group 3: Hint -->
+              <div class="config-group-header">
+                <span class="group-header-label">Hint Display</span>
+              </div>
+              <div class="cred-group" id="appearanceHintGroup">
+                <label class="subpage-row" for="app_hint_visible">
+                  <span class="env-key-label">visible</span>
+                  <input type="checkbox" id="app_hint_visible" class="linear-switch" data-appearance-path="hint.visible" checked />
+                </label>
+                <div class="subpage-row">
+                  <span class="env-key-label">color</span>
+                  <div class="color-picker-cluster">
+                    <input type="color" class="color-swatch-picker" id="app_hint_color_pick" value="#111111" />
+                    <input type="text" class="config-mono-input color-hex-text" id="app_hint_color" data-appearance-path="hint.color" value="#111111" spellcheck="false" />
+                  </div>
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">size</span>
+                  <input type="number" class="config-mono-input" id="app_hint_size" data-appearance-path="hint.size" value="9" />
+                </div>
+              </div>
+
+              <!-- Group 4: Context Window -->
+              <div class="config-group-header">
+                <span class="group-header-label">Context Window</span>
+              </div>
+              <div class="cred-group" id="appearanceContextGroup">
+                <div class="subpage-row">
+                  <span class="env-key-label">rectangle_opacity</span>
+                  <div class="slider-cluster">
+                    <input type="range" min="0.0" max="1.0" step="0.05" class="config-range-slider" id="app_cw_rectangle_opacity" data-appearance-path="context_window.rectangle_opacity" value="0.35" />
+                    <span class="slider-readout" id="app_cw_rectangle_opacity_val">0.35</span>
+                  </div>
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">rectangle_thickness</span>
+                  <input type="number" class="config-mono-input" id="app_cw_rectangle_thickness" data-appearance-path="context_window.rectangle_thickness" value="1" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">button_size</span>
+                  <input type="number" class="config-mono-input" id="app_cw_button_size" data-appearance-path="context_window.button_size" value="9" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">button_opacity</span>
+                  <div class="slider-cluster">
+                    <input type="range" min="0.0" max="1.0" step="0.05" class="config-range-slider" id="app_cw_button_opacity" data-appearance-path="context_window.button_opacity" value="0.8" />
+                    <span class="slider-readout" id="app_cw_button_opacity_val">0.8</span>
+                  </div>
+                </div>
               </div>
             </div>
-            <p class="credentials-note">Themes, visual accents, and UI styling choices for Cheating Mommy.</p>
+            <p class="credentials-note">Themes, visual accents, opacity, and UI styling choices for Cheating Mommy.</p>
           </div>
         </div>
       </section>

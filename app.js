@@ -585,13 +585,268 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let currentConfigTab = 'credentials';
 
+  // Helper functions for nested object property access
+  function getNestedValue(obj, path) {
+    if (!obj || !path) return undefined;
+    return path.split('.').reduce((acc, part) => (acc ? acc[part] : undefined), obj);
+  }
+
+  function setNestedValue(obj, path, val) {
+    if (!obj || !path) return;
+    const parts = path.split('.');
+    let curr = obj;
+    for (let i = 0; i < parts.length - 1; i++) {
+      const p = parts[i];
+      if (curr[p] === undefined || curr[p] === null || typeof curr[p] !== 'object') {
+        curr[p] = {};
+      }
+      curr = curr[p];
+    }
+    const lastKey = parts[parts.length - 1];
+    if (Array.isArray(curr)) {
+      curr[parseInt(lastKey, 10)] = val;
+    } else {
+      curr[lastKey] = val;
+    }
+  }
+
+  // --- 1. Rules State (mouse, ocr, device) ---
+  const RULES_STORAGE_KEY = 'cm_rules_config_v1';
+  const DEFAULT_RULES = {
+    mouse: {
+      smooth: true,
+      duration: [0.28, 0.45],
+      steps: [20, 80],
+      curve_strength: [20, 80],
+      speed: 0,
+      path_mode: 'indirect',
+      jitter: [0, 5]
+    },
+    ocr: {
+      config: '',
+      mode: 'chunk',
+      x_thresh: 20,
+      y_thresh: 4,
+      group_y_thresh: 35,
+      crop_bbox: [],
+      crop_clamp: true
+    },
+    device: {
+      active: true,
+      save_photo: true,
+      save_dir: 'device/captures',
+      save_session_log: 'device/logs',
+      device_context: ''
+    }
+  };
+
+  let rulesState = JSON.parse(JSON.stringify(DEFAULT_RULES));
+  let rulesDraft = JSON.parse(JSON.stringify(DEFAULT_RULES));
+
+  function loadRules() {
+    try {
+      const raw = localStorage.getItem(RULES_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        rulesState = {
+          mouse: { ...DEFAULT_RULES.mouse, ...(parsed.mouse || {}) },
+          ocr: { ...DEFAULT_RULES.ocr, ...(parsed.ocr || {}) },
+          device: { ...DEFAULT_RULES.device, ...(parsed.device || {}) }
+        };
+      }
+    } catch (_) {
+      rulesState = JSON.parse(JSON.stringify(DEFAULT_RULES));
+    }
+    rulesDraft = JSON.parse(JSON.stringify(rulesState));
+  }
+
+  function saveRules() {
+    try {
+      localStorage.setItem(RULES_STORAGE_KEY, JSON.stringify(rulesState));
+    } catch (_) {}
+  }
+
+  function renderRules() {
+    document.querySelectorAll('#config-tab-rules [data-rules-path]').forEach((el) => {
+      const path = el.getAttribute('data-rules-path');
+      const val = getNestedValue(rulesDraft, path);
+      if (el.type === 'checkbox') {
+        el.checked = Boolean(val);
+      } else if (path.endsWith('crop_bbox')) {
+        el.value = Array.isArray(val) && val.length ? JSON.stringify(val) : '';
+      } else if (val !== undefined) {
+        el.value = val;
+      }
+    });
+  }
+
+  // --- 2. Bindings State (hotkeys) ---
+  const BINDINGS_STORAGE_KEY = 'cm_bindings_config_v1';
+  const DEFAULT_BINDINGS = {
+    toggle_commands: 'l',
+    window_visibility: 'k',
+    turned_on_by_default: true,
+    visible_by_default: false,
+    answer_key: 'p',
+    copy_key: 'o',
+    info_key: 'i'
+  };
+
+  let bindingsState = { ...DEFAULT_BINDINGS };
+  let bindingsDraft = { ...DEFAULT_BINDINGS };
+  let activeBindingAction = 'toggle_commands';
+
+  const BINDING_TITLES = {
+    toggle_commands: 'Toggle Commands',
+    window_visibility: 'Window Visibility',
+    answer_key: 'Answer Key',
+    copy_key: 'Copy Key',
+    info_key: 'Info Key'
+  };
+
+  function loadBindings() {
+    try {
+      const raw = localStorage.getItem(BINDINGS_STORAGE_KEY);
+      if (raw) {
+        bindingsState = { ...DEFAULT_BINDINGS, ...JSON.parse(raw) };
+      }
+    } catch (_) {
+      bindingsState = { ...DEFAULT_BINDINGS };
+    }
+    bindingsDraft = { ...bindingsState };
+  }
+
+  function saveBindings() {
+    try {
+      localStorage.setItem(BINDINGS_STORAGE_KEY, JSON.stringify(bindingsState));
+    } catch (_) {}
+  }
+
+  function renderBindings() {
+    const chkTurned = document.getElementById('bind_turned_on_by_default');
+    if (chkTurned) chkTurned.checked = Boolean(bindingsDraft.turned_on_by_default);
+    const chkVis = document.getElementById('bind_visible_by_default');
+    if (chkVis) chkVis.checked = Boolean(bindingsDraft.visible_by_default);
+
+    Object.keys(BINDING_TITLES).forEach((key) => {
+      const badge = document.getElementById(`badge_${key}`);
+      if (badge) badge.textContent = (bindingsDraft[key] || '—').toUpperCase();
+    });
+
+    const targetName = document.getElementById('bindingActiveTargetName');
+    if (targetName) targetName.textContent = BINDING_TITLES[activeBindingAction] || activeBindingAction;
+    const keyDisplay = document.getElementById('bindingActiveKeyDisplay');
+    if (keyDisplay) keyDisplay.textContent = (bindingsDraft[activeBindingAction] || '—').toUpperCase();
+
+    document.querySelectorAll('.binding-action-row').forEach((row) => {
+      row.classList.toggle('active', row.getAttribute('data-action-key') === activeBindingAction);
+    });
+  }
+
+  // --- 3. Appearance State (ui, hint, context_window) ---
+  const APPEARANCE_STORAGE_KEY = 'cm_appearance_config_v1';
+  const DEFAULT_APPEARANCE = {
+    ui: {
+      window_pos: 'mouse-(200, -160)',
+      window_size: [420, 260],
+      transparency: 1.0,
+      background_color: '#ffffff',
+      border_color: '#ffffff',
+      border_thickness: 2,
+      header_visible: false,
+      logs: {
+        history_max: 10,
+        size: 11,
+        text_color: '#000000',
+        action_log: true
+      }
+    },
+    hint: {
+      visible: true,
+      color: '#111111',
+      size: 9
+    },
+    context_window: {
+      rectangle_opacity: 0.35,
+      rectangle_thickness: 1,
+      button_size: 9,
+      button_opacity: 0.8
+    }
+  };
+
+  let appearanceState = JSON.parse(JSON.stringify(DEFAULT_APPEARANCE));
+  let appearanceDraft = JSON.parse(JSON.stringify(DEFAULT_APPEARANCE));
+
+  function loadAppearance() {
+    try {
+      const raw = localStorage.getItem(APPEARANCE_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        appearanceState = {
+          ui: {
+            ...DEFAULT_APPEARANCE.ui,
+            ...(parsed.ui || {}),
+            logs: { ...DEFAULT_APPEARANCE.ui.logs, ...((parsed.ui && parsed.ui.logs) || {}) }
+          },
+          hint: { ...DEFAULT_APPEARANCE.hint, ...(parsed.hint || {}) },
+          context_window: { ...DEFAULT_APPEARANCE.context_window, ...(parsed.context_window || {}) }
+        };
+      }
+    } catch (_) {
+      appearanceState = JSON.parse(JSON.stringify(DEFAULT_APPEARANCE));
+    }
+    appearanceDraft = JSON.parse(JSON.stringify(appearanceState));
+  }
+
+  function saveAppearance() {
+    try {
+      localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(appearanceState));
+    } catch (_) {}
+  }
+
+  function renderAppearance() {
+    document.querySelectorAll('#config-tab-appearance [data-appearance-path]').forEach((el) => {
+      const path = el.getAttribute('data-appearance-path');
+      const val = getNestedValue(appearanceDraft, path);
+      if (el.type === 'checkbox') {
+        el.checked = Boolean(val);
+      } else if (val !== undefined) {
+        el.value = val;
+      }
+    });
+
+    const transEl = document.getElementById('app_ui_transparency_val');
+    if (transEl) transEl.textContent = Number(appearanceDraft.ui?.transparency ?? 1).toFixed(2);
+    const rectOpEl = document.getElementById('app_cw_rectangle_opacity_val');
+    if (rectOpEl) rectOpEl.textContent = Number(appearanceDraft.context_window?.rectangle_opacity ?? 0.35).toFixed(2);
+    const btnOpEl = document.getElementById('app_cw_button_opacity_val');
+    if (btnOpEl) btnOpEl.textContent = Number(appearanceDraft.context_window?.button_opacity ?? 0.8).toFixed(2);
+
+    const bgPick = document.getElementById('app_ui_bg_color_pick');
+    if (bgPick && appearanceDraft.ui?.background_color) bgPick.value = appearanceDraft.ui.background_color;
+    const borderPick = document.getElementById('app_ui_border_color_pick');
+    if (borderPick && appearanceDraft.ui?.border_color) borderPick.value = appearanceDraft.ui.border_color;
+    const logPick = document.getElementById('app_ui_logs_color_pick');
+    if (logPick && appearanceDraft.ui?.logs?.text_color) logPick.value = appearanceDraft.ui.logs.text_color;
+    const hintPick = document.getElementById('app_hint_color_pick');
+    if (hintPick && appearanceDraft.hint?.color) hintPick.value = appearanceDraft.hint.color;
+  }
+
+  // --- Dirty State & Universal Save / Cancel ---
   function isCredDirty() {
     return CRED_FIELDS.some(({ key }) => (credDraft[key] || '') !== (credState[key] || ''));
   }
 
+  function isCurrentTabDirty() {
+    if (currentConfigTab === 'credentials') return isCredDirty();
+    if (currentConfigTab === 'rules') return JSON.stringify(rulesDraft) !== JSON.stringify(rulesState);
+    if (currentConfigTab === 'bindings') return JSON.stringify(bindingsDraft) !== JSON.stringify(bindingsState);
+    if (currentConfigTab === 'appearance') return JSON.stringify(appearanceDraft) !== JSON.stringify(appearanceState);
+    return false;
+  }
+
   function updateCredDirty() {
-    const show = isCredDirty() && currentConfigTab === 'credentials';
-    credSaveBar?.classList.toggle('visible', show);
+    credSaveBar?.classList.toggle('visible', isCurrentTabDirty());
   }
 
   function switchConfigTab(tabId) {
@@ -612,6 +867,11 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.config-tab-panel').forEach((panel) => {
       panel.classList.toggle('hidden', panel.id !== `config-tab-${tabId}`);
     });
+
+    if (tabId === 'rules') renderRules();
+    else if (tabId === 'bindings') renderBindings();
+    else if (tabId === 'appearance') renderAppearance();
+    else if (tabId === 'credentials') renderCredentials();
 
     updateCredDirty();
   }
@@ -783,25 +1043,227 @@ document.addEventListener('DOMContentLoaded', () => {
   loadCredentials();
   renderCredentials();
   syncSeedFromCredentials();
+
+  loadRules();
+  renderRules();
+
+  loadBindings();
+  renderBindings();
+
+  loadAppearance();
+  renderAppearance();
+
   updateCredDirty();
 
-  // Floating Save / Cancel — nothing is stored until Save is pressed
-  document.getElementById('btnSaveCreds')?.addEventListener('click', () => {
-    CRED_FIELDS.forEach(({ key }) => {
-      credState[key] = credDraft[key] || '';
-      credRevealed[key] = false;
+  // --- Rules Listeners ---
+  document.querySelectorAll('#config-tab-rules [data-rules-path]').forEach((el) => {
+    const path = el.getAttribute('data-rules-path');
+    const handler = () => {
+      let val;
+      if (el.type === 'checkbox') {
+        val = el.checked;
+      } else if (el.type === 'number') {
+        val = el.value === '' ? 0 : (el.step && el.step.includes('.') ? parseFloat(el.value) : parseInt(el.value, 10));
+      } else if (path.endsWith('crop_bbox')) {
+        try {
+          val = el.value.trim() ? JSON.parse(el.value) : [];
+        } catch (_) {
+          val = [];
+        }
+      } else {
+        val = el.value;
+      }
+      setNestedValue(rulesDraft, path, val);
+      updateCredDirty();
+    };
+    el.addEventListener('input', handler);
+    el.addEventListener('change', handler);
+  });
+
+  document.getElementById('btnResetRules')?.addEventListener('click', () => {
+    rulesDraft = JSON.parse(JSON.stringify(DEFAULT_RULES));
+    renderRules();
+    updateCredDirty();
+  });
+
+  // --- Bindings Listeners ---
+  const capturePad = document.getElementById('bindingCapturePad');
+  const padHint = document.getElementById('bindingPadHint');
+
+  function setBindingValue(actionKey, rawVal) {
+    if (!actionKey) return;
+    bindingsDraft[actionKey] = rawVal;
+    renderBindings();
+    updateCredDirty();
+  }
+
+  document.querySelectorAll('.binding-action-row').forEach((row) => {
+    row.addEventListener('click', () => {
+      activeBindingAction = row.getAttribute('data-action-key');
+      if (capturePad) capturePad.classList.remove('listening');
+      if (padHint) padHint.textContent = 'Press key or click with mouse';
+      renderBindings();
     });
-    saveCredentials();
-    renderCredentials();
+  });
+
+  document.getElementById('bind_turned_on_by_default')?.addEventListener('change', (e) => {
+    bindingsDraft.turned_on_by_default = e.target.checked;
+    updateCredDirty();
+  });
+
+  document.getElementById('bind_visible_by_default')?.addEventListener('change', (e) => {
+    bindingsDraft.visible_by_default = e.target.checked;
+    updateCredDirty();
+  });
+
+  capturePad?.addEventListener('click', () => {
+    capturePad.classList.add('listening');
+    if (padHint) padHint.textContent = 'Listening... Press key or click mouse';
+    capturePad.focus();
+  });
+
+  capturePad?.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+  });
+
+  capturePad?.addEventListener('mousedown', (e) => {
+    if (!capturePad.classList.contains('listening')) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    let btnName = 'Mouse 1';
+    if (e.button === 1) btnName = 'Mouse 3';
+    else if (e.button === 2) btnName = 'Mouse 2';
+    else if (e.button === 3) btnName = 'Mouse 4';
+    else if (e.button === 4) btnName = 'Mouse 5';
+    else if (e.button > 4) btnName = `Mouse ${e.button + 1}`;
+
+    capturePad.classList.remove('listening');
+    if (padHint) padHint.textContent = 'Press key or click with mouse';
+    setBindingValue(activeBindingAction, btnName);
+  });
+
+  capturePad?.addEventListener('keydown', (e) => {
+    if (['Control', 'Shift', 'Alt', 'Meta', 'CapsLock'].includes(e.key)) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    let key = e.key.toLowerCase();
+    if (key === ' ') key = 'space';
+    capturePad.classList.remove('listening');
+    if (padHint) padHint.textContent = 'Press key or click with mouse';
+    setBindingValue(activeBindingAction, key);
+  });
+
+  document.querySelectorAll('.mouse-chip-btn').forEach((chip) => {
+    chip.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const mouseVal = chip.getAttribute('data-mouse-bind');
+      if (mouseVal && activeBindingAction) {
+        if (capturePad) capturePad.classList.remove('listening');
+        if (padHint) padHint.textContent = 'Press key or click with mouse';
+        setBindingValue(activeBindingAction, mouseVal);
+      }
+    });
+  });
+
+  document.getElementById('btnResetBindings')?.addEventListener('click', () => {
+    bindingsDraft = { ...DEFAULT_BINDINGS };
+    renderBindings();
+    updateCredDirty();
+  });
+
+  // --- Appearance Listeners ---
+  document.querySelectorAll('#config-tab-appearance [data-appearance-path]').forEach((el) => {
+    const path = el.getAttribute('data-appearance-path');
+    const handler = () => {
+      let val;
+      if (el.type === 'checkbox') {
+        val = el.checked;
+      } else if (el.type === 'range' || (el.type === 'number' && el.step && el.step.includes('.'))) {
+        val = parseFloat(el.value);
+      } else if (el.type === 'number') {
+        val = parseInt(el.value, 10);
+      } else {
+        val = el.value;
+      }
+      setNestedValue(appearanceDraft, path, val);
+      renderAppearance();
+      updateCredDirty();
+    };
+    el.addEventListener('input', handler);
+    el.addEventListener('change', handler);
+  });
+
+  const bindColorSwatch = (swatchId, textId, path) => {
+    const swatch = document.getElementById(swatchId);
+    const text = document.getElementById(textId);
+    swatch?.addEventListener('input', () => {
+      if (text) text.value = swatch.value;
+      setNestedValue(appearanceDraft, path, swatch.value);
+      updateCredDirty();
+    });
+    text?.addEventListener('input', () => {
+      if (/^#[0-9a-fA-F]{6}$/.test(text.value)) {
+        if (swatch) swatch.value = text.value;
+        setNestedValue(appearanceDraft, path, text.value);
+        updateCredDirty();
+      }
+    });
+  };
+  bindColorSwatch('app_ui_bg_color_pick', 'app_ui_background_color', 'ui.background_color');
+  bindColorSwatch('app_ui_border_color_pick', 'app_ui_border_color', 'ui.border_color');
+  bindColorSwatch('app_ui_logs_color_pick', 'app_ui_logs_text_color', 'ui.logs.text_color');
+  bindColorSwatch('app_hint_color_pick', 'app_hint_color', 'hint.color');
+
+  document.getElementById('btnResetAppearance')?.addEventListener('click', () => {
+    appearanceDraft = JSON.parse(JSON.stringify(DEFAULT_APPEARANCE));
+    renderAppearance();
+    updateCredDirty();
+  });
+
+  // --- Universal Save / Cancel for Active Tab ---
+  document.getElementById('btnSaveCreds')?.addEventListener('click', () => {
+    if (currentConfigTab === 'credentials') {
+      CRED_FIELDS.forEach(({ key }) => {
+        credState[key] = credDraft[key] || '';
+        credRevealed[key] = false;
+      });
+      saveCredentials();
+      renderCredentials();
+    } else if (currentConfigTab === 'rules') {
+      rulesState = JSON.parse(JSON.stringify(rulesDraft));
+      saveRules();
+      renderRules();
+    } else if (currentConfigTab === 'bindings') {
+      bindingsState = { ...bindingsDraft };
+      saveBindings();
+      renderBindings();
+    } else if (currentConfigTab === 'appearance') {
+      appearanceState = JSON.parse(JSON.stringify(appearanceDraft));
+      saveAppearance();
+      renderAppearance();
+    }
     updateCredDirty();
   });
 
   document.getElementById('btnCancelCreds')?.addEventListener('click', () => {
-    CRED_FIELDS.forEach(({ key }) => {
-      credDraft[key] = credState[key];
-      credRevealed[key] = false;
-    });
-    renderCredentials();
+    if (currentConfigTab === 'credentials') {
+      CRED_FIELDS.forEach(({ key }) => {
+        credDraft[key] = credState[key];
+        credRevealed[key] = false;
+      });
+      renderCredentials();
+    } else if (currentConfigTab === 'rules') {
+      rulesDraft = JSON.parse(JSON.stringify(rulesState));
+      renderRules();
+    } else if (currentConfigTab === 'bindings') {
+      bindingsDraft = { ...bindingsState };
+      renderBindings();
+    } else if (currentConfigTab === 'appearance') {
+      appearanceDraft = JSON.parse(JSON.stringify(appearanceState));
+      renderAppearance();
+    }
     updateCredDirty();
   });
 
@@ -830,10 +1292,40 @@ document.addEventListener('DOMContentLoaded', () => {
     updateCredDirty();
   });
 
-  // Public read access for the future app integration
+  // Public read/write access for the future app integration
   window.CheatingMommyLauncher = window.CheatingMommyLauncher || {};
   window.CheatingMommyLauncher.getCredentials = () => ({ ...credState });
   window.CheatingMommyLauncher.getSettings = () => ({ ...settingsState });
+  window.CheatingMommyLauncher.getRules = () => JSON.parse(JSON.stringify(rulesState));
+  window.CheatingMommyLauncher.getBindings = () => ({ ...bindingsState });
+  window.CheatingMommyLauncher.getAppearance = () => JSON.parse(JSON.stringify(appearanceState));
+  window.CheatingMommyLauncher.getConfig = () => ({
+    mouse: JSON.parse(JSON.stringify(rulesState.mouse)),
+    ocr: JSON.parse(JSON.stringify(rulesState.ocr)),
+    hotkeys: { ...bindingsState },
+    ui: JSON.parse(JSON.stringify(appearanceState.ui)),
+    device: JSON.parse(JSON.stringify(rulesState.device))
+  });
+  window.CheatingMommyLauncher.setConfig = (cfg) => {
+    if (!cfg || typeof cfg !== 'object') return;
+    if (cfg.mouse) rulesState.mouse = JSON.parse(JSON.stringify(cfg.mouse));
+    if (cfg.ocr) rulesState.ocr = JSON.parse(JSON.stringify(cfg.ocr));
+    if (cfg.device) rulesState.device = JSON.parse(JSON.stringify(cfg.device));
+    if (cfg.hotkeys) bindingsState = { ...DEFAULT_BINDINGS, ...cfg.hotkeys };
+    if (cfg.ui) appearanceState.ui = JSON.parse(JSON.stringify(cfg.ui));
+    if (cfg.hint) appearanceState.hint = JSON.parse(JSON.stringify(cfg.hint));
+    if (cfg.context_window) appearanceState.context_window = JSON.parse(JSON.stringify(cfg.context_window));
+    saveRules();
+    saveBindings();
+    saveAppearance();
+    rulesDraft = JSON.parse(JSON.stringify(rulesState));
+    bindingsDraft = { ...bindingsState };
+    appearanceDraft = JSON.parse(JSON.stringify(appearanceState));
+    renderRules();
+    renderBindings();
+    renderAppearance();
+    updateCredDirty();
+  };
 
   // 7. Keyboard Shortcuts (⌘1, ⌘2, ⌘3, Escape)
   document.addEventListener('keydown', (e) => {

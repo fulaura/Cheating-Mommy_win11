@@ -406,6 +406,13 @@
   <!-- Active branch seed (Config page only) -->
   <div class="seed-watermark" id="seedWatermark">seed <span id="seedHashDisplay">default</span></div>
 
+  <!-- Floating Save / Cancel for Config credentials (shown only while there are unsaved edits) -->
+  <div class="cred-savebar" id="credSaveBar" role="group" aria-label="Unsaved credential changes">
+    <span class="cred-savebar-text">Unsaved changes</span>
+    <button type="button" id="btnCancelCreds" class="cred-savebar-btn">Cancel</button>
+    <button type="button" id="btnSaveCreds" class="cred-savebar-btn is-primary">Save</button>
+  </div>
+
   <script src="app.js"></script>
 </body>
 </html>

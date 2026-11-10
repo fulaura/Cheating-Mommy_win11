@@ -445,8 +445,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const credentialsSecrets = document.getElementById('credentialsSecrets');
   const envImportPanel = document.getElementById('envImportPanel');
   const envImportText = document.getElementById('envImportText');
-  const credState = {};
+  const credState = {}; // committed (saved) values
+  const credDraft = {}; // values being edited, committed only on Save
   const credRevealed = {};
+  const credSaveBar = document.getElementById('credSaveBar');
 
   function loadCredentials() {
     let saved = {};
@@ -457,7 +459,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     CRED_FIELDS.forEach(({ key, def }) => {
       credState[key] = typeof saved[key] === 'string' ? saved[key] : def;
+      credDraft[key] = credState[key];
     });
+  }
+
+  function isCredDirty() {
+    return CRED_FIELDS.some(({ key }) => (credDraft[key] || '') !== (credState[key] || ''));
+  }
+
+  function updateCredDirty() {
+    credSaveBar?.classList.toggle('visible', isCredDirty());
   }
 
   // Branch seed is bound to the configured API credential:
@@ -494,7 +505,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const eye = document.querySelector(`#page-config [data-env-eye="${key}"]`);
     if (!input) return;
     const field = CRED_FIELDS.find((f) => f.key === key);
-    const value = credState[key] || '';
+    const value = credDraft[key] || '';
     if (field.secret) {
       const masked = !credRevealed[key] && value.length > 0;
       input.value = masked ? maskSecret(value) : value;
@@ -513,7 +524,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // LLM / MODEL / provider keys are only relevant when SERVER_URL is "local"
   function updateCredVisibility() {
     if (!credentialsList) return;
-    const isLocal = (credState.SERVER_URL || '').trim().toLowerCase() === 'local';
+    const isLocal = (credDraft.SERVER_URL || '').trim().toLowerCase() === 'local';
     document.querySelectorAll('#page-config [data-local-only]').forEach((row) => {
       row.hidden = !isLocal;
     });
@@ -543,8 +554,8 @@ document.addEventListener('DOMContentLoaded', () => {
       input.autocomplete = 'off';
       input.placeholder = secret ? 'not set' : '';
       input.addEventListener('input', () => {
-        credState[key] = input.value.trim();
-        saveCredentials();
+        credDraft[key] = input.value.trim();
+        updateCredDirty();
         if (key === 'SERVER_URL') updateCredVisibility();
       });
       cluster.appendChild(input);
@@ -600,17 +611,38 @@ document.addEventListener('DOMContentLoaded', () => {
     const parsed = parseEnv(text);
     CRED_FIELDS.forEach(({ key }) => {
       if (Object.prototype.hasOwnProperty.call(parsed, key)) {
-        credState[key] = parsed[key];
+        credDraft[key] = parsed[key];
         credRevealed[key] = false;
       }
     });
-    saveCredentials();
     renderCredentials();
+    updateCredDirty();
   }
 
   loadCredentials();
   renderCredentials();
   syncSeedFromCredentials();
+  updateCredDirty();
+
+  // Floating Save / Cancel — nothing is stored until Save is pressed
+  document.getElementById('btnSaveCreds')?.addEventListener('click', () => {
+    CRED_FIELDS.forEach(({ key }) => {
+      credState[key] = credDraft[key] || '';
+      credRevealed[key] = false;
+    });
+    saveCredentials();
+    renderCredentials();
+    updateCredDirty();
+  });
+
+  document.getElementById('btnCancelCreds')?.addEventListener('click', () => {
+    CRED_FIELDS.forEach(({ key }) => {
+      credDraft[key] = credState[key];
+      credRevealed[key] = false;
+    });
+    renderCredentials();
+    updateCredDirty();
+  });
 
   document.getElementById('btnImportEnv')?.addEventListener('click', () => {
     envImportPanel?.classList.toggle('hidden');
@@ -630,11 +662,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('btnClearCreds')?.addEventListener('click', () => {
     CRED_FIELDS.forEach(({ key, def }) => {
-      credState[key] = def;
+      credDraft[key] = def;
       credRevealed[key] = false;
     });
-    saveCredentials();
     renderCredentials();
+    updateCredDirty();
   });
 
   // Public read access for the future app integration

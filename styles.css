@@ -1894,7 +1894,7 @@ html[data-theme="light"] .config-branch-leaf {
   display: block;
   height: 6px;
   margin: 0 18px 4px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 6' preserveAspectRatio='none'%3E%3Cpath d='M0 3 C50 0 90 6 150 3 S260 1 320 3 S380 5 400 3' fill='none' stroke='%238eac66' stroke-opacity='0.42' stroke-width='1'/%3E%3C/svg%3E") no-repeat center / 100% 6px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 6' preserveAspectRatio='none'%3E%3Cpath d='M0 3 C50 0 90 6 150 3 S260 1 320 3 S380 5 400 3' fill='none' stroke='%238a8f98' stroke-opacity='0.3' stroke-width='1'/%3E%3C/svg%3E") no-repeat center / 100% 6px;
 }
 
 /* Buttons become quiet text with a wavy underline on hover */
@@ -1928,4 +1928,89 @@ html[data-theme="light"] .config-panel .linear-mini-btn.active-preset {
 
 .config-panel .credentials-actions {
   gap: 10px;
+}
+
+
+/* ==========================================================================
+   Floating Save / Cancel bar for Config credentials
+   ========================================================================== */
+
+.cred-savebar {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  z-index: 1000001;
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px 7px 16px;
+  border-radius: 999px;
+  background: rgba(14, 16, 19, 0.88);
+  box-shadow:
+    rgba(255, 255, 255, 0.07) 0 0 0 1px inset,
+    0 14px 34px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transform: translate(-50%, 12px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+body.page-config-active .cred-savebar {
+  display: flex;
+}
+
+body.page-config-active .cred-savebar.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+
+html[data-theme="light"] .cred-savebar {
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow:
+    rgba(8, 9, 10, 0.08) 0 0 0 1px inset,
+    0 12px 28px rgba(8, 9, 10, 0.12);
+}
+
+.cred-savebar-text {
+  margin-right: 8px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--color-ash);
+  white-space: nowrap;
+}
+
+.cred-savebar-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--color-mist);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 6px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.16s ease, background-color 0.16s ease;
+}
+
+.cred-savebar-btn:hover {
+  color: var(--color-paper);
+  background: rgba(138, 143, 152, 0.14);
+}
+
+.cred-savebar-btn.is-primary {
+  color: rgb(164, 198, 120);
+  background: rgba(142, 172, 102, 0.14);
+  box-shadow: rgba(142, 172, 102, 0.32) 0 0 0 1px inset;
+}
+
+.cred-savebar-btn.is-primary:hover {
+  background: rgba(142, 172, 102, 0.24);
+}
+
+html[data-theme="light"] .cred-savebar-btn.is-primary {
+  color: rgb(78, 106, 46);
 }

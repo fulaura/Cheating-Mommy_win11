@@ -1,65 +1,938 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Cheating Mommy</title>
-  <link rel="stylesheet" href="css/style.css">
+  <!-- Sharp Geometric Google Fonts (Plus Jakarta Sans, Outfit, Space Grotesk, JetBrains Mono) + Medeo -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Outfit:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/medeo-font/dist/medeo.css" />
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
 
-  <!-- Frameless App Root -->
-  <div class="app-root">
-
-    <!-- Edge & Corner Resize Handles -->
-    <div class="resize-handle top" data-dir="t"></div>
-    <div class="resize-handle bottom" data-dir="b"></div>
-    <div class="resize-handle left" data-dir="l"></div>
-    <div class="resize-handle right" data-dir="r"></div>
-    <div class="resize-handle top-left" data-dir="tl"></div>
-    <div class="resize-handle top-right" data-dir="tr"></div>
-    <div class="resize-handle bottom-left" data-dir="bl"></div>
-    <div class="resize-handle bottom-right" data-dir="br"></div>
-
-    <!-- Minimal Draggable Header with Precision Window Controls -->
-    <header class="app-header pywebview-drag-region">
-      <div class="header-left">
-        <!-- Header text removed per user instruction -->
+  <!-- Screensaver with Cropped/Masked Video (Fade Out + Increase Blur) -->
+  <div id="screensaver" class="screensaver" aria-hidden="true">
+    <div class="screensaver-inner">
+      <div class="screensaver-video-mask">
+        <video
+          id="screensaverVideo"
+          class="screensaver-video"
+          src="ref/4-5.mp4"
+          autoplay
+          muted
+          playsinline
+        ></video>
       </div>
-      <div class="header-right">
-        <!-- Minimize -->
-        <button class="win-btn" id="btn-win-min" title="Minimize" aria-label="Minimize">
-          <svg width="10" height="10" viewBox="0 0 10 10">
-            <line x1="1" y1="5" x2="9" y2="5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+    </div>
+  </div>
+
+  <!-- Main Application Shell -->
+  <div id="launcher" class="launcher">
+
+    <!-- Windows Window Header -->
+    <header class="titlebar">
+      <!-- Left: Navigation & Theme Controls -->
+      <div class="titlebar-left" role="toolbar" aria-label="Navigation and Theme">
+        <button type="button" id="btnHome" class="nav-icon-btn hidden" aria-label="Back to Launcher" title="Launcher">
+          <svg viewBox="0 0 16 16">
+            <path d="M10 3.5L5.5 8 10 12.5" />
           </svg>
         </button>
-        <!-- Maximize / Restore -->
-        <button class="win-btn" id="btn-win-max" title="Maximize" aria-label="Maximize">
-          <svg class="icon-max" width="10" height="10" viewBox="0 0 10 10">
-            <rect x="1.5" y="1.5" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/>
-          </svg>
-          <svg class="icon-restore" width="10" height="10" viewBox="0 0 10 10" style="display:none;">
-            <rect x="2.5" y="1" width="6.5" height="6.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.1"/>
-            <path d="M1 3.5V8.5C1 9 1.5 9.5 2 9.5H7" fill="none" stroke="currentColor" stroke-width="1.1"/>
+
+        <button type="button" class="nav-icon-btn" data-page-target="settings" aria-label="Settings" title="Settings">
+          <svg viewBox="0 0 16 16">
+            <circle cx="8" cy="8" r="2.05" />
+            <path d="M 6.84,2.01 L 9.16,2.01 L 9.50,3.65 L 11.02,4.53 L 12.60,4.00 L 13.77,6.01 L 12.52,7.12 L 12.52,8.88 L 13.77,9.99 L 12.60,12.00 L 11.02,11.47 L 9.50,12.35 L 9.16,13.99 L 6.84,13.99 L 6.50,12.35 L 4.98,11.47 L 3.40,12.00 L 2.23,9.99 L 3.48,8.88 L 3.48,7.12 L 2.23,6.01 L 3.40,4.00 L 4.98,4.53 L 6.50,3.65 Z" />
           </svg>
         </button>
-        <!-- Close -->
-        <button class="win-btn close" id="btn-win-close" title="Close" aria-label="Close">
+
+        <button type="button" class="nav-icon-btn" data-page-target="config" aria-label="Config" title="Config">
+          <svg viewBox="0 0 16 16">
+            <line x1="2" y1="4.5" x2="14" y2="4.5" />
+            <line x1="2" y1="8" x2="14" y2="8" />
+            <line x1="2" y1="11.5" x2="14" y2="11.5" />
+            <circle cx="5.5" cy="4.5" r="1.5" class="slider-knob" />
+            <circle cx="10.5" cy="8" r="1.5" class="slider-knob" />
+            <circle cx="6.5" cy="11.5" r="1.5" class="slider-knob" />
+          </svg>
+        </button>
+
+        <button type="button" id="btnThemeToggle" class="nav-icon-btn" aria-label="Toggle Dark/Light Theme" title="Toggle Theme">
+          <svg class="icon-moon" viewBox="0 0 16 16">
+            <path d="M13.2 10.1A5.8 5.8 0 0 1 5.9 2.8a5.8 5.8 0 1 0 7.3 7.3Z" />
+          </svg>
+          <svg class="icon-sun" viewBox="0 0 16 16">
+            <circle cx="8" cy="8" r="3.2" />
+            <path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M12.6 3.4l-1.3 1.3M4.7 11.3l-1.3 1.3" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Right: Windows Minimize, Maximize, Close -->
+      <div class="window-controls">
+        <button type="button" id="btnMinimize" class="win-control" aria-label="Minimize" title="Minimize">
           <svg width="10" height="10" viewBox="0 0 10 10">
-            <line x1="2" y1="2" x2="8" y2="8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
-            <line x1="8" y1="2" x2="2" y2="8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+            <path d="M1 5h8" />
+          </svg>
+        </button>
+        <button type="button" id="btnMaximize" class="win-control" aria-label="Maximize" title="Maximize">
+          <svg width="10" height="10" viewBox="0 0 10 10">
+            <rect x="1.5" y="1.5" width="7" height="7" />
+          </svg>
+        </button>
+        <button type="button" id="btnClose" class="win-control win-close" aria-label="Close" title="Close">
+          <svg width="10" height="10" viewBox="0 0 10 10">
+            <path d="M1.5 1.5l7 7M8.5 1.5l-7 7" />
           </svg>
         </button>
       </div>
     </header>
 
-    <!-- Main Content Canvas (Ready for your design) -->
-    <main class="app-content" id="app">
-      <!-- Your design starts here -->
-    </main>
+    <!-- ======================================================================
+         PAGE VIEWS CONTAINER
+         ====================================================================== -->
+    <div class="pages-viewport">
+
+      <!-- PAGE 1: MAIN LAUNCHER -->
+      <main id="page-home" class="page-view active" aria-label="Launcher">
+        <!-- Posterized Ambient Point Gradients across Background Regions -->
+        <div class="bg-point-gradients" aria-hidden="true">
+          <div class="point-grad point-grad-top-left"></div>
+          <div class="point-grad point-grad-bottom-left"></div>
+          <div class="point-grad point-grad-mid-left"></div>
+          <div class="point-grad point-grad-top-right"></div>
+        </div>
+
+        <div class="home-layout">
+
+          <!-- Upper Centered Title -->
+          <section class="hero-space" aria-label="Main Display">
+            <div class="hero-emblem-stage">
+              <div class="hero-ambient-halo" aria-hidden="true"></div>
+              <h1 id="mainDisplayTitle" class="hero-display-text">Cheating Mommy</h1>
+            </div>
+          </section>
+
+          <!-- Lower Split Stage: Left Vertical Menu Plates + Right Slow Animation Loop -->
+          <div class="stage-split">
+
+            <!-- Left: 3 Vertically Stacked Menu Plates -->
+            <section class="cards-dock" aria-label="Applications">
+              <div class="cards-stack" id="cardsGrid">
+
+                <!-- 1. Cheating Mommy -->
+                <button type="button" class="app-card" data-app="cheating-mommy">
+                  <!-- Irregular Branch Frame + Bottom Twig Extrusion -->
+                  <svg class="card-branch-svg" viewBox="0 0 440 86" preserveAspectRatio="none" aria-hidden="true">
+                    <path
+                      class="branch-body-fill"
+                      d="M 10,58 C 7,57 6,53 8,48 L 21,15 C 23,10 27,9 34,9 C 76,10 104,4 148,5 C 194,6 238,11 286,8 C 334,6 378,8 419,11 C 415,24 414,38 419,59 C 382,60 356,53 324,60 C 292,62 264,54 232,59 C 196,62 162,55 126,59 C 82,57 46,55 10,58 Z"
+                    />
+                    <path
+                      class="branch-outline"
+                      d="M 419,11 C 378,8 334,6 286,8 C 238,11 194,6 148,5 C 104,4 76,10 34,9 C 27,9 23,10 21,15 L 8,48 C 6,53 7,57 10,58 C 46,55 82,57 126,59 C 162,55 196,62 232,59 C 264,54 292,62 324,60 C 356,53 382,60 419,59"
+                    />
+                    <!-- Varied Multi-Side Branch & Leaf Extrusions -->
+                    <g class="branch-extrusions-group">
+                      <path
+                        class="branch-extrusion-stem"
+                        d="M 105,5.6 C 114,4.6 119,1.0 122,0.0 C 129,-0.5 135,-3.1 140,-3.6 M 140,-3.6 Q 144,-4.2 148,-4.5 M 122,0.0 Q 124,0.0 127,-2.2 M 255,57.5 C 264,58.5 269,62.1 272,63.1 C 279,63.6 285,66.2 290,66.7 M 290,66.7 Q 294,67.3 298,67.6"
+                      />
+                      <path
+                        class="branch-extrusion-leaf"
+                        d="M 140,-3.6 C 144,-7.8 149,-5.6 154,-4.6 C 149,-2.6 144,-0.2 140,-3.6 Z M 127,-2.2 C 129,-4.8 132,-4.2 134,-5.0 C 132,-2.8 129,-1.2 127,-2.2 Z M 290,66.7 C 294,62.5 299,64.7 304,67.7 C 299,68.7 294,70.1 290,66.7 Z"
+                      />
+                    </g>
+                  </svg>
+                  <!-- Right-Side Plant Enclosure (from ref/button ref) -->
+                  <img
+                    class="card-plant-enclosure plant-enclosure-1"
+                    src="ref/button%20ref/enclosure-1.png"
+                    alt=""
+                    aria-hidden="true"
+                  />
+                  <div class="card-spotlight" aria-hidden="true"></div>
+                  <div class="card-left">
+                    <div class="card-icon">
+                      <img class="card-icon-img" src="ref/button%20ref/icon-cheating-mommy.png" alt="" aria-hidden="true" />
+                    </div>
+                    <div class="card-meta">
+                      <span class="card-name">Cheating Mommy</span>
+                      <span class="card-state">
+                        <span class="state-dot"></span>
+                        <span class="card-status" data-idle-label="invisible">invisible</span>
+                      </span>
+                    </div>
+                  </div>
+                  <div class="card-right">
+                    <span class="card-key">⌘1</span>
+                    <div class="card-launch-indicator" aria-hidden="true">
+                      <svg viewBox="0 0 16 16">
+                        <path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" />
+                      </svg>
+                    </div>
+                  </div>
+                </button>
+
+                <!-- 2. Cheating Mommy Console -->
+                <button type="button" class="app-card" data-app="cheating-mommy-console">
+                  <!-- Irregular Branch Frame + Bottom Twig Extrusion -->
+                  <svg class="card-branch-svg" viewBox="0 0 440 86" preserveAspectRatio="none" aria-hidden="true">
+                    <path
+                      class="branch-body-fill"
+                      d="M 11,58 C 8,57 6,53 9,47 L 20,16 C 22,11 26,9 33,9 C 72,10 112,4 156,6 C 202,8 244,12 292,9 C 336,7 374,9 409,11 C 408,24 407,38 409,59 C 376,61 348,54 318,60 C 286,62 258,54 226,59 C 190,62 158,55 122,59 C 80,57 44,55 11,58 Z"
+                    />
+                    <path
+                      class="branch-outline"
+                      d="M 409,11 C 374,9 336,7 292,9 C 244,12 202,8 156,6 C 112,4 72,10 33,9 C 26,9 22,11 20,16 L 9,47 C 6,53 8,57 11,58 C 44,55 80,57 122,59 C 158,55 190,62 226,59 C 258,54 286,62 318,60 C 348,54 376,61 409,59"
+                    />
+                    <!-- Varied Multi-Side Branch & Leaf Extrusions -->
+                    <g class="branch-extrusions-group">
+                      <path
+                        class="branch-extrusion-stem"
+                        d="M 128,58.5 C 137,59.5 142,63.1 145,64.1 C 152,64.6 158,67.2 163,67.7 M 163,67.7 Q 167,68.3 171,68.6 M 145,64.1 Q 147,64.1 150,66.3"
+                      />
+                      <path
+                        class="branch-extrusion-leaf"
+                        d="M 163,67.7 C 167,63.5 172,65.7 177,68.7 C 172,69.7 167,71.1 163,67.7 Z M 150,66.3 C 152,63.9 155,65.5 157,68.1 C 155,68.5 152,67.9 150,66.3 Z"
+                      />
+                    </g>
+                  </svg>
+                  <!-- Right-Side Plant Enclosure (from ref/button ref) -->
+                  <img
+                    class="card-plant-enclosure plant-enclosure-2"
+                    src="ref/button%20ref/enclosure-2.png"
+                    alt=""
+                    aria-hidden="true"
+                  />
+                  <div class="card-spotlight" aria-hidden="true"></div>
+                  <div class="card-left">
+                    <div class="card-icon">
+                      <img class="card-icon-img" src="ref/button%20ref/icon-cheating-mommy-console.png" alt="" aria-hidden="true" />
+                    </div>
+                    <div class="card-meta">
+                      <span class="card-name">Cheating Mommy Console</span>
+                      <span class="card-state">
+                        <span class="state-dot"></span>
+                        <span class="card-status" data-idle-label="terminal">terminal</span>
+                      </span>
+                    </div>
+                  </div>
+                  <div class="card-right">
+                    <span class="card-key">⌘2</span>
+                    <div class="card-launch-indicator" aria-hidden="true">
+                      <svg viewBox="0 0 16 16">
+                        <path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" />
+                      </svg>
+                    </div>
+                  </div>
+                </button>
+
+                <!-- 3. Mommy Tool -->
+                <button type="button" class="app-card" data-app="mommy-tool">
+                  <!-- Irregular Branch Frame + Bottom Twig Extrusion -->
+                  <svg class="card-branch-svg" viewBox="0 0 440 86" preserveAspectRatio="none" aria-hidden="true">
+                    <path
+                      class="branch-body-fill"
+                      d="M 10,58 C 7,57 6,53 8,48 L 21,15 C 23,10 27,9 34,9 C 78,10 108,4 152,5 C 198,6 240,11 288,8 C 334,6 376,8 416,11 C 413,24 412,38 412,59 C 380,60 352,53 322,60 C 290,62 262,54 230,59 C 194,62 160,55 124,59 C 80,57 45,55 10,58 Z"
+                    />
+                    <path
+                      class="branch-outline"
+                      d="M 416,11 C 376,8 334,6 288,8 C 240,11 198,6 152,5 C 108,4 78,10 34,9 C 27,9 23,10 21,15 L 8,48 C 6,53 7,57 10,58 C 45,55 80,57 124,59 C 160,55 194,62 230,59 C 262,54 290,62 322,60 C 352,53 380,60 412,59"
+                    />
+                    <!-- Varied Multi-Side Branch & Leaf Extrusions -->
+                    <g class="branch-extrusions-group">
+                      <path
+                        class="branch-extrusion-stem"
+                        d="M 235,9.1 C 244,8.1 249,4.5 252,3.5 C 259,3.0 265,0.4 270,-0.1 M 270,-0.1 Q 274,-0.7 278,-1.0 M 168,59.5 C 177,60.5 182,64.1 185,65.1 C 192,65.6 198,68.2 203,68.7 M 203,68.7 Q 207,69.3 211,69.6 M 185,65.1 Q 187,65.1 190,67.3"
+                      />
+                      <path
+                        class="branch-extrusion-leaf"
+                        d="M 270,-0.1 C 274,-4.3 279,-2.1 284,-1.1 C 279,0.9 274,3.3 270,-0.1 Z M 203,68.7 C 207,64.5 212,66.7 217,69.7 C 212,70.7 207,72.1 203,68.7 Z M 190,67.3 C 192,64.9 195,66.5 197,69.1 C 195,69.5 192,68.9 190,67.3 Z"
+                      />
+                    </g>
+                  </svg>
+                  <!-- Right-Side Plant Enclosure (from ref/button ref) -->
+                  <img
+                    class="card-plant-enclosure plant-enclosure-3"
+                    src="ref/button%20ref/enclosure-3.png"
+                    alt=""
+                    aria-hidden="true"
+                  />
+                  <div class="card-spotlight" aria-hidden="true"></div>
+                  <div class="card-left">
+                    <div class="card-icon">
+                      <img class="card-icon-img" src="ref/button%20ref/icon-mommy-tool.png" alt="" aria-hidden="true" />
+                    </div>
+                    <div class="card-meta">
+                      <span class="card-name">Mommy Tool</span>
+                      <span class="card-state">
+                        <span class="state-dot"></span>
+                        <span class="card-status" data-idle-label="device">device</span>
+                      </span>
+                    </div>
+                  </div>
+                  <div class="card-right">
+                    <span class="card-key">⌘3</span>
+                    <div class="card-launch-indicator" aria-hidden="true">
+                      <svg viewBox="0 0 16 16">
+                        <path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" />
+                      </svg>
+                    </div>
+                  </div>
+                </button>
+
+              </div>
+            </section>
+
+            <!-- Right: Bottom-Right Corner Video with Seamless Feather & Subtle Glow -->
+            <section class="visual-loop-stage" aria-label="Main Stage Visual">
+              <div class="video-ambient-bloom" aria-hidden="true"></div>
+              <div class="stage-placeholder-box">
+                <video
+                  id="stageLoopVideo"
+                  class="stage-loop-video"
+                  autoplay
+                  loop
+                  muted
+                  playsinline
+                >
+                  <source src="ref/135209-761287075_medium.mp4" type="video/mp4" />
+                  <source src="135209-761287075_medium.mp4" type="video/mp4" />
+                </video>
+              </div>
+            </section>
+
+          </div>
+
+        </div>
+      </main>
+
+      <!-- PAGE 2: SETTINGS PAGE -->
+      <section id="page-settings" class="page-view" aria-label="Settings Page">
+        <div class="subpage-container">
+          <div class="subpage-header">
+            <h2 class="subpage-title">Settings</h2>
+          </div>
+
+          <div class="config-panel settings-panel">
+            <img class="config-flower settings-flower" src="ref/button%20ref/enclosure-1.png" alt="" aria-hidden="true" />
+
+            <!-- Irregular branch frame (botanical theme) -->
+            <svg class="config-branch-svg settings-branch-svg" viewBox="0 0 560 230" preserveAspectRatio="none" aria-hidden="true">
+              <path
+                class="config-branch-fill"
+                d="M 548,14 C 470,10 400,18 320,12 C 240,7 170,16 96,13 C 64,12 40,13 30,18 C 22,21 21,32 20,48 C 18,80 24,120 17,160 C 13,185 19,202 12,212 C 10,218 18,221 30,220 C 140,216 230,222 330,218 C 420,214 490,221 548,216 C 544,175 550,110 546,70 C 544,45 550,28 548,14 Z"
+              />
+              <path
+                class="config-branch-line"
+                d="M 548,14 C 470,10 400,18 320,12 C 240,7 170,16 96,13 C 64,12 40,13 30,18 C 22,21 21,32 20,48 C 18,80 24,120 17,160 C 13,185 19,202 12,212 C 10,218 18,221 30,220 C 140,216 230,222 330,218 C 420,214 490,221 548,216 C 544,175 550,110 546,70 C 544,45 550,28 548,14 Z"
+              />
+              <path class="config-branch-twig" d="M 285,12 C 295,6 303,2 316,0 M 130,219 C 140,225 148,229 160,230 M 380,216 C 390,222 398,225 410,226" />
+              <path class="config-branch-leaf" d="M 316,0 C 320,-5 327,-3 331,2 C 325,4 319,4 316,0 Z M 160,230 C 164,225 171,227 175,232 C 169,234 163,234 160,230 Z M 410,226 C 414,221 421,223 425,228 C 419,230 413,230 410,226 Z" />
+            </svg>
+
+            <div class="config-panel-head">
+              <h3 class="subpage-subtitle">Launcher</h3>
+            </div>
+
+            <svg class="config-branch-divider" viewBox="0 0 560 12" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M 0,7 C 60,3 110,10 180,6 C 250,2 300,9 380,6 C 450,3 500,8 560,6" />
+              <path d="M 150,6.4 C 154,1 160,2 164,4.2 C 160,8 154,9 150,6.4 Z" />
+            </svg>
+
+            <div class="settings-group">
+              <!-- Option 0: loading menu (screensaver toggle) -->
+              <label class="subpage-row settings-row">
+                <span class="row-label">Loading menu</span>
+                <input type="checkbox" id="chkLoadingMenu" class="linear-switch" checked />
+              </label>
+
+              <!-- Option 1: close launcher when app is running -->
+              <label class="subpage-row settings-row">
+                <span class="row-label">Close launcher when app is running</span>
+                <input type="checkbox" id="chkCloseOnRun" class="linear-switch" />
+              </label>
+
+              <!-- Option 2: invisible mode (master toggle with middle/indeterminate support) -->
+              <label class="subpage-row settings-row">
+                <span class="row-label">Invisible mode</span>
+                <input type="checkbox" id="chkInvisibleMaster" class="linear-switch" />
+              </label>
+
+              <!-- Sub-option 2a: hide from capture -->
+              <label class="subpage-row settings-row settings-subrow">
+                <span class="row-label settings-sublabel">
+                  <span class="subrow-stem" aria-hidden="true"></span>
+                  Hide from capture
+                </span>
+                <input type="checkbox" id="chkHideCapture" class="linear-switch" />
+              </label>
+
+              <!-- Sub-option 2b: hide from tray -->
+              <label class="subpage-row settings-row settings-subrow">
+                <span class="row-label settings-sublabel">
+                  <span class="subrow-stem" aria-hidden="true"></span>
+                  Hide from tray
+                </span>
+                <input type="checkbox" id="chkHideTray" class="linear-switch" />
+              </label>
+            </div>
+          </div>
+
+          <!-- Credits Section (Clean uncarded typography) -->
+          <div class="settings-credits">
+            <h3 class="credits-title">Credits</h3>
+            <div class="credits-content">
+              <p class="credits-line">Cheating Mommy by <strong>Midnight</strong></p>
+              <p class="credits-line">Telegram channel: <a href="https://t.me/cheating_mommy" class="credits-link" target="_blank" rel="noopener noreferrer">https://t.me/cheating_mommy</a></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGE 3: CONFIG PAGE -->
+      <section id="page-config" class="page-view" aria-label="Config Page">
+        <div class="subpage-container">
+          <div class="subpage-header config-header">
+            <h2 class="subpage-title">Config</h2>
+            <div class="config-tabs-nav" role="tablist" aria-label="Config Sections">
+              <svg class="config-roots-tree" viewBox="0 0 380 94" preserveAspectRatio="none" aria-hidden="true">
+                <!-- Shared trunk emerging from under header -->
+                <path class="root-collar" d="M 183,0.5 C 186,1.5 188.5,3 190,5 C 191.5,3 194,1.5 197,0.5" />
+                <path class="root-trunk" d="M 190,0 C 189,12 192,24 190,36 C 189,44 191,50 190,54" />
+                <path class="root-bark" d="M 191,12 C 195,14 200,13 204,16 M 189,28 C 184,30 180,29 176,32" />
+
+                <!-- Branch: credentials -->
+                <g class="config-root-branch active" data-root-target="credentials">
+                  <path class="root-line" d="M 190,54 C 168,55 146,60 128,64 C 108,68 90,74 74,78 C 58,82 50,86 47.5,92" />
+                  <path class="root-twig" d="M 128,64 C 120,60 112,59 102,61" />
+                  <path class="root-leaf" d="M 102,61 C 98,58 93,59 91,62 C 95,63 99,63 102,61 Z" />
+                  <circle class="root-bud" cx="47.5" cy="92" r="2.2" />
+                </g>
+
+                <!-- Branch: rules -->
+                <g class="config-root-branch" data-root-target="rules">
+                  <path class="root-line" d="M 190,54 C 184,60 174,67 166,72 C 156,78 148,84 142.5,92" />
+                  <path class="root-twig" d="M 166,72 C 159,70 153,69 148,71" />
+                  <circle class="root-bud" cx="142.5" cy="92" r="2.2" />
+                </g>
+
+                <!-- Branch: bindings -->
+                <g class="config-root-branch" data-root-target="bindings">
+                  <path class="root-line" d="M 190,54 C 196,60 206,67 214,72 C 224,78 232,84 237.5,92" />
+                  <path class="root-twig" d="M 214,72 C 221,70 227,69 232,71" />
+                  <circle class="root-bud" cx="237.5" cy="92" r="2.2" />
+                </g>
+
+                <!-- Branch: appearance -->
+                <g class="config-root-branch" data-root-target="appearance">
+                  <path class="root-line" d="M 190,54 C 212,55 234,60 252,64 C 272,68 290,74 306,78 C 322,82 330,86 332.5,92" />
+                  <path class="root-twig" d="M 252,64 C 260,60 268,59 278,61" />
+                  <path class="root-leaf" d="M 278,61 C 282,58 287,59 289,62 C 285,63 281,63 278,61 Z" />
+                  <circle class="root-bud" cx="332.5" cy="92" r="2.2" />
+                </g>
+              </svg>
+              <div class="config-tabs-list">
+                <button type="button" class="config-tab-btn active" data-config-tab="credentials" role="tab" aria-selected="true" aria-controls="config-tab-credentials">credentials</button>
+                <button type="button" class="config-tab-btn" data-config-tab="rules" role="tab" aria-selected="false" aria-controls="config-tab-rules">rules</button>
+                <button type="button" class="config-tab-btn" data-config-tab="bindings" role="tab" aria-selected="false" aria-controls="config-tab-bindings">bindings</button>
+                <button type="button" class="config-tab-btn" data-config-tab="appearance" role="tab" aria-selected="false" aria-controls="config-tab-appearance">appearance</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 1: Credentials (.env-style) -->
+          <div id="config-tab-credentials" class="config-tab-panel active" role="tabpanel" aria-label="Credentials">
+            <div class="config-panel">
+              <img class="config-flower" src="ref/button%20ref/enclosure-2.png" alt="" aria-hidden="true" />
+
+              <!-- Irregular branch frame (same language as the app plates) -->
+              <svg class="config-branch-svg" viewBox="0 0 560 430" preserveAspectRatio="none" aria-hidden="true">
+                <path
+                  class="config-branch-fill"
+                  d="M 548,14 C 470,10 400,18 320,12 C 240,7 170,16 96,13 C 64,12 40,13 30,18 C 22,21 21,32 20,52 C 18,120 25,200 16,268 C 12,318 20,360 12,400 C 10,410 18,415 30,414 C 140,408 230,418 330,412 C 420,407 490,416 548,410 C 543,330 552,200 546,120 C 543,70 551,40 548,14 Z"
+                />
+                <path
+                  class="config-branch-line"
+                  d="M 548,14 C 470,10 400,18 320,12 C 240,7 170,16 96,13 C 64,12 40,13 30,18 C 22,21 21,32 20,52 C 18,120 25,200 16,268 C 12,318 20,360 12,400 C 10,410 18,415 30,414 C 140,408 230,418 330,412 C 420,407 490,416 548,410 C 543,330 552,200 546,120 C 543,70 551,40 548,14 Z"
+                />
+                <path class="config-branch-twig" d="M 300,12.5 C 310,6 318,2 332,0 M 120,413 C 130,420 138,426 152,428 M 392,409 C 402,416 410,421 423,422" />
+                <path class="config-branch-leaf" d="M 332,0 C 336,-5 343,-3 347,2 C 341,4 335,4 332,0 Z M 152,428 C 156,423 163,425 167,430 C 161,432 155,432 152,428 Z M 423,422 C 427,417 434,419 438,424 C 432,426 426,426 423,422 Z" />
+              </svg>
+
+              <div class="config-panel-head">
+                <h3 class="subpage-subtitle">Credentials</h3>
+                <div class="credentials-actions">
+                  <button type="button" id="btnImportEnv" class="linear-mini-btn" title="Paste the contents of your .env file">Import .env</button>
+                  <button type="button" id="btnClearCreds" class="linear-mini-btn" title="Remove all saved credentials from this device">Clear</button>
+                </div>
+              </div>
+
+              <svg class="config-branch-divider" viewBox="0 0 560 12" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M 0,7 C 60,3 110,10 180,6 C 250,2 300,9 380,6 C 450,3 500,8 560,6" />
+                <path d="M 150,6.4 C 154,1 160,2 164,4.2 C 160,8 154,9 150,6.4 Z" />
+              </svg>
+
+              <div class="env-import-panel hidden" id="envImportPanel">
+                <textarea
+                  id="envImportText"
+                  class="env-import-text"
+                  rows="5"
+                  spellcheck="false"
+                  placeholder="SERVER_URL=local&#10;LLM=deepseek&#10;MODEL=deepseek-flash&#10;API_KEY=..."
+                ></textarea>
+                <div class="env-import-actions">
+                  <button type="button" id="btnApplyEnv" class="linear-mini-btn active-preset">Apply</button>
+                  <button type="button" id="btnCancelEnv" class="linear-mini-btn">Cancel</button>
+                </div>
+              </div>
+
+              <div class="cred-group" id="credentialsList"></div>
+              <div class="cred-group cred-group-secrets" id="credentialsSecrets"></div>
+            </div>
+            <p class="credentials-note">Stored locally in this browser only. Keys show only their first and last 4 characters until you press the eye.</p>
+          </div>
+
+          <!-- TAB 2: Rules -->
+          <div id="config-tab-rules" class="config-tab-panel hidden" role="tabpanel" aria-label="Rules">
+            <div class="config-panel">
+              <img class="config-flower" src="ref/button%20ref/enclosure-2.png" alt="" aria-hidden="true" />
+              <svg class="config-branch-svg" viewBox="0 0 560 430" preserveAspectRatio="none" aria-hidden="true">
+                <path
+                  class="config-branch-fill"
+                  d="M 548,14 C 470,10 400,18 320,12 C 240,7 170,16 96,13 C 64,12 40,13 30,18 C 22,21 21,32 20,52 C 18,120 25,200 16,268 C 12,318 20,360 12,400 C 10,410 18,415 30,414 C 140,408 230,418 330,412 C 420,407 490,416 548,410 C 543,330 552,200 546,120 C 543,70 551,40 548,14 Z"
+                />
+                <path
+                  class="config-branch-line"
+                  d="M 548,14 C 470,10 400,18 320,12 C 240,7 170,16 96,13 C 64,12 40,13 30,18 C 22,21 21,32 20,52 C 18,120 25,200 16,268 C 12,318 20,360 12,400 C 10,410 18,415 30,414 C 140,408 230,418 330,412 C 420,407 490,416 548,410 C 543,330 552,200 546,120 C 543,70 551,40 548,14 Z"
+                />
+                <path class="config-branch-twig" d="M 300,12.5 C 310,6 318,2 332,0 M 120,413 C 130,420 138,426 152,428 M 392,409 C 402,416 410,421 423,422" />
+                <path class="config-branch-leaf" d="M 332,0 C 336,-5 343,-3 347,2 C 341,4 335,4 332,0 Z M 152,428 C 156,423 163,425 167,430 C 161,432 155,432 152,428 Z M 423,422 C 427,417 434,419 438,424 C 432,426 426,426 423,422 Z" />
+              </svg>
+
+              <div class="config-panel-head">
+                <h3 class="subpage-subtitle">Rules</h3>
+                <div class="credentials-actions">
+                  <button type="button" id="btnResetRules" class="linear-mini-btn" title="Reset rules to default configuration">Defaults</button>
+                </div>
+              </div>
+
+              <svg class="config-branch-divider" viewBox="0 0 560 12" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M 0,7 C 60,3 110,10 180,6 C 250,2 300,9 380,6 C 450,3 500,8 560,6" />
+                <path d="M 150,6.4 C 154,1 160,2 164,4.2 C 160,8 154,9 150,6.4 Z" />
+              </svg>
+
+              <!-- Group 1: Mouse -->
+              <div class="config-group-header">
+                <span class="group-header-label">Mouse Movement</span>
+              </div>
+              <div class="cred-group" id="rulesMouseGroup">
+                <label class="subpage-row" for="rule_mouse_smooth">
+                  <span class="env-key-label">smooth</span>
+                  <input type="checkbox" id="rule_mouse_smooth" class="linear-switch" data-rules-path="mouse.smooth" checked />
+                </label>
+                <div class="subpage-row">
+                  <span class="env-key-label">duration [min, max]</span>
+                  <div class="range-dual-input">
+                    <input type="number" step="0.01" class="range-num-input" id="rule_mouse_duration_0" data-rules-path="mouse.duration.0" value="0.28" />
+                    <span class="range-dash">—</span>
+                    <input type="number" step="0.01" class="range-num-input" id="rule_mouse_duration_1" data-rules-path="mouse.duration.1" value="0.45" />
+                  </div>
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">steps [min, max]</span>
+                  <div class="range-dual-input">
+                    <input type="number" step="1" class="range-num-input" id="rule_mouse_steps_0" data-rules-path="mouse.steps.0" value="20" />
+                    <span class="range-dash">—</span>
+                    <input type="number" step="1" class="range-num-input" id="rule_mouse_steps_1" data-rules-path="mouse.steps.1" value="80" />
+                  </div>
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">curve_strength [min, max]</span>
+                  <div class="range-dual-input">
+                    <input type="number" step="1" class="range-num-input" id="rule_mouse_curve_0" data-rules-path="mouse.curve_strength.0" value="20" />
+                    <span class="range-dash">—</span>
+                    <input type="number" step="1" class="range-num-input" id="rule_mouse_curve_1" data-rules-path="mouse.curve_strength.1" value="80" />
+                  </div>
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">speed</span>
+                  <input type="number" class="config-mono-input" id="rule_mouse_speed" data-rules-path="mouse.speed" value="0" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">path_mode</span>
+                  <input type="text" class="config-mono-input" id="rule_mouse_path_mode" data-rules-path="mouse.path_mode" value="indirect" spellcheck="false" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">jitter [min, max]</span>
+                  <div class="range-dual-input">
+                    <input type="number" step="1" class="range-num-input" id="rule_mouse_jitter_0" data-rules-path="mouse.jitter.0" value="0" />
+                    <span class="range-dash">—</span>
+                    <input type="number" step="1" class="range-num-input" id="rule_mouse_jitter_1" data-rules-path="mouse.jitter.1" value="5" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Group 2: OCR -->
+              <div class="config-group-header">
+                <span class="group-header-label">OCR Vision</span>
+              </div>
+              <div class="cred-group" id="rulesOcrGroup">
+                <div class="subpage-row">
+                  <span class="env-key-label">config</span>
+                  <input type="text" class="config-mono-input" id="rule_ocr_config" data-rules-path="ocr.config" value="" placeholder="optional flags" spellcheck="false" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">mode</span>
+                  <input type="text" class="config-mono-input" id="rule_ocr_mode" data-rules-path="ocr.mode" value="chunk" spellcheck="false" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">x_thresh</span>
+                  <input type="number" class="config-mono-input" id="rule_ocr_x_thresh" data-rules-path="ocr.x_thresh" value="20" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">y_thresh</span>
+                  <input type="number" class="config-mono-input" id="rule_ocr_y_thresh" data-rules-path="ocr.y_thresh" value="4" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">group_y_thresh</span>
+                  <input type="number" class="config-mono-input" id="rule_ocr_group_y_thresh" data-rules-path="ocr.group_y_thresh" value="35" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">crop_bbox</span>
+                  <input type="text" class="config-mono-input" id="rule_ocr_crop_bbox" data-rules-path="ocr.crop_bbox" value="" placeholder="[] (full screen)" spellcheck="false" />
+                </div>
+                <label class="subpage-row" for="rule_ocr_crop_clamp">
+                  <span class="env-key-label">crop_clamp</span>
+                  <input type="checkbox" id="rule_ocr_crop_clamp" class="linear-switch" data-rules-path="ocr.crop_clamp" checked />
+                </label>
+              </div>
+
+              <!-- Group 3: Device -->
+              <div class="config-group-header">
+                <span class="group-header-label">Device Capture</span>
+              </div>
+              <div class="cred-group" id="rulesDeviceGroup">
+                <label class="subpage-row" for="rule_device_active">
+                  <span class="env-key-label">active</span>
+                  <input type="checkbox" id="rule_device_active" class="linear-switch" data-rules-path="device.active" checked />
+                </label>
+                <label class="subpage-row" for="rule_device_save_photo">
+                  <span class="env-key-label">save_photo</span>
+                  <input type="checkbox" id="rule_device_save_photo" class="linear-switch" data-rules-path="device.save_photo" checked />
+                </label>
+                <div class="subpage-row">
+                  <span class="env-key-label">save_dir</span>
+                  <input type="text" class="config-mono-input" id="rule_device_save_dir" data-rules-path="device.save_dir" value="device/captures" spellcheck="false" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">save_session_log</span>
+                  <input type="text" class="config-mono-input" id="rule_device_save_session_log" data-rules-path="device.save_session_log" value="device/logs" spellcheck="false" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">device_context</span>
+                  <input type="text" class="config-mono-input" id="rule_device_context" data-rules-path="device.device_context" value="" placeholder="context string" spellcheck="false" />
+                </div>
+              </div>
+            </div>
+            <p class="credentials-note">Rules customize mouse kinematics, OCR parsing thresholds, and device capture storage.</p>
+          </div>
+
+          <!-- TAB 3: Bindings -->
+          <div id="config-tab-bindings" class="config-tab-panel hidden" role="tabpanel" aria-label="Bindings">
+            <div class="config-panel">
+              <img class="config-flower" src="ref/button%20ref/enclosure-2.png" alt="" aria-hidden="true" />
+              <svg class="config-branch-svg" viewBox="0 0 560 430" preserveAspectRatio="none" aria-hidden="true">
+                <path
+                  class="config-branch-fill"
+                  d="M 548,14 C 470,10 400,18 320,12 C 240,7 170,16 96,13 C 64,12 40,13 30,18 C 22,21 21,32 20,52 C 18,120 25,200 16,268 C 12,318 20,360 12,400 C 10,410 18,415 30,414 C 140,408 230,418 330,412 C 420,407 490,416 548,410 C 543,330 552,200 546,120 C 543,70 551,40 548,14 Z"
+                />
+                <path
+                  class="config-branch-line"
+                  d="M 548,14 C 470,10 400,18 320,12 C 240,7 170,16 96,13 C 64,12 40,13 30,18 C 22,21 21,32 20,52 C 18,120 25,200 16,268 C 12,318 20,360 12,400 C 10,410 18,415 30,414 C 140,408 230,418 330,412 C 420,407 490,416 548,410 C 543,330 552,200 546,120 C 543,70 551,40 548,14 Z"
+                />
+                <path class="config-branch-twig" d="M 300,12.5 C 310,6 318,2 332,0 M 120,413 C 130,420 138,426 152,428 M 392,409 C 402,416 410,421 423,422" />
+                <path class="config-branch-leaf" d="M 332,0 C 336,-5 343,-3 347,2 C 341,4 335,4 332,0 Z M 152,428 C 156,423 163,425 167,430 C 161,432 155,432 152,428 Z M 423,422 C 427,417 434,419 438,424 C 432,426 426,426 423,422 Z" />
+              </svg>
+
+              <div class="config-panel-head">
+                <h3 class="subpage-subtitle">Bindings</h3>
+                <div class="credentials-actions">
+                  <button type="button" id="btnResetBindings" class="linear-mini-btn" title="Reset hotkeys to defaults">Defaults</button>
+                </div>
+              </div>
+
+              <svg class="config-branch-divider" viewBox="0 0 560 12" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M 0,7 C 60,3 110,10 180,6 C 250,2 300,9 380,6 C 450,3 500,8 560,6" />
+                <path d="M 150,6.4 C 154,1 160,2 164,4.2 C 160,8 154,9 150,6.4 Z" />
+              </svg>
+
+              <!-- Startup State Toggles -->
+              <div class="config-group-header">
+                <span class="group-header-label">Startup Mode</span>
+              </div>
+              <div class="cred-group bindings-toggles-group">
+                <label class="subpage-row" for="bind_turned_on_by_default">
+                  <span class="env-key-label">turned_on_by_default</span>
+                  <input type="checkbox" id="bind_turned_on_by_default" class="linear-switch" data-binding-path="turned_on_by_default" checked />
+                </label>
+                <label class="subpage-row" for="bind_visible_by_default">
+                  <span class="env-key-label">visible_by_default</span>
+                  <input type="checkbox" id="bind_visible_by_default" class="linear-switch" data-binding-path="visible_by_default" />
+                </label>
+              </div>
+
+              <!-- Hotkeys List -->
+              <div class="config-group-header">
+                <span class="group-header-label">Hotkeys & Mouse Click</span>
+              </div>
+              <div class="cred-group" id="bindingsRowsList">
+                <div class="subpage-row hotkey-row" data-action-key="toggle_commands">
+                  <div class="hotkey-label-block">
+                    <span class="hotkey-title">Toggle Commands</span>
+                    <span class="hotkey-code">toggle_commands</span>
+                  </div>
+                  <button type="button" class="hotkey-pill-btn" data-action-key="toggle_commands" title="Click to rebind (press keyboard or click mouse button)">
+                    <span class="hotkey-val">L</span>
+                  </button>
+                </div>
+
+                <div class="subpage-row hotkey-row" data-action-key="window_visibility">
+                  <div class="hotkey-label-block">
+                    <span class="hotkey-title">Window Visibility</span>
+                    <span class="hotkey-code">window_visibility</span>
+                  </div>
+                  <button type="button" class="hotkey-pill-btn" data-action-key="window_visibility" title="Click to rebind (press keyboard or click mouse button)">
+                    <span class="hotkey-val">K</span>
+                  </button>
+                </div>
+
+                <div class="subpage-row hotkey-row" data-action-key="answer_key">
+                  <div class="hotkey-label-block">
+                    <span class="hotkey-title">Answer Key</span>
+                    <span class="hotkey-code">answer_key</span>
+                  </div>
+                  <button type="button" class="hotkey-pill-btn" data-action-key="answer_key" title="Click to rebind (press keyboard or click mouse button)">
+                    <span class="hotkey-val">P</span>
+                  </button>
+                </div>
+
+                <div class="subpage-row hotkey-row" data-action-key="copy_key">
+                  <div class="hotkey-label-block">
+                    <span class="hotkey-title">Copy Key</span>
+                    <span class="hotkey-code">copy_key</span>
+                  </div>
+                  <button type="button" class="hotkey-pill-btn" data-action-key="copy_key" title="Click to rebind (press keyboard or click mouse button)">
+                    <span class="hotkey-val">O</span>
+                  </button>
+                </div>
+
+                <div class="subpage-row hotkey-row" data-action-key="info_key">
+                  <div class="hotkey-label-block">
+                    <span class="hotkey-title">Info Key</span>
+                    <span class="hotkey-code">info_key</span>
+                  </div>
+                  <button type="button" class="hotkey-pill-btn" data-action-key="info_key" title="Click to rebind (press keyboard or click mouse button)">
+                    <span class="hotkey-val">I</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Quick Mouse Shortcuts -->
+              <div class="hotkey-quick-mouse-bar">
+                <span class="quick-mouse-title">Quick Mouse:</span>
+                <div class="quick-mouse-chips">
+                  <button type="button" class="mouse-chip-btn" data-mouse-bind="Mouse 1" title="Assign Left Click (Mouse 1)">M1</button>
+                  <button type="button" class="mouse-chip-btn" data-mouse-bind="Mouse 2" title="Assign Right Click (Mouse 2)">M2</button>
+                  <button type="button" class="mouse-chip-btn" data-mouse-bind="Mouse 3" title="Assign Middle Click (Mouse 3)">M3</button>
+                  <button type="button" class="mouse-chip-btn" data-mouse-bind="Mouse 4" title="Assign Back Side Button (Mouse 4)">M4</button>
+                  <button type="button" class="mouse-chip-btn" data-mouse-bind="Mouse 5" title="Assign Forward Side Button (Mouse 5)">M5</button>
+                </div>
+              </div>
+            </div>
+            <p class="credentials-note">Click any key capsule to rebind. Press any keyboard key or click any mouse button.</p>
+          </div>
+
+          <!-- TAB 4: Appearance -->
+          <div id="config-tab-appearance" class="config-tab-panel hidden" role="tabpanel" aria-label="Appearance">
+            <div class="config-panel">
+              <img class="config-flower" src="ref/button%20ref/enclosure-2.png" alt="" aria-hidden="true" />
+              <svg class="config-branch-svg" viewBox="0 0 560 430" preserveAspectRatio="none" aria-hidden="true">
+                <path
+                  class="config-branch-fill"
+                  d="M 548,14 C 470,10 400,18 320,12 C 240,7 170,16 96,13 C 64,12 40,13 30,18 C 22,21 21,32 20,52 C 18,120 25,200 16,268 C 12,318 20,360 12,400 C 10,410 18,415 30,414 C 140,408 230,418 330,412 C 420,407 490,416 548,410 C 543,330 552,200 546,120 C 543,70 551,40 548,14 Z"
+                />
+                <path
+                  class="config-branch-line"
+                  d="M 548,14 C 470,10 400,18 320,12 C 240,7 170,16 96,13 C 64,12 40,13 30,18 C 22,21 21,32 20,52 C 18,120 25,200 16,268 C 12,318 20,360 12,400 C 10,410 18,415 30,414 C 140,408 230,418 330,412 C 420,407 490,416 548,410 C 543,330 552,200 546,120 C 543,70 551,40 548,14 Z"
+                />
+                <path class="config-branch-twig" d="M 300,12.5 C 310,6 318,2 332,0 M 120,413 C 130,420 138,426 152,428 M 392,409 C 402,416 410,421 423,422" />
+                <path class="config-branch-leaf" d="M 332,0 C 336,-5 343,-3 347,2 C 341,4 335,4 332,0 Z M 152,428 C 156,423 163,425 167,430 C 161,432 155,432 152,428 Z M 423,422 C 427,417 434,419 438,424 C 432,426 426,426 423,422 Z" />
+              </svg>
+
+              <div class="config-panel-head">
+                <h3 class="subpage-subtitle">Appearance</h3>
+                <div class="credentials-actions">
+                  <button type="button" id="btnResetAppearance" class="linear-mini-btn" title="Reset appearance to defaults">Defaults</button>
+                </div>
+              </div>
+
+              <svg class="config-branch-divider" viewBox="0 0 560 12" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M 0,7 C 60,3 110,10 180,6 C 250,2 300,9 380,6 C 450,3 500,8 560,6" />
+                <path d="M 150,6.4 C 154,1 160,2 164,4.2 C 160,8 154,9 150,6.4 Z" />
+              </svg>
+
+              <!-- Group 1: Window Geometry -->
+              <div class="config-group-header">
+                <span class="group-header-label">Window Geometry</span>
+              </div>
+              <div class="cred-group" id="appearanceUiGroup">
+                <div class="subpage-row">
+                  <span class="env-key-label">window_pos</span>
+                  <input type="text" class="config-mono-input" id="app_ui_window_pos" data-appearance-path="ui.window_pos" value="mouse-(200, -160)" spellcheck="false" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">window_size [W, H]</span>
+                  <div class="range-dual-input">
+                    <input type="number" step="1" class="range-num-input" id="app_ui_window_size_0" data-appearance-path="ui.window_size.0" value="420" />
+                    <span class="range-dash">×</span>
+                    <input type="number" step="1" class="range-num-input" id="app_ui_window_size_1" data-appearance-path="ui.window_size.1" value="260" />
+                  </div>
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">transparency</span>
+                  <div class="slider-cluster">
+                    <input type="range" min="0.1" max="1.0" step="0.05" class="config-range-slider" id="app_ui_transparency" data-appearance-path="ui.transparency" value="1.0" />
+                    <span class="slider-readout" id="app_ui_transparency_val">1.0</span>
+                  </div>
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">background_color</span>
+                  <div class="color-picker-cluster">
+                    <input type="color" class="color-swatch-picker" id="app_ui_bg_color_pick" value="#ffffff" />
+                    <input type="text" class="config-mono-input color-hex-text" id="app_ui_background_color" data-appearance-path="ui.background_color" value="#ffffff" spellcheck="false" />
+                  </div>
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">border_color</span>
+                  <div class="color-picker-cluster">
+                    <input type="color" class="color-swatch-picker" id="app_ui_border_color_pick" value="#ffffff" />
+                    <input type="text" class="config-mono-input color-hex-text" id="app_ui_border_color" data-appearance-path="ui.border_color" value="#ffffff" spellcheck="false" />
+                  </div>
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">border_thickness</span>
+                  <input type="number" class="config-mono-input" id="app_ui_border_thickness" data-appearance-path="ui.border_thickness" value="2" />
+                </div>
+                <label class="subpage-row" for="app_ui_header_visible">
+                  <span class="env-key-label">header_visible</span>
+                  <input type="checkbox" id="app_ui_header_visible" class="linear-switch" data-appearance-path="ui.header_visible" />
+                </label>
+              </div>
+
+              <!-- Group 2: Execution Logs -->
+              <div class="config-group-header">
+                <span class="group-header-label">Execution Logs</span>
+              </div>
+              <div class="cred-group" id="appearanceLogsGroup">
+                <label class="subpage-row" for="app_ui_logs_action_log">
+                  <span class="env-key-label">action_log</span>
+                  <input type="checkbox" id="app_ui_logs_action_log" class="linear-switch" data-appearance-path="ui.logs.action_log" checked />
+                </label>
+                <div class="subpage-row">
+                  <span class="env-key-label">history_max</span>
+                  <input type="number" class="config-mono-input" id="app_ui_logs_history_max" data-appearance-path="ui.logs.history_max" value="10" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">size</span>
+                  <input type="number" class="config-mono-input" id="app_ui_logs_size" data-appearance-path="ui.logs.size" value="11" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">text_color</span>
+                  <div class="color-picker-cluster">
+                    <input type="color" class="color-swatch-picker" id="app_ui_logs_color_pick" value="#000000" />
+                    <input type="text" class="config-mono-input color-hex-text" id="app_ui_logs_text_color" data-appearance-path="ui.logs.text_color" value="#000000" spellcheck="false" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Group 3: Hint -->
+              <div class="config-group-header">
+                <span class="group-header-label">Hint Display</span>
+              </div>
+              <div class="cred-group" id="appearanceHintGroup">
+                <label class="subpage-row" for="app_hint_visible">
+                  <span class="env-key-label">visible</span>
+                  <input type="checkbox" id="app_hint_visible" class="linear-switch" data-appearance-path="hint.visible" checked />
+                </label>
+                <div class="subpage-row">
+                  <span class="env-key-label">color</span>
+                  <div class="color-picker-cluster">
+                    <input type="color" class="color-swatch-picker" id="app_hint_color_pick" value="#111111" />
+                    <input type="text" class="config-mono-input color-hex-text" id="app_hint_color" data-appearance-path="hint.color" value="#111111" spellcheck="false" />
+                  </div>
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">size</span>
+                  <input type="number" class="config-mono-input" id="app_hint_size" data-appearance-path="hint.size" value="9" />
+                </div>
+              </div>
+
+              <!-- Group 4: Context Window -->
+              <div class="config-group-header">
+                <span class="group-header-label">Context Window</span>
+              </div>
+              <div class="cred-group" id="appearanceContextGroup">
+                <div class="subpage-row">
+                  <span class="env-key-label">rectangle_opacity</span>
+                  <div class="slider-cluster">
+                    <input type="range" min="0.0" max="1.0" step="0.05" class="config-range-slider" id="app_cw_rectangle_opacity" data-appearance-path="context_window.rectangle_opacity" value="0.35" />
+                    <span class="slider-readout" id="app_cw_rectangle_opacity_val">0.35</span>
+                  </div>
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">rectangle_thickness</span>
+                  <input type="number" class="config-mono-input" id="app_cw_rectangle_thickness" data-appearance-path="context_window.rectangle_thickness" value="1" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">button_size</span>
+                  <input type="number" class="config-mono-input" id="app_cw_button_size" data-appearance-path="context_window.button_size" value="9" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">button_opacity</span>
+                  <div class="slider-cluster">
+                    <input type="range" min="0.0" max="1.0" step="0.05" class="config-range-slider" id="app_cw_button_opacity" data-appearance-path="context_window.button_opacity" value="0.8" />
+                    <span class="slider-readout" id="app_cw_button_opacity_val">0.8</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="credentials-note">Themes, visual accents, opacity, and UI styling choices for Cheating Mommy.</p>
+          </div>
+        </div>
+      </section>
+
+    </div>
 
   </div>
 
-  <script src="js/app.js"></script>
+  <!-- Anchored Bottom-Right Version Label -->
+  <div class="version-watermark">version 2.0.0</div>
+
+  <!-- Active branch seed (Config page only) -->
+  <div class="seed-watermark" id="seedWatermark">seed <span id="seedHashDisplay">default</span></div>
+
+  <!-- Floating Save / Cancel for Config credentials (shown only while there are unsaved edits) -->
+  <div class="cred-savebar" id="credSaveBar" role="group" aria-label="Unsaved credential changes">
+    <span class="cred-savebar-text">Unsaved changes</span>
+    <button type="button" id="btnCancelCreds" class="cred-savebar-btn">Cancel</button>
+    <button type="button" id="btnSaveCreds" class="cred-savebar-btn is-primary">Save</button>
+  </div>
+
+  <script src="app.js"></script>
 </body>
 </html>

@@ -275,6 +275,13 @@ body.minimized .launcher {
   justify-content: space-between;
   padding-left: 12px;
   border-bottom: 1px solid var(--titlebar-border);
+  -webkit-app-region: drag;
+}
+
+.titlebar button,
+.titlebar .titlebar-left,
+.titlebar .window-controls {
+  -webkit-app-region: no-drag;
 }
 
 .titlebar-left {
@@ -2818,4 +2825,88 @@ html[data-theme="light"] .credits-link {
 
 html[data-theme="light"] .credits-link:hover {
   color: rgb(58, 86, 30);
+}
+
+/* ==========================================================================
+   Frameless Window Native Resize Handles
+   ========================================================================== */
+.window-resize-handles {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 999999;
+}
+
+body.is-maximized .window-resize-handles {
+  display: none !important;
+}
+
+.resize-handle {
+  position: absolute;
+  pointer-events: auto;
+  background: transparent;
+}
+
+.resize-top {
+  top: 0;
+  left: 10px;
+  right: 10px;
+  height: 6px;
+  cursor: ns-resize;
+}
+
+.resize-bottom {
+  bottom: 0;
+  left: 10px;
+  right: 10px;
+  height: 6px;
+  cursor: ns-resize;
+}
+
+.resize-left {
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 6px;
+  cursor: ew-resize;
+}
+
+.resize-right {
+  right: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 6px;
+  cursor: ew-resize;
+}
+
+.resize-top-left {
+  top: 0;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  cursor: nwse-resize;
+}
+
+.resize-top-right {
+  top: 0;
+  right: 0;
+  width: 10px;
+  height: 10px;
+  cursor: nesw-resize;
+}
+
+.resize-bottom-left {
+  bottom: 0;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  cursor: nesw-resize;
+}
+
+.resize-bottom-right {
+  bottom: 0;
+  right: 0;
+  width: 10px;
+  height: 10px;
+  cursor: nwse-resize;
 }

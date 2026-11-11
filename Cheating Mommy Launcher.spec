@@ -5,7 +5,7 @@ a = Analysis(
     ['launcher\\main.py'],
     pathex=[],
     binaries=[],
-    datas=[('launcher/web', 'launcher/web'), ('app.txt', '.')],
+    datas=[('launcher/web', 'launcher/web'), ('launcher/launcher_icon.ico', 'launcher'), ('app.txt', '.')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
@@ -35,5 +35,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=['icon.ico'],
+    icon=['launcher\\launcher_icon.ico'],
 )

@@ -19,6 +19,7 @@ SolidCompression=yes
 Source: "dist\{#AppName}.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "dist\{#AppName}_console.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "dist\Mommy Tool.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "dist\{#AppName} Launcher.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "config.json"; DestDir: "{app}"; Flags: ignoreversion onlyifdoesntexist; Permissions: users-modify
 Source: "config_guide.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "tools\crop_region.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
@@ -31,12 +32,14 @@ Source: "tesseract\*"; DestDir: "{code:GetDataDir}\tesseract"; Flags: ignorevers
 Source: "credentials_template.txt"; DestDir: "{code:GetDataDir}"; DestName: "credentials.txt"; Flags: ignoreversion onlyifdoesntexist
 
 [Tasks]
+Name: "desktop_launcher"; Description: "Create Desktop shortcut for {#AppName} Launcher"
 Name: "desktop_main"; Description: "Create Desktop shortcut for {#AppName}"
 Name: "desktop_update"; Description: "Create Desktop shortcut for Update Credentials(used for login)"
 Name: "desktop_hotkeys"; Description: "Create Desktop shortcut for Hotkey Configuration"
 Name: "desktop_mommy_tool"; Description: "Create Desktop shortcut for Mommy Tool (Device Server)"; Flags: unchecked
 
 [Icons]
+Name: "{group}\{#AppName} Launcher"; Filename: "{app}\{#AppName} Launcher.exe"
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppName}.exe"
 Name: "{group}\{#AppName} Console"; Filename: "{app}\{#AppName}_console.exe"
 Name: "{group}\Mommy Tool"; Filename: "{app}\Mommy Tool.exe"
@@ -44,6 +47,7 @@ Name: "{group}\Update Credentials"; Filename: "{app}\tools\update_credentials.ex
 Name: "{group}\Hotkey Configuration"; Filename: "{app}\tools\hotkey_configuration.exe"
 Name: "{group}\Crop Region"; Filename: "{app}\tools\crop_region.exe"
 Name: "{group}\Fix Configuration"; Filename: "{app}\tools\fix_config.exe"
+Name: "{commondesktop}\{#AppName} Launcher"; Filename: "{app}\{#AppName} Launcher.exe"; Tasks: desktop_launcher
 Name: "{commondesktop}\{#AppName}"; Filename: "{app}\{#AppName}.exe"; Tasks: desktop_main
 Name: "{commondesktop}\Update Credentials"; Filename: "{app}\tools\update_credentials.exe"; Tasks: desktop_update
 Name: "{commondesktop}\Hotkey Configuration"; Filename: "{app}\tools\hotkey_configuration.exe"; Tasks: desktop_hotkeys

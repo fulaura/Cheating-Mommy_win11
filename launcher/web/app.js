@@ -416,16 +416,32 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function toggleCard(card) {
     if (!card) return;
+    const appId = card.getAttribute('data-app');
     const isActive = card.classList.toggle('active');
     const statusEl = card.querySelector('.card-status');
     if (statusEl) {
       statusEl.textContent = isActive ? 'Running' : getIdleStatusLabel(card, statusEl);
     }
-    if (isActive && settingsState.closeLauncherOnRun) {
-      document.body.classList.add('minimized');
-      setTimeout(() => {
-        document.body.classList.remove('minimized');
-      }, 900);
+
+    if (isActive) {
+      if (window.pywebview && window.pywebview.api && appId) {
+        window.pywebview.api.launch_app(appId).then((res) => {
+          if (!res || !res.success) {
+            console.warn('Launch warning:', res);
+          }
+        }).catch((err) => console.error('Launch failed:', err));
+      }
+
+      if (settingsState.closeLauncherOnRun) {
+        if (window.pywebview && window.pywebview.api) {
+          window.pywebview.api.minimize_window();
+        } else {
+          document.body.classList.add('minimized');
+          setTimeout(() => {
+            document.body.classList.remove('minimized');
+          }, 900);
+        }
+      }
     }
   }
 
@@ -443,26 +459,64 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 6. Windows Titlebar Controls
   btnMaximize?.addEventListener('click', () => {
-    const isFramed = document.body.classList.toggle('framed-preview');
-    if (chkFramed) chkFramed.checked = isFramed;
+    if (window.pywebview && window.pywebview.api) {
+      window.pywebview.api.toggle_maximize().then((isMax) => {
+        document.body.classList.toggle('is-maximized', Boolean(isMax));
+      });
+    } else {
+      const isFramed = document.body.classList.toggle('framed-preview');
+      if (chkFramed) chkFramed.checked = isFramed;
+    }
   });
 
   btnMinimize?.addEventListener('click', () => {
-    document.body.classList.add('minimized');
-    setTimeout(() => {
-      document.body.classList.remove('minimized');
-    }, 900);
+    if (window.pywebview && window.pywebview.api) {
+      window.pywebview.api.minimize_window();
+    } else {
+      document.body.classList.add('minimized');
+      setTimeout(() => {
+        document.body.classList.remove('minimized');
+      }, 900);
+    }
   });
 
   btnClose?.addEventListener('click', () => {
-    appCards.forEach((c) => {
-      c.classList.remove('active');
-      const statusEl = c.querySelector('.card-status');
-      if (statusEl) statusEl.textContent = getIdleStatusLabel(c, statusEl);
+    if (window.pywebview && window.pywebview.api) {
+      window.pywebview.api.close_window();
+    } else {
+      appCards.forEach((c) => {
+        c.classList.remove('active');
+        const statusEl = c.querySelector('.card-status');
+        if (statusEl) statusEl.textContent = getIdleStatusLabel(c, statusEl);
+      });
+      navigateTo('home');
+      if (settingsState.loadingMenu) {
+        runScreensaver();
+      }
+    }
+  });
+
+  // Native window resizing for frameless window
+  document.querySelectorAll('.resize-handle').forEach((handle) => {
+    handle.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return; // Left click only
+      const dir = handle.getAttribute('data-direction');
+      if (dir && window.pywebview && window.pywebview.api && window.pywebview.api.start_resize) {
+        e.preventDefault();
+        e.stopPropagation();
+        window.pywebview.api.start_resize(dir);
+      }
     });
-    navigateTo('home');
-    if (settingsState.loadingMenu) {
-      runScreensaver();
+  });
+
+  // Native window dragging on titlebar
+  const titlebarEl = document.querySelector('.titlebar');
+  titlebarEl?.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    if (e.target.closest('button, input, a, .nav-icon-btn, .win-control')) return;
+    if (window.pywebview && window.pywebview.api && window.pywebview.api.start_drag) {
+      e.preventDefault();
+      window.pywebview.api.start_drag();
     }
   });
 
@@ -1301,6 +1355,20 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     updateCredDirty();
+
+    // Synchronize saved changes to Python backend (config.json & credentials.txt)
+    if (window.pywebview && window.pywebview.api) {
+      try {
+        const cfg = window.CheatingMommyLauncher.getConfig();
+        const creds = window.CheatingMommyLauncher.getCredentials();
+        const prefs = window.CheatingMommyLauncher.getSettings();
+        window.pywebview.api.save_config(cfg);
+        window.pywebview.api.save_credentials(creds);
+        window.pywebview.api.save_preferences(prefs);
+      } catch (e) {
+        console.error('Failed to sync config with backend:', e);
+      }
+    }
   });
 
   document.getElementById('btnCancelCreds')?.addEventListener('click', () => {
@@ -1411,4 +1479,82 @@ document.addEventListener('DOMContentLoaded', () => {
       toggleCard(document.querySelector('[data-app="mommy-tool"]'));
     }
   });
+
+  // =========================================================================
+  // Python pywebview Backend Integration
+  // =========================================================================
+  function initPyWebViewBridge() {
+    if (!window.pywebview || !window.pywebview.api) return;
+
+    // Enable native titlebar dragging in pywebview
+    const titlebarEl = document.querySelector('.titlebar');
+    if (titlebarEl) {
+      titlebarEl.classList.add('pywebview-drag-region');
+    }
+
+    // Load live config, credentials, preferences, and version from Python
+    window.pywebview.api.load_all_data().then((data) => {
+      if (!data) return;
+
+      // 1. Sync config.json to UI
+      if (data.config && typeof data.config === 'object') {
+        window.CheatingMommyLauncher.setConfig(data.config);
+      }
+
+      // 2. Sync credentials.txt to UI
+      if (data.credentials && typeof data.credentials === 'object') {
+        Object.assign(credState, data.credentials);
+        Object.assign(credDraft, data.credentials);
+        renderCredentials();
+      }
+
+      // 3. Sync launcher preferences to UI
+      if (data.preferences && typeof data.preferences === 'object') {
+        Object.assign(settingsState, data.preferences);
+        const chkLoadingMenu = document.getElementById('chkLoadingMenu');
+        const chkCloseOnRun = document.getElementById('chkCloseOnRun');
+        const chkHideCapture = document.getElementById('chkHideCapture');
+        const chkHideTray = document.getElementById('chkHideTray');
+        if (chkLoadingMenu) chkLoadingMenu.checked = settingsState.loadingMenu !== false;
+        if (chkCloseOnRun) chkCloseOnRun.checked = Boolean(settingsState.closeLauncherOnRun);
+        if (chkHideCapture) chkHideCapture.checked = Boolean(settingsState.hideCapture);
+        if (chkHideTray) chkHideTray.checked = Boolean(settingsState.hideTray);
+        updateInvisibleMasterUI();
+      }
+
+      // 4. Update version display watermark
+      if (data.version) {
+        const vEl = document.querySelector('.version-watermark');
+        if (vEl) vEl.textContent = `version ${data.version}`;
+      }
+
+      // 5. Initial running apps check
+      syncRunningApps();
+    }).catch((err) => console.error('[Bridge] Failed to load data from backend:', err));
+
+    // Polling running status so card status stays accurate if app closes
+    function syncRunningApps() {
+      if (!window.pywebview || !window.pywebview.api) return;
+      window.pywebview.api.get_running_apps().then((runningMap) => {
+        if (!runningMap) return;
+        appCards.forEach((c) => {
+          const id = c.getAttribute('data-app');
+          const isRunning = Boolean(runningMap[id]);
+          c.classList.toggle('active', isRunning);
+          const statusEl = c.querySelector('.card-status');
+          if (statusEl) {
+            statusEl.textContent = isRunning ? 'Running' : getIdleStatusLabel(c, statusEl);
+          }
+        });
+      }).catch(() => {});
+    }
+
+    setInterval(syncRunningApps, 2500);
+  }
+
+  // Listen for pywebview ready event
+  window.addEventListener('pywebviewready', initPyWebViewBridge);
+  if (window.pywebview && window.pywebview.api) {
+    initPyWebViewBridge();
+  }
 });

@@ -1,0 +1,50 @@
+[
+  {
+    "added_include_path": "C:\\Users\\Niitro_musics\\AppData\\Local\\Arduino15\\packages\\arduino\\hardware\\avr\\1.8.6\\cores\\arduino"
+  },
+  {
+    "added_include_path": "C:\\Users\\Niitro_musics\\AppData\\Local\\Arduino15\\packages\\arduino\\hardware\\avr\\1.8.6\\variants\\standard"
+  },
+  {
+    "compile": {
+      "source_path": "D:\\Projects\\code\\01-learning\\Arduino\\hello\\build\\sketch\\hello.ino.cpp",
+      "object_path": "D:\\Projects\\code\\01-learning\\Arduino\\hello\\build\\sketch\\hello.ino.cpp.o",
+      "depfile_path": "D:\\Projects\\code\\01-learning\\Arduino\\hello\\build\\sketch\\hello.ino.cpp.d"
+    },
+    "compile_task": {
+      "args": [
+        "C:\\Users\\Niitro_musics\\AppData\\Local\\Arduino15\\packages\\arduino\\tools\\avr-gcc\\7.3.0-atmel3.6.1-arduino7/bin/avr-g++",
+        "-c",
+        "-g",
+        "-Os",
+        "-w",
+        "-std=gnu++11",
+        "-fpermissive",
+        "-fno-exceptions",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-threadsafe-statics",
+        "-Wno-error=narrowing",
+        "-flto",
+        "-w",
+        "-x",
+        "c++",
+        "-E",
+        "-CC",
+        "-mmcu=atmega328p",
+        "-DF_CPU=16000000L",
+        "-DARDUINO=10607",
+        "-DARDUINO_AVR_UNO",
+        "-DARDUINO_ARCH_AVR",
+        "-IC:\\Users\\Niitro_musics\\AppData\\Local\\Arduino15\\packages\\arduino\\hardware\\avr\\1.8.6\\cores\\arduino",
+        "-IC:\\Users\\Niitro_musics\\AppData\\Local\\Arduino15\\packages\\arduino\\hardware\\avr\\1.8.6\\variants\\standard",
+        "D:\\Projects\\code\\01-learning\\Arduino\\hello\\build\\sketch\\hello.ino.cpp",
+        "-o",
+        "nul"
+      ]
+    }
+  },
+  {
+    "missing_include_h": ""
+  }
+]

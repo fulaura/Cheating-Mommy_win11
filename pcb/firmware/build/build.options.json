@@ -1,0 +1,9 @@
+{
+  "additionalFiles": "..\\..\\..,..\\..\\..",
+  "compiler.optimization_flags": "",
+  "customBuildProperties": "",
+  "fqbn": "arduino:avr:uno",
+  "hardwareFolders": "C:\\Users\\Niitro_musics\\AppData\\Local\\Arduino15\\packages",
+  "otherLibrariesFolders": "C:\\Users\\Niitro_musics\\Documents\\Arduino\\libraries",
+  "sketchLocation": "D:\\Projects\\code\\01-learning\\Arduino\\hello"
+}

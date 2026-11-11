@@ -1593,7 +1593,7 @@ body.page-config-active .seed-watermark {
 #page-config .subpage-container {
   max-width: 560px;
   gap: 14px;
-  padding: 56px 24px clamp(24px, 4vh, 40px);
+  padding: 56px 24px 108px;
   position: relative;
 }
 

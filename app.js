@@ -822,21 +822,50 @@ document.addEventListener('DOMContentLoaded', () => {
     if (hintPick && appearanceDraft.hint?.color) hintPick.value = appearanceDraft.hint.color;
   }
 
-  // --- Dirty State & Universal Save / Cancel ---
+  // --- Dirty State & Universal Save / Cancel across ALL Config Tabs ---
   function isCredDirty() {
     return CRED_FIELDS.some(({ key }) => (credDraft[key] || '') !== (credState[key] || ''));
   }
 
-  function isCurrentTabDirty() {
-    if (currentConfigTab === 'credentials') return isCredDirty();
-    if (currentConfigTab === 'rules') return JSON.stringify(rulesDraft) !== JSON.stringify(rulesState);
-    if (currentConfigTab === 'bindings') return JSON.stringify(bindingsDraft) !== JSON.stringify(bindingsState);
-    if (currentConfigTab === 'appearance') return JSON.stringify(appearanceDraft) !== JSON.stringify(appearanceState);
+  function isTabDirty(tabId) {
+    if (tabId === 'credentials') return isCredDirty();
+    if (tabId === 'rules') return JSON.stringify(rulesDraft) !== JSON.stringify(rulesState);
+    if (tabId === 'bindings') return JSON.stringify(bindingsDraft) !== JSON.stringify(bindingsState);
+    if (tabId === 'appearance') return JSON.stringify(appearanceDraft) !== JSON.stringify(appearanceState);
     return false;
   }
 
+  function getDirtyTabs() {
+    return ['credentials', 'rules', 'bindings', 'appearance'].filter(isTabDirty);
+  }
+
+  function isAnyConfigDirty() {
+    return getDirtyTabs().length > 0;
+  }
+
   function updateCredDirty() {
-    credSaveBar?.classList.toggle('visible', isCurrentTabDirty());
+    const dirtyTabs = getDirtyTabs();
+    const hasDirty = dirtyTabs.length > 0;
+    credSaveBar?.classList.toggle('visible', hasDirty);
+
+    const saveBarText = credSaveBar?.querySelector('.cred-savebar-text');
+    if (saveBarText) {
+      if (dirtyTabs.length > 1) {
+        saveBarText.textContent = `Unsaved changes (${dirtyTabs.join(', ')})`;
+      } else {
+        saveBarText.textContent = 'Unsaved changes';
+      }
+    }
+
+    document.querySelectorAll('.config-tab-btn').forEach((btn) => {
+      const tabId = btn.getAttribute('data-config-tab');
+      btn.classList.toggle('has-unsaved', dirtyTabs.includes(tabId));
+    });
+
+    document.querySelectorAll('.config-root-branch').forEach((branch) => {
+      const tabId = branch.getAttribute('data-root-target');
+      branch.classList.toggle('has-unsaved', dirtyTabs.includes(tabId));
+    });
   }
 
   function switchConfigTab(tabId) {
@@ -1237,48 +1266,68 @@ document.addEventListener('DOMContentLoaded', () => {
     updateCredDirty();
   });
 
-  // --- Universal Save / Cancel for Active Tab ---
+  // --- Universal Save / Cancel across ALL Config Tabs ---
   document.getElementById('btnSaveCreds')?.addEventListener('click', () => {
-    if (currentConfigTab === 'credentials') {
+    // 1. Credentials
+    if (isTabDirty('credentials')) {
       CRED_FIELDS.forEach(({ key }) => {
         credState[key] = credDraft[key] || '';
         credRevealed[key] = false;
       });
       saveCredentials();
       renderCredentials();
-    } else if (currentConfigTab === 'rules') {
+    }
+
+    // 2. Rules
+    if (isTabDirty('rules')) {
       rulesState = JSON.parse(JSON.stringify(rulesDraft));
       saveRules();
       renderRules();
-    } else if (currentConfigTab === 'bindings') {
+    }
+
+    // 3. Bindings
+    if (isTabDirty('bindings')) {
       bindingsState = { ...bindingsDraft };
       saveBindings();
       renderBindings();
-    } else if (currentConfigTab === 'appearance') {
+    }
+
+    // 4. Appearance
+    if (isTabDirty('appearance')) {
       appearanceState = JSON.parse(JSON.stringify(appearanceDraft));
       saveAppearance();
       renderAppearance();
     }
+
     updateCredDirty();
   });
 
   document.getElementById('btnCancelCreds')?.addEventListener('click', () => {
-    if (currentConfigTab === 'credentials') {
+    // Revert all modified tabs back to their saved state
+    if (isTabDirty('credentials')) {
       CRED_FIELDS.forEach(({ key }) => {
         credDraft[key] = credState[key];
         credRevealed[key] = false;
       });
       renderCredentials();
-    } else if (currentConfigTab === 'rules') {
+    }
+
+    if (isTabDirty('rules')) {
       rulesDraft = JSON.parse(JSON.stringify(rulesState));
       renderRules();
-    } else if (currentConfigTab === 'bindings') {
+    }
+
+    if (isTabDirty('bindings')) {
+      listeningActionKey = null;
       bindingsDraft = { ...bindingsState };
       renderBindings();
-    } else if (currentConfigTab === 'appearance') {
+    }
+
+    if (isTabDirty('appearance')) {
       appearanceDraft = JSON.parse(JSON.stringify(appearanceState));
       renderAppearance();
     }
+
     updateCredDirty();
   });
 

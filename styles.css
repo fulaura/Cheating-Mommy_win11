@@ -1802,6 +1802,34 @@ html[data-theme="light"] .config-tab-btn.active {
   text-shadow: 0 0 8px rgba(96, 124, 62, 0.3);
 }
 
+/* Unsaved indicator on tabs */
+.config-tab-btn.has-unsaved::after {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgb(186, 222, 142);
+  margin-left: 5px;
+  box-shadow: 0 0 5px rgba(186, 222, 142, 0.85);
+  vertical-align: middle;
+}
+
+html[data-theme="light"] .config-tab-btn.has-unsaved::after {
+  background: rgb(78, 106, 46);
+  box-shadow: 0 0 4px rgba(78, 106, 46, 0.65);
+}
+
+.config-root-branch.has-unsaved:not(.active) .root-line {
+  stroke: rgba(186, 222, 142, 0.55);
+  filter: drop-shadow(0 0 3px rgba(142, 172, 102, 0.35));
+}
+
+.config-root-branch.has-unsaved:not(.active) .root-bud {
+  fill: rgb(186, 222, 142);
+  filter: drop-shadow(0 0 4px rgba(164, 198, 120, 0.7));
+}
+
 /* Breathing pulse for the glowing active bud */
 @keyframes rootPulse {
   0%, 100% {

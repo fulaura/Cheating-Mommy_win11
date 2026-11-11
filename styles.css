@@ -1593,8 +1593,14 @@ body.page-config-active .seed-watermark {
 #page-config .subpage-container {
   max-width: 560px;
   gap: 14px;
-  padding: 56px 24px 108px;
+  padding: 56px 24px clamp(24px, 4vh, 40px);
   position: relative;
+  transition: padding-bottom 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+body.has-unsaved-config #page-config .subpage-container,
+body:has(#credSaveBar.visible) #page-config .subpage-container {
+  padding-bottom: 104px;
 }
 
 /* ==========================================================================

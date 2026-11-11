@@ -847,6 +847,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const dirtyTabs = getDirtyTabs();
     const hasDirty = dirtyTabs.length > 0;
     credSaveBar?.classList.toggle('visible', hasDirty);
+    document.body.classList.toggle('has-unsaved-config', hasDirty);
 
     const saveBarText = credSaveBar?.querySelector('.cred-savebar-text');
     if (saveBarText) {

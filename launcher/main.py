@@ -77,6 +77,14 @@ def apply_native_window_styling(api: LauncherApi):
         except Exception:
             pass
 
+    # Apply persisted launcher settings (stealth / taskbar visibility)
+    try:
+        saved_settings = api.load_settings()
+        if saved_settings:
+            api.apply_launcher_settings(saved_settings)
+    except Exception:
+        pass
+
 
 def run_launcher():
     # Set Windows DPI Awareness

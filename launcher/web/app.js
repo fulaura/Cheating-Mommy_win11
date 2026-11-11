@@ -43,6 +43,9 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settingsState));
     } catch (_) {}
+    if (window.pywebview && window.pywebview.api && window.pywebview.api.apply_launcher_settings) {
+      window.pywebview.api.apply_launcher_settings(settingsState);
+    }
   }
 
   // 1. 1-Second Video Screensaver -> Smooth Cross-Fade + Blur Transition
@@ -496,17 +499,114 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Native window resizing for frameless window
+  // Native window resizing for frameless window via PointerCapture + SetWindowPos
+  let isResizingWindow = false;
+  let resizeStartPos = { x: 0, y: 0 };
+  let resizeStartRect = null;
+  let resizeDirection = null;
+  let resizeRafId = null;
+  let pendingBounds = null;
+
   document.querySelectorAll('.resize-handle').forEach((handle) => {
-    handle.addEventListener('mousedown', (e) => {
+    handle.addEventListener('pointerdown', async (e) => {
       if (e.button !== 0) return; // Left click only
+      if (!window.pywebview || !window.pywebview.api) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
       const dir = handle.getAttribute('data-direction');
-      if (dir && window.pywebview && window.pywebview.api && window.pywebview.api.start_resize) {
-        e.preventDefault();
-        e.stopPropagation();
-        window.pywebview.api.start_resize(dir);
+      if (!dir) return;
+
+      try {
+        handle.setPointerCapture(e.pointerId);
+      } catch (_) {}
+
+      isResizingWindow = true;
+      resizeDirection = dir;
+      resizeStartPos = { x: e.screenX, y: e.screenY };
+
+      try {
+        if (window.pywebview.api.get_window_bounds) {
+          resizeStartRect = await window.pywebview.api.get_window_bounds();
+        }
+      } catch (err) {
+        console.error('Failed to get window bounds:', err);
       }
     });
+
+    handle.addEventListener('pointermove', (e) => {
+      if (!isResizingWindow || !resizeStartRect) return;
+      e.preventDefault();
+
+      const dx = e.screenX - resizeStartPos.x;
+      const dy = e.screenY - resizeStartPos.y;
+
+      const minW = 900;
+      const minH = 560;
+
+      let newX = resizeStartRect.x;
+      let newY = resizeStartRect.y;
+      let newW = resizeStartRect.w;
+      let newH = resizeStartRect.h;
+
+      if (resizeDirection.includes('right')) {
+        newW = Math.max(minW, Math.round(resizeStartRect.w + dx));
+      } else if (resizeDirection.includes('left')) {
+        newW = Math.max(minW, Math.round(resizeStartRect.w - dx));
+        newX = Math.round(resizeStartRect.x + (resizeStartRect.w - newW));
+      }
+
+      if (resizeDirection.includes('bottom')) {
+        newH = Math.max(minH, Math.round(resizeStartRect.h + dy));
+      } else if (resizeDirection.includes('top')) {
+        newH = Math.max(minH, Math.round(resizeStartRect.h - dy));
+        newY = Math.round(resizeStartRect.y + (resizeStartRect.h - newH));
+      }
+
+      pendingBounds = { x: newX, y: newY, w: newW, h: newH };
+
+      if (!resizeRafId) {
+        resizeRafId = requestAnimationFrame(() => {
+          resizeRafId = null;
+          if (pendingBounds && window.pywebview && window.pywebview.api && window.pywebview.api.set_window_bounds) {
+            window.pywebview.api.set_window_bounds(
+              pendingBounds.x,
+              pendingBounds.y,
+              pendingBounds.w,
+              pendingBounds.h
+            );
+          }
+        });
+      }
+    });
+
+    const stopResize = (e) => {
+      if (isResizingWindow) {
+        isResizingWindow = false;
+        resizeStartRect = null;
+        resizeDirection = null;
+        if (resizeRafId) {
+          cancelAnimationFrame(resizeRafId);
+          resizeRafId = null;
+        }
+        if (pendingBounds && window.pywebview && window.pywebview.api && window.pywebview.api.set_window_bounds) {
+          window.pywebview.api.set_window_bounds(
+            pendingBounds.x,
+            pendingBounds.y,
+            pendingBounds.w,
+            pendingBounds.h
+          );
+          pendingBounds = null;
+        }
+        try {
+          handle.releasePointerCapture(e.pointerId);
+        } catch (_) {}
+      }
+    };
+
+    handle.addEventListener('pointerup', stopResize);
+    handle.addEventListener('pointercancel', stopResize);
   });
 
   // Native window dragging on titlebar
@@ -560,6 +660,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (chkHideCapture) chkHideCapture.checked = settingsState.hideCapture;
     if (chkHideTray) chkHideTray.checked = settingsState.hideTray;
     updateInvisibleMasterUI();
+    if (window.pywebview && window.pywebview.api && window.pywebview.api.apply_launcher_settings) {
+      window.pywebview.api.apply_launcher_settings(settingsState);
+    }
 
     chkCloseOnRun?.addEventListener('change', () => {
       settingsState.closeLauncherOnRun = chkCloseOnRun.checked;
@@ -1520,6 +1623,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (chkHideCapture) chkHideCapture.checked = Boolean(settingsState.hideCapture);
         if (chkHideTray) chkHideTray.checked = Boolean(settingsState.hideTray);
         updateInvisibleMasterUI();
+        if (window.pywebview && window.pywebview.api && window.pywebview.api.apply_launcher_settings) {
+          window.pywebview.api.apply_launcher_settings(settingsState);
+        }
       }
 
       // 4. Update version display watermark

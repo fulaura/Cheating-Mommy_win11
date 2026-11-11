@@ -45,6 +45,12 @@ class LauncherApi:
 
         # Try pywebview internal handle
         try:
+            if hasattr(self._window, "native") and hasattr(self._window.native, "Handle"):
+                return int(self._window.native.Handle)
+        except Exception:
+            pass
+
+        try:
             if hasattr(self._window, "gui") and hasattr(self._window.gui, "handle"):
                 return int(self._window.gui.handle)
         except Exception:
@@ -146,33 +152,131 @@ class LauncherApi:
         if self._window:
             self._window.destroy()
 
+    def get_window_bounds(self) -> dict[str, int]:
+        """Returns the current window bounds in screen coordinates."""
+        hwnd = self._get_hwnd()
+        if not hwnd or os.name != "nt":
+            if self._window:
+                return {
+                    "x": int(getattr(self._window, "x", 100)),
+                    "y": int(getattr(self._window, "y", 100)),
+                    "w": int(getattr(self._window, "width", 1220)),
+                    "h": int(getattr(self._window, "height", 740)),
+                }
+            return {"x": 100, "y": 100, "w": 1220, "h": 740}
+        rect = ctypes.wintypes.RECT()
+        ctypes.windll.user32.GetWindowRect(hwnd, ctypes.byref(rect))
+        return {
+            "x": int(rect.left),
+            "y": int(rect.top),
+            "w": int(rect.right - rect.left),
+            "h": int(rect.bottom - rect.top),
+        }
+
+    def set_window_bounds(self, x: int, y: int, w: int, h: int) -> bool:
+        """Sets the window position and size in screen coordinates."""
+        hwnd = self._get_hwnd()
+        if not hwnd or os.name != "nt":
+            if self._window:
+                try:
+                    self._window.move(int(x), int(y))
+                    self._window.resize(int(w), int(h))
+                    return True
+                except Exception:
+                    pass
+            return False
+
+        SWP_NOZORDER = 0x0004
+        SWP_NOACTIVATE = 0x0010
+        ctypes.windll.user32.SetWindowPos(
+            hwnd,
+            0,
+            int(x),
+            int(y),
+            int(w),
+            int(h),
+            SWP_NOZORDER | SWP_NOACTIVATE,
+        )
+        return True
+
     def start_resize(self, direction: str) -> bool:
         """Initiates native OS window resizing in the given direction."""
         hwnd = self._get_hwnd()
         if not hwnd or os.name != "nt":
             return False
 
-        # Win32 SC_SIZE command constants (Universal on all Windows versions)
-        # SC_SIZE (0xF000) + direction: 1=Left, 2=Right, 3=Top, 4=TopLeft, 5=TopRight, 6=Bottom, 7=BottomLeft, 8=BottomRight
-        SC_MAP = {
-            "left": 0xF001,
-            "right": 0xF002,
-            "top": 0xF003,
-            "top-left": 0xF004,
-            "top-right": 0xF005,
-            "bottom": 0xF006,
-            "bottom-left": 0xF007,
-            "bottom-right": 0xF008,
+        # Non-client hit test codes for WM_NCLBUTTONDOWN (0x00A1)
+        HT_MAP = {
+            "left": 10,
+            "right": 11,
+            "top": 12,
+            "top-left": 13,
+            "top-right": 14,
+            "bottom": 15,
+            "bottom-left": 16,
+            "bottom-right": 17,
         }
 
-        sc_code = SC_MAP.get(direction.lower())
-        if not sc_code:
+        ht_code = HT_MAP.get(direction.lower())
+        if not ht_code:
             return False
 
         user32 = ctypes.windll.user32
+        pt = ctypes.wintypes.POINT()
+        user32.GetCursorPos(ctypes.byref(pt))
+        lparam = (pt.y << 16) | (pt.x & 0xFFFF)
         user32.ReleaseCapture()
-        user32.SendMessageW(hwnd, 0x0112, sc_code, 0)  # WM_SYSCOMMAND, SC_SIZE + direction
+        user32.SendMessageW(hwnd, 0x00A1, ht_code, lparam)
         return True
+
+    def apply_launcher_settings(self, settings: dict[str, Any]) -> dict[str, Any]:
+        """Applies live stealth and taskbar settings to the launcher window."""
+        hwnd = self._get_hwnd()
+        hide_tray = bool(settings.get("hideTray", False))
+        hide_capture = bool(settings.get("hideCapture", False))
+
+        if hwnd and os.name == "nt":
+            user32 = ctypes.windll.user32
+            # 1. Taskbar visibility (Hide from Taskbar / Tray)
+            _get_long = getattr(user32, "GetWindowLongPtrW", user32.GetWindowLongW)
+            _set_long = getattr(user32, "SetWindowLongPtrW", user32.SetWindowLongW)
+            GWL_EXSTYLE = -20
+            WS_EX_TOOLWINDOW = 0x00000080
+            WS_EX_APPWINDOW = 0x00040000
+            SWP_FRAMECHANGED = 0x0020
+            SWP_NOMOVE = 0x0002
+            SWP_NOSIZE = 0x0001
+            SWP_NOZORDER = 0x0004
+            SW_HIDE = 0
+            SW_SHOW = 5
+
+            try:
+                style = _get_long(hwnd, GWL_EXSTYLE)
+                if hide_tray:
+                    style |= WS_EX_TOOLWINDOW
+                    style &= ~WS_EX_APPWINDOW
+                else:
+                    style |= WS_EX_APPWINDOW
+                    style &= ~WS_EX_TOOLWINDOW
+                user32.ShowWindow(hwnd, SW_HIDE)
+                _set_long(hwnd, GWL_EXSTYLE, style)
+                user32.SetWindowPos(hwnd, 0, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED)
+                user32.ShowWindow(hwnd, SW_SHOW)
+            except Exception as e:
+                print(f"[Launcher] Error updating taskbar visibility: {e}")
+
+            # 2. Capture exclusion (Hide from Screen Capture)
+            try:
+                WDA_NONE = 0x00000000
+                WDA_EXCLUDEFROMCAPTURE = 0x00000011
+                affinity = WDA_EXCLUDEFROMCAPTURE if hide_capture else WDA_NONE
+                user32.SetWindowDisplayAffinity(hwnd, affinity)
+            except Exception as e:
+                print(f"[Launcher] Error updating capture affinity: {e}")
+
+        # Persist settings
+        self.save_settings(settings)
+        return {"success": True}
 
     def start_drag(self) -> bool:
         """Initiates native OS window dragging."""

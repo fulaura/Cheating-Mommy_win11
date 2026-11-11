@@ -30,7 +30,7 @@ Analyze the image carefully:
 You MUST respond strictly in valid JSON format:
 {
   "number": <integer question number, or 0 if none>,
-  "option": <integer 1-based option index: 1, 2, 3, 4, 5...>,
+  "option": <integer 1-based option index: 1, 2, 3, 4, 5..., 0 if no question to be answered>,
   "answer": "<exact text of the correct option>"
 }
 Do not include any explanation or markdown outside of the JSON object.

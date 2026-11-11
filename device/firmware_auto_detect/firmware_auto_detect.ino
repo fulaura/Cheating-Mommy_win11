@@ -1,38 +1,46 @@
 #include "esp_camera.h"
+#include <HTTPClient.h>
 #include <WiFi.h>
 #include <WiFiUdp.h>
-#include <HTTPClient.h>
 
 // Enter your hotspot credentials here
-const char* ssid = "Amir";
-const char* password = "Amir2006";
+const char *ssid = "Baby Netanyahu";
+const char *password = "43421213gogo";
 
 // Dynamically discovered endpoint (no hardcoded IP)
 String serverUrl = "";
 const int DISCOVERY_PORT = 4210;
 
 #define BUTTON_PIN 1
-#define MOTOR_PIN  2
+#define MOTOR_PIN 2
+
+// Exposure & Motion Blur Tuning:
+// Set MANUAL_EXPOSURE to true if you want fixed fast shutter speed (freezes
+// motion)
+#define MANUAL_EXPOSURE true
+#define MANUAL_EXPOSURE_VAL                                                    \
+  300 // 0 to 1200 (lower = faster shutter/darker, higher = brighter/slower)
+#define CONTRAST_BOOST 1 // -2 to 2 (1 = crisp text contrast on white paper)
 
 // Camera Pins
-#define PWDN_GPIO_NUM     -1
-#define RESET_GPIO_NUM    -1
-#define XCLK_GPIO_NUM     15
-#define SIOD_GPIO_NUM      4
-#define SIOC_GPIO_NUM      5
+#define PWDN_GPIO_NUM -1
+#define RESET_GPIO_NUM -1
+#define XCLK_GPIO_NUM 15
+#define SIOD_GPIO_NUM 4
+#define SIOC_GPIO_NUM 5
 
-#define Y9_GPIO_NUM       16
-#define Y8_GPIO_NUM       17
-#define Y7_GPIO_NUM       18
-#define Y6_GPIO_NUM       12
-#define Y5_GPIO_NUM       10
-#define Y4_GPIO_NUM        8
-#define Y3_GPIO_NUM        9
-#define Y2_GPIO_NUM       11
+#define Y9_GPIO_NUM 16
+#define Y8_GPIO_NUM 17
+#define Y7_GPIO_NUM 18
+#define Y6_GPIO_NUM 12
+#define Y5_GPIO_NUM 10
+#define Y4_GPIO_NUM 8
+#define Y3_GPIO_NUM 9
+#define Y2_GPIO_NUM 11
 
-#define VSYNC_GPIO_NUM     6
-#define HREF_GPIO_NUM      7
-#define PCLK_GPIO_NUM     13
+#define VSYNC_GPIO_NUM 6
+#define HREF_GPIO_NUM 7
+#define PCLK_GPIO_NUM 13
 
 WiFiUDP udp;
 
@@ -70,6 +78,33 @@ void setupCamera() {
     return;
   }
   Serial.println("Camera Init OK!");
+
+  // Fine-tune camera sensor registers for anti-smear & sharp text reading
+  sensor_t *s = esp_camera_sensor_get();
+  if (s != NULL) {
+    if (MANUAL_EXPOSURE) {
+      // Manual fixed-speed shutter: freezes motion completely
+      s->set_exposure_ctrl(s, 0);               // Disable auto exposure
+      s->set_aec_value(s, MANUAL_EXPOSURE_VAL); // Fixed shutter speed
+      s->set_gain_ctrl(s, 1); // Auto gain to compensate brightness
+    } else {
+      // Fast-reacting auto-exposure with constrained gain ceiling
+      s->set_exposure_ctrl(s, 1); // Enable auto exposure
+      s->set_aec2(s, 1);          // Enable DSP auto exposure algorithm
+      s->set_ae_level(s, 0);      // Exposure target level (-2 to 2)
+      // Restrict gain ceiling to 4X or 8X so the sensor doesn't drag shutter
+      // speed down into severe blur territory
+      s->set_gainceiling(s, (gainceiling_t)GAINCEILING_4X);
+    }
+
+    // Text & document clarity enhancements
+    s->set_contrast(s, CONTRAST_BOOST); // Sharp text edges
+    s->set_brightness(s, 0);
+    s->set_saturation(s, 0);
+    s->set_bpc(s, 1);  // Black pixel correction
+    s->set_wpc(s, 1);  // White pixel correction
+    s->set_lenc(s, 1); // Lens shading correction
+  }
 }
 
 bool discoverServer() {
@@ -98,11 +133,15 @@ bool discoverServer() {
           String hostPort = msg.substring(10);
           serverUrl = "http://" + hostPort + "/upload";
           Serial.printf("[+] Discovered Server URL: %s\n", serverUrl.c_str());
-          
+
           // Double buzz indicating paired successfully
-          digitalWrite(MOTOR_PIN, HIGH); delay(80); digitalWrite(MOTOR_PIN, LOW);
+          digitalWrite(MOTOR_PIN, HIGH);
           delay(80);
-          digitalWrite(MOTOR_PIN, HIGH); delay(80); digitalWrite(MOTOR_PIN, LOW);
+          digitalWrite(MOTOR_PIN, LOW);
+          delay(80);
+          digitalWrite(MOTOR_PIN, HIGH);
+          delay(80);
+          digitalWrite(MOTOR_PIN, LOW);
           return true;
         }
       }
@@ -137,20 +176,24 @@ void setup() {
 }
 
 // Haptic vibration helper: parses simple integer from JSON string
-int parseJsonInt(const String& json, const String& key) {
+int parseJsonInt(const String &json, const String &key) {
   int keyIndex = json.indexOf("\"" + key + "\"");
-  if (keyIndex == -1) return 0;
+  if (keyIndex == -1)
+    return 0;
   int colonIndex = json.indexOf(':', keyIndex);
-  if (colonIndex == -1) return 0;
+  if (colonIndex == -1)
+    return 0;
   int start = colonIndex + 1;
-  while (start < (int)json.length() && (json[start] == ' ' || json[start] == '\"')) {
+  while (start < (int)json.length() &&
+         (json[start] == ' ' || json[start] == '\"')) {
     start++;
   }
   int end = start;
   while (end < (int)json.length() && isDigit(json[end])) {
     end++;
   }
-  if (start == end) return 0;
+  if (start == end)
+    return 0;
   return json.substring(start, end).toInt();
 }
 
@@ -159,7 +202,8 @@ int parseJsonInt(const String& json, const String& key) {
 // 2. 1 long vibration (separator)
 // 3. 'optionNumber' fast vibrations
 void executeHapticPattern(int questionNumber, int optionNumber) {
-  Serial.printf("[HAPTIC] Pattern: Question %d, Option %d\n", questionNumber, optionNumber);
+  Serial.printf("[HAPTIC] Pattern: Question %d, Option %d\n", questionNumber,
+                optionNumber);
 
   // 1. Question number vibrations (fast-medium)
   if (questionNumber > 0) {
@@ -190,21 +234,29 @@ void executeHapticPattern(int questionNumber, int optionNumber) {
 }
 
 void loop() {
+  // Trigger instantly on the slightest button touch / tap
   if (digitalRead(BUTTON_PIN) == LOW) {
     // If the server IP is not yet resolved, discover it first
     if (serverUrl == "") {
       if (!discoverServer()) {
-        delay(500);
+        delay(300);
         return;
       }
     }
 
     Serial.println("Button pressed. Capturing frame...");
-    
+
+    // Flush stale pre-buffered DMA frame (captured while moving hand)
     camera_fb_t *fb = esp_camera_fb_get();
+    if (fb) {
+      esp_camera_fb_return(fb);
+    }
+
+    // Capture the fresh, motionless frame
+    fb = esp_camera_fb_get();
     if (!fb) {
       Serial.println("Capture failed");
-      delay(300);
+      delay(200);
       return;
     }
 
@@ -221,16 +273,21 @@ void loop() {
 
         int questionNumber = parseJsonInt(response, "number");
         int optionNumber = parseJsonInt(response, "option");
-        Serial.printf("[+] Haptic Target -> Question: %d, Option: %d\n", questionNumber, optionNumber);
+        Serial.printf("[+] Haptic Target -> Question: %d, Option: %d\n",
+                      questionNumber, optionNumber);
 
         // Execute haptic feedback: number times -> 1 long -> option times
         executeHapticPattern(questionNumber, optionNumber);
       } else if (httpResponseCode > 0) {
         String response = http.getString();
-        Serial.printf("[-] Server returned error code (%d): %s\n", httpResponseCode, response.c_str());
+        Serial.printf("[-] Server returned error code (%d): %s\n",
+                      httpResponseCode, response.c_str());
         // Warning buzz (3 short bursts)
         for (int i = 0; i < 3; i++) {
-          digitalWrite(MOTOR_PIN, HIGH); delay(70); digitalWrite(MOTOR_PIN, LOW); delay(70);
+          digitalWrite(MOTOR_PIN, HIGH);
+          delay(70);
+          digitalWrite(MOTOR_PIN, LOW);
+          delay(70);
         }
       } else {
         Serial.printf("[-] POST failed, error: %d\n", httpResponseCode);
@@ -241,8 +298,8 @@ void loop() {
       }
       http.end();
     }
-    
+
     esp_camera_fb_return(fb);
-    delay(1000); // Debounce
+    delay(400); // Brief cooldown after cycle completes
   }
 }

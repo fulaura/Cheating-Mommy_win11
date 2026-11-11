@@ -672,6 +672,9 @@
               </svg>
 
               <!-- Startup State Toggles -->
+              <div class="config-group-header">
+                <span class="group-header-label">Startup Mode</span>
+              </div>
               <div class="cred-group bindings-toggles-group">
                 <label class="subpage-row" for="bind_turned_on_by_default">
                   <span class="env-key-label">turned_on_by_default</span>
@@ -683,73 +686,75 @@
                 </label>
               </div>
 
+              <!-- Hotkeys List -->
               <div class="config-group-header">
                 <span class="group-header-label">Hotkeys & Mouse Click</span>
               </div>
-
-              <!-- Split Hotkey Layout -->
-              <div class="bindings-split-layout">
-                <!-- Left: Actions List -->
-                <div class="bindings-actions-column" id="bindingsActionsList" role="listbox" aria-label="Hotkey actions">
-                  <button type="button" class="binding-action-row active" data-action-key="toggle_commands">
-                    <span class="action-row-name">Toggle Commands</span>
-                    <span class="action-row-code">toggle_commands</span>
-                    <span class="action-row-badge" id="badge_toggle_commands">L</span>
-                  </button>
-                  <button type="button" class="binding-action-row" data-action-key="window_visibility">
-                    <span class="action-row-name">Window Visibility</span>
-                    <span class="action-row-code">window_visibility</span>
-                    <span class="action-row-badge" id="badge_window_visibility">K</span>
-                  </button>
-                  <button type="button" class="binding-action-row" data-action-key="answer_key">
-                    <span class="action-row-name">Answer Key</span>
-                    <span class="action-row-code">answer_key</span>
-                    <span class="action-row-badge" id="badge_answer_key">P</span>
-                  </button>
-                  <button type="button" class="binding-action-row" data-action-key="copy_key">
-                    <span class="action-row-name">Copy Key</span>
-                    <span class="action-row-code">copy_key</span>
-                    <span class="action-row-badge" id="badge_copy_key">O</span>
-                  </button>
-                  <button type="button" class="binding-action-row" data-action-key="info_key">
-                    <span class="action-row-name">Info Key</span>
-                    <span class="action-row-code">info_key</span>
-                    <span class="action-row-badge" id="badge_info_key">I</span>
+              <div class="cred-group" id="bindingsRowsList">
+                <div class="subpage-row hotkey-row" data-action-key="toggle_commands">
+                  <div class="hotkey-label-block">
+                    <span class="hotkey-title">Toggle Commands</span>
+                    <span class="hotkey-code">toggle_commands</span>
+                  </div>
+                  <button type="button" class="hotkey-pill-btn" data-action-key="toggle_commands" title="Click to rebind (press keyboard or click mouse button)">
+                    <span class="hotkey-val">L</span>
                   </button>
                 </div>
 
-                <!-- Right: Capture Box -->
-                <div class="bindings-capture-column">
-                  <div class="binding-capture-card" id="bindingCaptureCard">
-                    <div class="capture-target-header">
-                      <span class="capture-target-subtitle">Assigning Action:</span>
-                      <strong class="capture-target-name" id="bindingActiveTargetName">Toggle Commands</strong>
-                    </div>
-
-                    <!-- Clickable / Keypress listening pad -->
-                    <div class="binding-capture-pad" id="bindingCapturePad" tabindex="0" role="button" aria-label="Press key or click with mouse to rebind">
-                      <div class="capture-pad-visual">
-                        <span class="capture-pad-key" id="bindingActiveKeyDisplay">L</span>
-                        <span class="capture-pad-hint" id="bindingPadHint">Press key or click with mouse</span>
-                      </div>
-                    </div>
-
-                    <!-- Mouse Presets / Direct Clicks -->
-                    <div class="capture-mouse-shortcuts">
-                      <span class="capture-mouse-title">Quick Mouse Bind:</span>
-                      <div class="mouse-chips-grid">
-                        <button type="button" class="mouse-chip-btn" data-mouse-bind="Mouse 1" title="Bind to Left Mouse Button">M1</button>
-                        <button type="button" class="mouse-chip-btn" data-mouse-bind="Mouse 2" title="Bind to Right Mouse Button">M2</button>
-                        <button type="button" class="mouse-chip-btn" data-mouse-bind="Mouse 3" title="Bind to Middle Scroll Click">M3</button>
-                        <button type="button" class="mouse-chip-btn" data-mouse-bind="Mouse 4" title="Bind to Back Side Button">M4</button>
-                        <button type="button" class="mouse-chip-btn" data-mouse-bind="Mouse 5" title="Bind to Forward Side Button">M5</button>
-                      </div>
-                    </div>
+                <div class="subpage-row hotkey-row" data-action-key="window_visibility">
+                  <div class="hotkey-label-block">
+                    <span class="hotkey-title">Window Visibility</span>
+                    <span class="hotkey-code">window_visibility</span>
                   </div>
+                  <button type="button" class="hotkey-pill-btn" data-action-key="window_visibility" title="Click to rebind (press keyboard or click mouse button)">
+                    <span class="hotkey-val">K</span>
+                  </button>
+                </div>
+
+                <div class="subpage-row hotkey-row" data-action-key="answer_key">
+                  <div class="hotkey-label-block">
+                    <span class="hotkey-title">Answer Key</span>
+                    <span class="hotkey-code">answer_key</span>
+                  </div>
+                  <button type="button" class="hotkey-pill-btn" data-action-key="answer_key" title="Click to rebind (press keyboard or click mouse button)">
+                    <span class="hotkey-val">P</span>
+                  </button>
+                </div>
+
+                <div class="subpage-row hotkey-row" data-action-key="copy_key">
+                  <div class="hotkey-label-block">
+                    <span class="hotkey-title">Copy Key</span>
+                    <span class="hotkey-code">copy_key</span>
+                  </div>
+                  <button type="button" class="hotkey-pill-btn" data-action-key="copy_key" title="Click to rebind (press keyboard or click mouse button)">
+                    <span class="hotkey-val">O</span>
+                  </button>
+                </div>
+
+                <div class="subpage-row hotkey-row" data-action-key="info_key">
+                  <div class="hotkey-label-block">
+                    <span class="hotkey-title">Info Key</span>
+                    <span class="hotkey-code">info_key</span>
+                  </div>
+                  <button type="button" class="hotkey-pill-btn" data-action-key="info_key" title="Click to rebind (press keyboard or click mouse button)">
+                    <span class="hotkey-val">I</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Quick Mouse Shortcuts -->
+              <div class="hotkey-quick-mouse-bar">
+                <span class="quick-mouse-title">Quick Mouse:</span>
+                <div class="quick-mouse-chips">
+                  <button type="button" class="mouse-chip-btn" data-mouse-bind="Mouse 1" title="Assign Left Click (Mouse 1)">M1</button>
+                  <button type="button" class="mouse-chip-btn" data-mouse-bind="Mouse 2" title="Assign Right Click (Mouse 2)">M2</button>
+                  <button type="button" class="mouse-chip-btn" data-mouse-bind="Mouse 3" title="Assign Middle Click (Mouse 3)">M3</button>
+                  <button type="button" class="mouse-chip-btn" data-mouse-bind="Mouse 4" title="Assign Back Side Button (Mouse 4)">M4</button>
+                  <button type="button" class="mouse-chip-btn" data-mouse-bind="Mouse 5" title="Assign Forward Side Button (Mouse 5)">M5</button>
                 </div>
               </div>
             </div>
-            <p class="credentials-note">Select an action on the left, then press any keyboard key or click the assignment box with your mouse.</p>
+            <p class="credentials-note">Click any key capsule to rebind. Press any keyboard key or click any mouse button.</p>
           </div>
 
           <!-- TAB 4: Appearance -->

@@ -2020,251 +2020,157 @@ html[data-theme="light"] .config-range-slider::-webkit-slider-thumb {
   text-align: center;
 }
 
-/* Bindings Split Hotkey Layout */
-.bindings-split-layout {
-  display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
-  gap: 14px;
-  padding: 8px 18px 14px;
-  position: relative;
-  z-index: 1;
-}
-
-@media (max-width: 520px) {
-  .bindings-split-layout {
-    grid-template-columns: 1fr;
-  }
-}
-
-.bindings-actions-column {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.binding-action-row {
+/* Bindings Full-Width Rows & Interactive Keycaps */
+.hotkey-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.04);
-  cursor: pointer;
-  transition: all 0.2s ease;
-  text-align: left;
-  width: 100%;
+  padding: 8px 18px;
+  min-height: 42px;
+  gap: 16px;
 }
 
-.binding-action-row:hover {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(142, 172, 102, 0.35);
+.hotkey-label-block {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex: 1;
 }
 
-.binding-action-row.active {
-  background: rgba(142, 172, 102, 0.1);
-  border-color: rgba(142, 172, 102, 0.6);
-  box-shadow: 0 0 10px rgba(142, 172, 102, 0.15);
-}
-
-html[data-theme="light"] .binding-action-row {
-  background: rgba(0, 0, 0, 0.02);
-  border-color: rgba(0, 0, 0, 0.05);
-}
-
-html[data-theme="light"] .binding-action-row:hover {
-  background: rgba(0, 0, 0, 0.04);
-}
-
-html[data-theme="light"] .binding-action-row.active {
-  background: rgba(96, 124, 62, 0.12);
-  border-color: rgba(96, 124, 62, 0.55);
-}
-
-.action-row-name {
+.hotkey-title {
   font-family: var(--font-sans);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--color-paper);
 }
 
-.action-row-code {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  color: var(--color-ash);
-  margin-left: 6px;
-  flex: 1;
-  text-align: left;
-}
-
-.action-row-badge {
+.hotkey-code {
   font-family: var(--font-mono);
   font-size: 11px;
-  font-weight: 600;
-  color: rgb(164, 198, 120);
-  padding: 2px 7px;
-  border-radius: 4px;
-  background: rgba(142, 172, 102, 0.12);
-  border: 1px solid rgba(142, 172, 102, 0.25);
-  text-transform: uppercase;
-  min-width: 24px;
-  text-align: center;
-}
-
-html[data-theme="light"] .action-row-badge {
-  color: rgb(78, 106, 46);
-  background: rgba(96, 124, 62, 0.12);
-  border-color: rgba(96, 124, 62, 0.3);
-}
-
-/* Capture Card */
-.binding-capture-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 16px 14px;
-  border-radius: 12px;
-  background: rgba(18, 20, 24, 0.65);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  gap: 12px;
-  height: 100%;
-}
-
-html[data-theme="light"] .binding-capture-card {
-  background: rgba(240, 242, 246, 0.7);
-  border-color: rgba(8, 9, 10, 0.08);
-}
-
-.capture-target-header {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  text-align: center;
-}
-
-.capture-target-subtitle {
-  font-family: var(--font-sans);
-  font-size: 10.5px;
   color: var(--color-ash);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
-.capture-target-name {
-  font-family: var(--font-sans);
-  font-size: 13px;
+.hotkey-pill-btn {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  padding: 4px 14px;
+  font-family: var(--font-mono);
+  font-size: 12px;
   font-weight: 600;
   color: var(--color-paper);
-}
-
-.binding-capture-pad {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  min-height: 76px;
-  border-radius: 10px;
-  background: rgba(10, 11, 14, 0.7);
-  border: 1.5px dashed rgba(142, 172, 102, 0.5);
   cursor: pointer;
-  transition: all 0.2s ease;
-  outline: none;
-  user-select: none;
-}
-
-html[data-theme="light"] .binding-capture-pad {
-  background: rgba(255, 255, 255, 0.8);
-  border-color: rgba(96, 124, 62, 0.5);
-}
-
-.binding-capture-pad:hover,
-.binding-capture-pad:focus,
-.binding-capture-pad.listening {
-  border-color: rgb(164, 198, 120);
-  background: rgba(142, 172, 102, 0.08);
-  box-shadow: 0 0 12px rgba(142, 172, 102, 0.25);
-}
-
-html[data-theme="light"] .binding-capture-pad:hover,
-html[data-theme="light"] .binding-capture-pad:focus,
-html[data-theme="light"] .binding-capture-pad.listening {
-  border-color: rgb(78, 106, 46);
-  background: rgba(96, 124, 62, 0.08);
-}
-
-.capture-pad-visual {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-
-.capture-pad-key {
-  font-family: var(--font-mono);
-  font-size: 22px;
-  font-weight: 700;
-  color: rgb(164, 198, 120);
+  min-width: 58px;
+  text-align: center;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.03em;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  outline: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  user-select: none;
+  position: relative;
 }
 
-html[data-theme="light"] .capture-pad-key {
+.hotkey-pill-btn:hover {
+  background: rgba(142, 172, 102, 0.12);
+  border-color: rgba(142, 172, 102, 0.45);
+  color: rgb(164, 198, 120);
+  box-shadow: 0 0 10px rgba(142, 172, 102, 0.22);
+}
+
+/* Active listening state */
+.hotkey-pill-btn.listening {
+  background: rgba(142, 172, 102, 0.16);
+  border-color: rgb(164, 198, 120);
+  color: rgb(164, 198, 120);
+  box-shadow: 0 0 14px rgba(142, 172, 102, 0.45);
+  animation: keyListeningGlow 2s ease-in-out infinite;
+}
+
+@keyframes keyListeningGlow {
+  0%, 100% {
+    box-shadow: 0 0 8px rgba(142, 172, 102, 0.35);
+    border-color: rgb(164, 198, 120);
+  }
+  50% {
+    box-shadow: 0 0 16px rgba(142, 172, 102, 0.65);
+    border-color: rgb(186, 222, 142);
+  }
+}
+
+html[data-theme="light"] .hotkey-pill-btn {
+  background: rgba(0, 0, 0, 0.04);
+  border-color: rgba(0, 0, 0, 0.12);
+  color: var(--color-paper);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+html[data-theme="light"] .hotkey-pill-btn:hover {
+  background: rgba(96, 124, 62, 0.12);
+  border-color: rgba(96, 124, 62, 0.5);
   color: rgb(78, 106, 46);
 }
 
-.capture-pad-hint {
+html[data-theme="light"] .hotkey-pill-btn.listening {
+  background: rgba(96, 124, 62, 0.15);
+  border-color: rgb(78, 106, 46);
+  color: rgb(78, 106, 46);
+  box-shadow: 0 0 12px rgba(96, 124, 62, 0.35);
+}
+
+/* Quick Mouse Shortcuts Bar */
+.hotkey-quick-mouse-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 8px 6px 2px;
+}
+
+.quick-mouse-title {
   font-family: var(--font-sans);
   font-size: 10.5px;
-  color: var(--color-ash);
-}
-
-.capture-mouse-shortcuts {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-}
-
-.capture-mouse-title {
-  font-family: var(--font-sans);
-  font-size: 10px;
-  color: var(--color-ash);
   text-transform: uppercase;
   letter-spacing: 0.04em;
+  color: var(--color-ash);
 }
 
-.mouse-chips-grid {
+.quick-mouse-chips {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 5px;
-  width: 100%;
+  gap: 6px;
 }
 
 .mouse-chip-btn {
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 4px;
-  padding: 3px 7px;
+  padding: 3px 8px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  color: var(--color-ash);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-paper);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.16s ease;
+  user-select: none;
 }
 
 .mouse-chip-btn:hover {
-  color: var(--color-paper);
   background: rgba(142, 172, 102, 0.18);
-  border-color: rgba(142, 172, 102, 0.45);
+  border-color: rgba(142, 172, 102, 0.5);
+  color: rgb(164, 198, 120);
+  box-shadow: 0 0 8px rgba(142, 172, 102, 0.25);
 }
 
 html[data-theme="light"] .mouse-chip-btn {
   background: rgba(0, 0, 0, 0.04);
-  border-color: rgba(0, 0, 0, 0.08);
+  border-color: rgba(0, 0, 0, 0.1);
+  color: var(--color-paper);
+}
+
+html[data-theme="light"] .mouse-chip-btn:hover {
+  background: rgba(96, 124, 62, 0.12);
+  border-color: rgba(96, 124, 62, 0.5);
+  color: rgb(78, 106, 46);
 }
 
 .config-tab-tag {

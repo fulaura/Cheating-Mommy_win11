@@ -694,15 +694,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let bindingsState = { ...DEFAULT_BINDINGS };
   let bindingsDraft = { ...DEFAULT_BINDINGS };
-  let activeBindingAction = 'toggle_commands';
-
-  const BINDING_TITLES = {
-    toggle_commands: 'Toggle Commands',
-    window_visibility: 'Window Visibility',
-    answer_key: 'Answer Key',
-    copy_key: 'Copy Key',
-    info_key: 'Info Key'
-  };
+  let listeningActionKey = null;
 
   function loadBindings() {
     try {
@@ -728,18 +720,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const chkVis = document.getElementById('bind_visible_by_default');
     if (chkVis) chkVis.checked = Boolean(bindingsDraft.visible_by_default);
 
-    Object.keys(BINDING_TITLES).forEach((key) => {
-      const badge = document.getElementById(`badge_${key}`);
-      if (badge) badge.textContent = (bindingsDraft[key] || '—').toUpperCase();
-    });
-
-    const targetName = document.getElementById('bindingActiveTargetName');
-    if (targetName) targetName.textContent = BINDING_TITLES[activeBindingAction] || activeBindingAction;
-    const keyDisplay = document.getElementById('bindingActiveKeyDisplay');
-    if (keyDisplay) keyDisplay.textContent = (bindingsDraft[activeBindingAction] || '—').toUpperCase();
-
-    document.querySelectorAll('.binding-action-row').forEach((row) => {
-      row.classList.toggle('active', row.getAttribute('data-action-key') === activeBindingAction);
+    document.querySelectorAll('.hotkey-pill-btn').forEach((btn) => {
+      const key = btn.getAttribute('data-action-key');
+      const valSpan = btn.querySelector('.hotkey-val') || btn;
+      const isListening = listeningActionKey === key;
+      btn.classList.toggle('listening', isListening);
+      if (isListening) {
+        valSpan.textContent = 'Press key / mouse...';
+      } else {
+        valSpan.textContent = (bindingsDraft[key] || '—').toUpperCase();
+      }
     });
   }
 
@@ -1087,22 +1077,97 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // --- Bindings Listeners ---
-  const capturePad = document.getElementById('bindingCapturePad');
-  const padHint = document.getElementById('bindingPadHint');
-
-  function setBindingValue(actionKey, rawVal) {
-    if (!actionKey) return;
-    bindingsDraft[actionKey] = rawVal;
-    renderBindings();
-    updateCredDirty();
+  function stopListening() {
+    if (listeningActionKey) {
+      listeningActionKey = null;
+      renderBindings();
+    }
   }
 
-  document.querySelectorAll('.binding-action-row').forEach((row) => {
-    row.addEventListener('click', () => {
-      activeBindingAction = row.getAttribute('data-action-key');
-      if (capturePad) capturePad.classList.remove('listening');
-      if (padHint) padHint.textContent = 'Press key or click with mouse';
+  document.querySelectorAll('.hotkey-pill-btn').forEach((btn) => {
+    btn.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+    });
+
+    btn.addEventListener('mousedown', (e) => {
+      e.stopPropagation();
+      const actionKey = btn.getAttribute('data-action-key');
+      if (!actionKey) return;
+
+      if (listeningActionKey === actionKey) {
+        e.preventDefault();
+        let btnName = 'Mouse 1';
+        if (e.button === 1) btnName = 'Mouse 3';
+        else if (e.button === 2) btnName = 'Mouse 2';
+        else if (e.button === 3) btnName = 'Mouse 4';
+        else if (e.button === 4) btnName = 'Mouse 5';
+        else if (e.button > 4) btnName = `Mouse ${e.button + 1}`;
+
+        bindingsDraft[actionKey] = btnName;
+        listeningActionKey = null;
+        renderBindings();
+        updateCredDirty();
+      } else {
+        listeningActionKey = actionKey;
+        renderBindings();
+      }
+    });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (!listeningActionKey) return;
+
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      stopListening();
+      return;
+    }
+
+    if (['Control', 'Shift', 'Alt', 'Meta', 'CapsLock'].includes(e.key)) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    let parts = [];
+    if (e.ctrlKey) parts.push('ctrl');
+    if (e.altKey) parts.push('alt');
+    if (e.shiftKey) parts.push('shift');
+    if (e.metaKey) parts.push('cmd');
+
+    let keyName = e.key.toLowerCase();
+    if (keyName === ' ') keyName = 'space';
+    else if (keyName === 'arrowup') keyName = 'up';
+    else if (keyName === 'arrowdown') keyName = 'down';
+    else if (keyName === 'arrowleft') keyName = 'left';
+    else if (keyName === 'arrowright') keyName = 'right';
+
+    if (!parts.includes(keyName)) parts.push(keyName);
+    const finalKey = parts.join('+');
+
+    bindingsDraft[listeningActionKey] = finalKey;
+    listeningActionKey = null;
+    renderBindings();
+    updateCredDirty();
+  });
+
+  document.addEventListener('click', (e) => {
+    if (listeningActionKey && !e.target.closest('.hotkey-pill-btn') && !e.target.closest('.mouse-chip-btn')) {
+      stopListening();
+    }
+  });
+
+  document.querySelectorAll('.mouse-chip-btn').forEach((chip) => {
+    chip.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const mouseVal = chip.getAttribute('data-mouse-bind');
+      if (!mouseVal) return;
+      const targetAction = listeningActionKey || 'toggle_commands';
+      bindingsDraft[targetAction] = mouseVal;
+      listeningActionKey = null;
       renderBindings();
+      updateCredDirty();
     });
   });
 
@@ -1116,58 +1181,8 @@ document.addEventListener('DOMContentLoaded', () => {
     updateCredDirty();
   });
 
-  capturePad?.addEventListener('click', () => {
-    capturePad.classList.add('listening');
-    if (padHint) padHint.textContent = 'Listening... Press key or click mouse';
-    capturePad.focus();
-  });
-
-  capturePad?.addEventListener('contextmenu', (e) => {
-    e.preventDefault();
-  });
-
-  capturePad?.addEventListener('mousedown', (e) => {
-    if (!capturePad.classList.contains('listening')) return;
-    e.preventDefault();
-    e.stopPropagation();
-
-    let btnName = 'Mouse 1';
-    if (e.button === 1) btnName = 'Mouse 3';
-    else if (e.button === 2) btnName = 'Mouse 2';
-    else if (e.button === 3) btnName = 'Mouse 4';
-    else if (e.button === 4) btnName = 'Mouse 5';
-    else if (e.button > 4) btnName = `Mouse ${e.button + 1}`;
-
-    capturePad.classList.remove('listening');
-    if (padHint) padHint.textContent = 'Press key or click with mouse';
-    setBindingValue(activeBindingAction, btnName);
-  });
-
-  capturePad?.addEventListener('keydown', (e) => {
-    if (['Control', 'Shift', 'Alt', 'Meta', 'CapsLock'].includes(e.key)) return;
-    e.preventDefault();
-    e.stopPropagation();
-
-    let key = e.key.toLowerCase();
-    if (key === ' ') key = 'space';
-    capturePad.classList.remove('listening');
-    if (padHint) padHint.textContent = 'Press key or click with mouse';
-    setBindingValue(activeBindingAction, key);
-  });
-
-  document.querySelectorAll('.mouse-chip-btn').forEach((chip) => {
-    chip.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const mouseVal = chip.getAttribute('data-mouse-bind');
-      if (mouseVal && activeBindingAction) {
-        if (capturePad) capturePad.classList.remove('listening');
-        if (padHint) padHint.textContent = 'Press key or click with mouse';
-        setBindingValue(activeBindingAction, mouseVal);
-      }
-    });
-  });
-
   document.getElementById('btnResetBindings')?.addEventListener('click', () => {
+    listeningActionKey = null;
     bindingsDraft = { ...DEFAULT_BINDINGS };
     renderBindings();
     updateCredDirty();
@@ -1329,6 +1344,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 7. Keyboard Shortcuts (⌘1, ⌘2, ⌘3, Escape)
   document.addEventListener('keydown', (e) => {
+    if (listeningActionKey) return;
     if (e.key === 'Escape' && currentPage !== 'home') {
       navigateTo('home');
     } else if ((e.metaKey || e.ctrlKey) && e.key === '1') {

@@ -5,7 +5,7 @@ a = Analysis(
     ['launcher\\main.py'],
     pathex=[],
     binaries=[],
-    datas=[('launcher/web', 'launcher/web'), ('launcher/launcher_icon.ico', 'launcher'), ('app.txt', '.')],
+    datas=[('launcher\\web', 'launcher\\web'), ('launcher\\launcher_icon.ico', 'launcher'), ('app.txt', '.')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

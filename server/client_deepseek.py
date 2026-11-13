@@ -31,12 +31,14 @@ def call_local_deepseek(
     *,
     api_key: str,
     model: str = "",
-    temperature: float = 0.7,
+    temperature: float = 0.1,
     system_instruction: str = "",
+    max_tokens: int = 16384,
+    timeout: int = 90,
 ) -> dict:
     if not api_key:
         raise ValueError(
-            "Missing DeepSeek API key. Set 'api' in config.json, or DEEPSEEK_API_KEY in credentials.txt / environment variable."
+            "Missing DeepSeek API key. Set 'api' in config.json, or DEEPSEEK_API_KEY in credentials.mommyfile / environment variable."
         )
 
     if not model:
@@ -60,12 +62,18 @@ def call_local_deepseek(
             }
         })
 
+    speed_guard = (
+        "\nIMPORTANT: Be fast, concise, and direct. Do not engage in lengthy internal speculation. "
+        "Immediately output the solution in the required JSON format."
+    )
+
     if system_instruction:
-        deepseek_sys_prompt = system_instruction
+        deepseek_sys_prompt = system_instruction.strip() + speed_guard
     else:
         deepseek_sys_prompt = (
             AI_SYS_INSTRUCTION.strip()
             + "\nYou must respond strictly in JSON format with key 'Correct option' containing a list of strings of the correct option(s). Example: {\"Correct option\": [\"option text\"]}"
+            + speed_guard
         )
 
     payload = {
@@ -75,6 +83,7 @@ def call_local_deepseek(
             {"role": "user", "content": user_content},
         ],
         "temperature": temperature,
+        "max_tokens": max_tokens,
         "response_format": {"type": "json_object"},
     }
 
@@ -86,10 +95,10 @@ def call_local_deepseek(
                 "https://api.deepseek.com/chat/completions",
                 headers=headers,
                 json=payload,
-                timeout=(15, 60),
+                timeout=(15, timeout),
             )
             break
-        except (requests.exceptions.ConnectTimeout, requests.exceptions.ConnectionError) as exc:
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as exc:
             if attempt < 3:
                 print(f"DeepSeek connection timeout/drop (attempt {attempt}/3). Retrying...", flush=True)
                 time.sleep(1.0)

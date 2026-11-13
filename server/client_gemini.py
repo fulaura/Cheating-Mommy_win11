@@ -37,7 +37,7 @@ def call_local_gemini(
 
     if not api_key:
         raise ValueError(
-            "Missing Gemini API key. Set 'api' in config.json, or GEMINI_API_KEY in credentials.txt / environment variable."
+            "Missing Gemini API key. Set 'api' in config.json, or GEMINI_API_KEY in credentials.mommyfile / environment variable."
         )
 
     if not model:

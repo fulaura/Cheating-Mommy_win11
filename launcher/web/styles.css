@@ -111,13 +111,16 @@ html[data-theme="light"] {
    Reset & Global Sharp Geometric Font Rendering
    ========================================================================== */
 
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
 
-html, body {
+html,
+body {
   width: 100%;
   height: 100%;
   background-color: var(--color-void);
@@ -134,7 +137,10 @@ html, body {
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
-button, input, select, textarea {
+button,
+input,
+select,
+textarea {
   font-family: inherit;
   text-rendering: geometricPrecision;
 }
@@ -337,12 +343,15 @@ body.minimized .launcher {
 html[data-theme="dark"] .icon-sun {
   display: none;
 }
+
 html[data-theme="dark"] .icon-moon {
   display: block;
 }
+
 html[data-theme="light"] .icon-moon {
   display: none;
 }
+
 html[data-theme="light"] .icon-sun {
   display: block;
 }
@@ -413,6 +422,7 @@ html[data-theme="light"] .icon-sun {
     opacity: 0;
     transform: translateY(6px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -455,19 +465,17 @@ html[data-theme="light"] .icon-sun {
   height: clamp(340px, 42vh, 600px);
   left: -6%;
   top: 4%;
-  background: radial-gradient(
-    ellipse 50% 50% at 50% 50%,
-    rgba(20, 35, 15, 0.34) 0%,
-    rgba(20, 35, 15, 0.34) 14%,
-    rgba(14, 25, 11, 0.27) 21%,
-    rgba(14, 25, 11, 0.27) 33%,
-    rgba(9, 17, 7, 0.20) 40%,
-    rgba(9, 17, 7, 0.20) 53%,
-    rgba(5, 10, 4, 0.13) 61%,
-    rgba(5, 10, 4, 0.13) 74%,
-    rgba(2, 5, 2, 0.06) 82%,
-    transparent 98%
-  );
+  background: radial-gradient(ellipse 50% 50% at 50% 50%,
+      rgba(20, 35, 15, 0.34) 0%,
+      rgba(20, 35, 15, 0.34) 14%,
+      rgba(14, 25, 11, 0.27) 21%,
+      rgba(14, 25, 11, 0.27) 33%,
+      rgba(9, 17, 7, 0.20) 40%,
+      rgba(9, 17, 7, 0.20) 53%,
+      rgba(5, 10, 4, 0.13) 61%,
+      rgba(5, 10, 4, 0.13) 74%,
+      rgba(2, 5, 2, 0.06) 82%,
+      transparent 98%);
 }
 
 /* Bottom-Left Region (below/around menu cards): Soft stepped botanical shadow point gradient */
@@ -476,19 +484,17 @@ html[data-theme="light"] .icon-sun {
   height: clamp(380px, 46vh, 660px);
   left: 2%;
   bottom: -10%;
-  background: radial-gradient(
-    ellipse 50% 50% at 50% 50%,
-    rgba(23, 40, 17, 0.38) 0%,
-    rgba(23, 40, 17, 0.38) 14%,
-    rgba(16, 28, 12, 0.30) 21%,
-    rgba(16, 28, 12, 0.30) 33%,
-    rgba(10, 19, 8, 0.22) 40%,
-    rgba(10, 19, 8, 0.22) 53%,
-    rgba(6, 11, 5, 0.14) 61%,
-    rgba(6, 11, 5, 0.14) 74%,
-    rgba(3, 6, 3, 0.07) 82%,
-    transparent 98%
-  );
+  background: radial-gradient(ellipse 50% 50% at 50% 50%,
+      rgba(23, 40, 17, 0.38) 0%,
+      rgba(23, 40, 17, 0.38) 14%,
+      rgba(16, 28, 12, 0.30) 21%,
+      rgba(16, 28, 12, 0.30) 33%,
+      rgba(10, 19, 8, 0.22) 40%,
+      rgba(10, 19, 8, 0.22) 53%,
+      rgba(6, 11, 5, 0.14) 61%,
+      rgba(6, 11, 5, 0.14) 74%,
+      rgba(3, 6, 3, 0.07) 82%,
+      transparent 98%);
 }
 
 /* Mid-Left / Center Bridge: Soft stepped dark olive contour */
@@ -497,17 +503,15 @@ html[data-theme="light"] .icon-sun {
   height: clamp(300px, 36vh, 520px);
   left: 24%;
   top: 44%;
-  background: radial-gradient(
-    ellipse 50% 50% at 50% 50%,
-    rgba(16, 28, 13, 0.28) 0%,
-    rgba(16, 28, 13, 0.28) 16%,
-    rgba(11, 20, 9, 0.21) 24%,
-    rgba(11, 20, 9, 0.21) 39%,
-    rgba(7, 13, 6, 0.14) 47%,
-    rgba(7, 13, 6, 0.14) 64%,
-    rgba(3, 6, 3, 0.07) 73%,
-    transparent 96%
-  );
+  background: radial-gradient(ellipse 50% 50% at 50% 50%,
+      rgba(16, 28, 13, 0.28) 0%,
+      rgba(16, 28, 13, 0.28) 16%,
+      rgba(11, 20, 9, 0.21) 24%,
+      rgba(11, 20, 9, 0.21) 39%,
+      rgba(7, 13, 6, 0.14) 47%,
+      rgba(7, 13, 6, 0.14) 64%,
+      rgba(3, 6, 3, 0.07) 73%,
+      transparent 96%);
 }
 
 /* Upper-Right Region (above the flowers): Soft stepped deep dusk plum & moss point gradient */
@@ -516,17 +520,15 @@ html[data-theme="light"] .icon-sun {
   height: clamp(340px, 40vh, 580px);
   right: 4%;
   top: 2%;
-  background: radial-gradient(
-    ellipse 50% 50% at 50% 50%,
-    rgba(19, 15, 25, 0.32) 0%,
-    rgba(19, 15, 25, 0.32) 15%,
-    rgba(13, 21, 13, 0.24) 23%,
-    rgba(13, 21, 13, 0.24) 38%,
-    rgba(8, 14, 8, 0.16) 46%,
-    rgba(8, 14, 8, 0.16) 62%,
-    rgba(4, 8, 5, 0.08) 72%,
-    transparent 96%
-  );
+  background: radial-gradient(ellipse 50% 50% at 50% 50%,
+      rgba(19, 15, 25, 0.32) 0%,
+      rgba(19, 15, 25, 0.32) 15%,
+      rgba(13, 21, 13, 0.24) 23%,
+      rgba(13, 21, 13, 0.24) 38%,
+      rgba(8, 14, 8, 0.16) 46%,
+      rgba(8, 14, 8, 0.16) 62%,
+      rgba(4, 8, 5, 0.08) 72%,
+      transparent 96%);
 }
 
 html[data-theme="light"] .bg-point-gradients {
@@ -586,16 +588,14 @@ html[data-theme="light"] .bg-point-gradients {
   padding: 0.1em 0.08em 0.22em;
   margin: -0.1em -0.08em -0.22em;
   letter-spacing: -0.032em;
-  background: linear-gradient(
-    112deg,
-    var(--text-grad-1) 0%,
-    var(--text-grad-1) 28%,
-    var(--text-grad-3) 44%,
-    var(--text-grad-4) 54%,
-    var(--text-grad-5) 64%,
-    var(--text-grad-1) 80%,
-    var(--text-grad-2) 100%
-  );
+  background: linear-gradient(112deg,
+      var(--text-grad-1) 0%,
+      var(--text-grad-1) 28%,
+      var(--text-grad-3) 44%,
+      var(--text-grad-4) 54%,
+      var(--text-grad-5) 64%,
+      var(--text-grad-1) 80%,
+      var(--text-grad-2) 100%);
   background-size: 320% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -607,6 +607,7 @@ html[data-theme="light"] .bg-point-gradients {
   0% {
     background-position: 0% 50%;
   }
+
   100% {
     background-position: 100% 50%;
   }
@@ -962,49 +963,37 @@ html[data-theme="light"] .video-ambient-bloom {
   opacity: 0;
   transition: opacity 0.25s ease;
   pointer-events: none;
-  clip-path: polygon(
-    2.27% 67.44%, 1.59% 62.79%, 1.82% 55.81%, 4.77% 17.44%, 5.68% 11.63%, 7.73% 10.47%,
-    20.45% 8.72%, 33.64% 5.81%, 48.86% 9.88%, 65.00% 9.30%, 79.55% 8.72%, 95.23% 12.79%,
-    94.68% 24.45%, 94.46% 37.21%, 94.62% 51.71%, 95.23% 68.60%, 81.82% 66.28%, 73.64% 69.77%,
-    63.18% 66.86%, 52.73% 68.60%, 40.45% 68.02%, 28.64% 68.60%, 15.45% 65.70%
-  );
+  clip-path: polygon(2.27% 67.44%, 1.59% 62.79%, 1.82% 55.81%, 4.77% 17.44%, 5.68% 11.63%, 7.73% 10.47%,
+      20.45% 8.72%, 33.64% 5.81%, 48.86% 9.88%, 65.00% 9.30%, 79.55% 8.72%, 95.23% 12.79%,
+      94.68% 24.45%, 94.46% 37.21%, 94.62% 51.71%, 95.23% 68.60%, 81.82% 66.28%, 73.64% 69.77%,
+      63.18% 66.86%, 52.73% 68.60%, 40.45% 68.02%, 28.64% 68.60%, 15.45% 65.70%);
 }
 
 .app-card[data-app="cheating-mommy"] .card-spotlight {
-  background: radial-gradient(
-    220px circle at var(--mouse-x, 85%) var(--mouse-y, 50%),
-    rgba(142, 172, 102, 0.12),
-    transparent 70%
-  );
+  background: radial-gradient(220px circle at var(--mouse-x, 85%) var(--mouse-y, 50%),
+      rgba(142, 172, 102, 0.12),
+      transparent 70%);
 }
 
 .app-card[data-app="cheating-mommy-console"] .card-spotlight {
-  clip-path: polygon(
-    2.27% 67.44%, 1.59% 62.79%, 1.82% 55.81%, 4.77% 17.44%, 5.68% 11.63%, 7.73% 10.47%,
-    20.45% 8.72%, 33.64% 5.81%, 48.86% 9.88%, 65.00% 9.30%, 79.55% 8.72%, 92.95% 12.79%,
-    92.79% 24.45%, 92.70% 37.21%, 92.73% 51.71%, 92.95% 68.60%, 81.82% 66.28%, 73.64% 69.77%,
-    63.18% 66.86%, 52.73% 68.60%, 40.45% 68.02%, 28.64% 68.60%, 15.45% 65.70%
-  );
-  background: radial-gradient(
-    220px circle at var(--mouse-x, 85%) var(--mouse-y, 50%),
-    rgba(168, 162, 214, 0.13),
-    transparent 70%
-  );
+  clip-path: polygon(2.27% 67.44%, 1.59% 62.79%, 1.82% 55.81%, 4.77% 17.44%, 5.68% 11.63%, 7.73% 10.47%,
+      20.45% 8.72%, 33.64% 5.81%, 48.86% 9.88%, 65.00% 9.30%, 79.55% 8.72%, 92.95% 12.79%,
+      92.79% 24.45%, 92.70% 37.21%, 92.73% 51.71%, 92.95% 68.60%, 81.82% 66.28%, 73.64% 69.77%,
+      63.18% 66.86%, 52.73% 68.60%, 40.45% 68.02%, 28.64% 68.60%, 15.45% 65.70%);
+  background: radial-gradient(220px circle at var(--mouse-x, 85%) var(--mouse-y, 50%),
+      rgba(168, 162, 214, 0.13),
+      transparent 70%);
 }
 
 .app-card[data-app="mommy-tool"] .card-spotlight {
-  clip-path: polygon(
-    2.27% 67.44%, 1.59% 62.79%, 1.82% 55.81%, 4.77% 17.44%, 5.68% 11.63%, 7.73% 10.47%,
-    20.45% 8.72%, 33.64% 5.81%, 48.86% 9.88%, 65.00% 9.30%, 79.55% 8.72%, 94.55% 12.79%,
-    94.12% 24.45%, 93.84% 37.21%, 93.68% 51.71%, 93.64% 68.60%, 81.82% 66.28%, 73.64% 69.77%,
-    63.18% 66.86%, 52.73% 68.60%, 40.45% 68.02%, 28.64% 68.60%, 15.45% 65.70%
-  );
-  background: radial-gradient(
-    220px circle at var(--mouse-x, 85%) var(--mouse-y, 50%),
-    rgba(236, 72, 153, 0.11),
-    rgba(235, 87, 87, 0.05) 45%,
-    transparent 75%
-  );
+  clip-path: polygon(2.27% 67.44%, 1.59% 62.79%, 1.82% 55.81%, 4.77% 17.44%, 5.68% 11.63%, 7.73% 10.47%,
+      20.45% 8.72%, 33.64% 5.81%, 48.86% 9.88%, 65.00% 9.30%, 79.55% 8.72%, 94.55% 12.79%,
+      94.12% 24.45%, 93.84% 37.21%, 93.68% 51.71%, 93.64% 68.60%, 81.82% 66.28%, 73.64% 69.77%,
+      63.18% 66.86%, 52.73% 68.60%, 40.45% 68.02%, 28.64% 68.60%, 15.45% 65.70%);
+  background: radial-gradient(220px circle at var(--mouse-x, 85%) var(--mouse-y, 50%),
+      rgba(236, 72, 153, 0.11),
+      rgba(235, 87, 87, 0.05) 45%,
+      transparent 75%);
 }
 
 .app-card:hover {
@@ -1276,7 +1265,7 @@ html[data-theme="light"] .app-card.active .card-icon-img {
   cursor: pointer;
 }
 
-.subpage-row + .subpage-row {
+.subpage-row+.subpage-row {
   border-top: 1px solid var(--color-graphite);
 }
 
@@ -1759,16 +1748,20 @@ html[data-theme="light"] .root-trunk {
   stroke: rgba(78, 106, 46, 0.75);
   filter: drop-shadow(0 0 3px rgba(78, 106, 46, 0.3));
 }
+
 html[data-theme="light"] .root-bark {
   stroke: rgba(120, 126, 134, 0.3);
 }
+
 html[data-theme="light"] .config-root-branch .root-line {
   stroke: rgba(120, 126, 134, 0.35);
 }
+
 html[data-theme="light"] .config-root-branch.active .root-line {
   stroke: rgb(78, 106, 46);
   filter: drop-shadow(0 0 4px rgba(78, 106, 46, 0.5));
 }
+
 html[data-theme="light"] .config-root-branch.active .root-bud {
   fill: rgb(78, 106, 46);
   filter: drop-shadow(0 0 5px rgba(78, 106, 46, 0.7));
@@ -1845,10 +1838,13 @@ html[data-theme="light"] .config-tab-btn.has-unsaved::after {
 
 /* Breathing pulse for the glowing active bud */
 @keyframes rootPulse {
-  0%, 100% {
+
+  0%,
+  100% {
     transform: scale(1);
     opacity: 0.9;
   }
+
   50% {
     transform: scale(1.4);
     opacity: 1;
@@ -1873,6 +1869,7 @@ html[data-theme="light"] .config-tab-btn.has-unsaved::after {
     opacity: 0;
     transform: translateY(6px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -2129,10 +2126,13 @@ html[data-theme="light"] .config-range-slider::-webkit-slider-thumb {
 }
 
 @keyframes keyListeningGlow {
-  0%, 100% {
+
+  0%,
+  100% {
     box-shadow: 0 0 8px rgba(142, 172, 102, 0.35);
     border-color: rgb(164, 198, 120);
   }
+
   50% {
     box-shadow: 0 0 16px rgba(142, 172, 102, 0.65);
     border-color: rgb(186, 222, 142);
@@ -2291,7 +2291,7 @@ html[data-theme="light"] .config-flower {
   vector-effect: non-scaling-stroke;
 }
 
-.config-branch-divider path + path {
+.config-branch-divider path+path {
   fill: rgba(142, 172, 102, 0.1);
 }
 
@@ -2326,7 +2326,7 @@ html[data-theme="light"] .config-branch-divider path {
   cursor: default;
 }
 
-.config-panel .subpage-row + .subpage-row {
+.config-panel .subpage-row+.subpage-row {
   border-top: none;
 }
 
@@ -2696,7 +2696,7 @@ html[data-theme="light"] .settings-flower {
   user-select: none;
 }
 
-.settings-panel .subpage-row + .subpage-row {
+.settings-panel .subpage-row+.subpage-row {
   border-top: none;
 }
 

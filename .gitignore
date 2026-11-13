@@ -8,7 +8,10 @@ build/
 Output/
 launcher.log
 credentials.txt
+credentials.mommyfile
+*.mommyfile
 device/captures/
 device/logs/
+dist/device/
 scratch/
 launcher/web_backup/

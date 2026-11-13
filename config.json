@@ -75,6 +75,9 @@
     "save_photo": true,
     "save_dir": "device/captures",
     "save_session_log": "device/logs",
-    "device_context": ""
+    "device_context": "",
+    "image_rotation": 85,
+    "max_tokens": 16384,
+    "timeout": 90
   }
 }

@@ -19,7 +19,7 @@ const int DISCOVERY_PORT = 4210;
 // motion)
 #define MANUAL_EXPOSURE true
 #define MANUAL_EXPOSURE_VAL                                                    \
-  300 // 0 to 1200 (lower = faster shutter/darker, higher = brighter/slower)
+  340 // 0 to 1200 (lower = faster shutter/darker, higher = brighter/slower)
 #define CONTRAST_BOOST 1 // -2 to 2 (1 = crisp text contrast on white paper)
 
 // Camera Pins
@@ -233,73 +233,162 @@ void executeHapticPattern(int questionNumber, int optionNumber) {
   }
 }
 
-void loop() {
-  // Trigger instantly on the slightest button touch / tap
-  if (digitalRead(BUTTON_PIN) == LOW) {
-    // If the server IP is not yet resolved, discover it first
-    if (serverUrl == "") {
-      if (!discoverServer()) {
-        delay(300);
-        return;
-      }
+// Captures and uploads a frame with ?seq=X&total=Y
+bool captureAndSendFrame(int seq, int total) {
+  // If the server IP is not yet resolved, discover it first
+  if (serverUrl == "") {
+    if (!discoverServer()) {
+      delay(300);
+      return false;
     }
+  }
 
-    Serial.println("Button pressed. Capturing frame...");
+  // 1. Flush stale pre-buffered DMA frame (captured while moving hand)
+  camera_fb_t *fb = esp_camera_fb_get();
+  if (fb) {
+    esp_camera_fb_return(fb);
+  }
 
-    // Flush stale pre-buffered DMA frame (captured while moving hand)
-    camera_fb_t *fb = esp_camera_fb_get();
-    if (fb) {
-      esp_camera_fb_return(fb);
-    }
+  // 2. Capture the fresh, motionless frame
+  fb = esp_camera_fb_get();
+  if (!fb) {
+    Serial.println("Capture failed");
+    return false;
+  }
 
-    // Capture the fresh, motionless frame
-    fb = esp_camera_fb_get();
-    if (!fb) {
-      Serial.println("Capture failed");
-      delay(200);
-      return;
-    }
+  bool success = false;
+  if (WiFi.status() == WL_CONNECTED) {
+    HTTPClient http;
+    String targetUrl = serverUrl + "?seq=" + String(seq) + "&total=" + String(total);
+    Serial.printf("[HTTP] Uploading frame %d/%d (%d bytes) to %s...\n", seq, total, fb->len, targetUrl.c_str());
+    http.begin(targetUrl);
+    http.setTimeout(25000); // Allow sufficient timeout for AI processing
+    http.addHeader("Content-Type", "image/jpeg");
 
-    if (WiFi.status() == WL_CONNECTED) {
-      HTTPClient http;
-      http.begin(serverUrl);
-      http.setTimeout(25000); // Allow sufficient timeout for AI processing
-      http.addHeader("Content-Type", "image/jpeg");
+    int httpResponseCode = http.POST(fb->buf, fb->len);
+    if (httpResponseCode == 200) {
+      String response = http.getString();
+      Serial.printf("[+] Server Response: %s\n", response.c_str());
 
-      int httpResponseCode = http.POST(fb->buf, fb->len);
-      if (httpResponseCode == 200) {
-        String response = http.getString();
-        Serial.printf("[+] Server Response: %s\n", response.c_str());
-
+      // If intermediate part of multi-photo sequence (seq < total)
+      if (seq < total) {
+        // 1 short pulse (120ms): Confirms Part 1 is saved on server! Move hand and tap.
+        digitalWrite(MOTOR_PIN, HIGH);
+        delay(120);
+        digitalWrite(MOTOR_PIN, LOW);
+        success = true;
+      } else {
+        // Final response: Parse question & option for haptic feedback
         int questionNumber = parseJsonInt(response, "number");
         int optionNumber = parseJsonInt(response, "option");
         Serial.printf("[+] Haptic Target -> Question: %d, Option: %d\n",
                       questionNumber, optionNumber);
 
-        // Execute haptic feedback: number times -> 1 long -> option times
-        executeHapticPattern(questionNumber, optionNumber);
-      } else if (httpResponseCode > 0) {
-        String response = http.getString();
-        Serial.printf("[-] Server returned error code (%d): %s\n",
-                      httpResponseCode, response.c_str());
-        // Warning buzz (3 short bursts)
-        for (int i = 0; i < 3; i++) {
-          digitalWrite(MOTOR_PIN, HIGH);
-          delay(70);
-          digitalWrite(MOTOR_PIN, LOW);
-          delay(70);
+        if (optionNumber <= 0) {
+          // Warning/Recapture buzz (3 short bursts)
+          Serial.println("[!] Option 0 received -> Warning buzz (recapture)");
+          for (int i = 0; i < 3; i++) {
+            digitalWrite(MOTOR_PIN, HIGH);
+            delay(70);
+            digitalWrite(MOTOR_PIN, LOW);
+            delay(70);
+          }
+        } else {
+          // Execute haptic feedback: number times -> 1 long -> option times
+          executeHapticPattern(questionNumber, optionNumber);
         }
-      } else {
-        Serial.printf("[-] POST failed, error: %d\n", httpResponseCode);
-        // If connection dropped/IP changed, invalidate cached URL
-        if (httpResponseCode < 0) {
-          serverUrl = "";
-        }
+        success = true;
       }
-      http.end();
+    } else if (httpResponseCode > 0) {
+      String response = http.getString();
+      Serial.printf("[-] Server returned error code (%d): %s\n",
+                    httpResponseCode, response.c_str());
+      // Warning buzz (3 short bursts)
+      for (int i = 0; i < 3; i++) {
+        digitalWrite(MOTOR_PIN, HIGH);
+        delay(70);
+        digitalWrite(MOTOR_PIN, LOW);
+        delay(70);
+      }
+    } else {
+      Serial.printf("[-] POST failed, error: %d\n", httpResponseCode);
+      if (httpResponseCode < 0) {
+        serverUrl = "";
+      }
+    }
+    http.end();
+  }
+
+  esp_camera_fb_return(fb);
+  return success;
+}
+
+bool inMultiMode = false;
+unsigned long multiModeStartTime = 0;
+
+void loop() {
+  // Safety timeout: if multi-mode was armed but 2nd tap never occurred within 30s, reset
+  if (inMultiMode && (millis() - multiModeStartTime > 30000)) {
+    Serial.println("[MULTI] 30s timeout elapsed without Shot 2. Resetting to single mode.");
+    inMultiMode = false;
+  }
+
+  if (digitalRead(BUTTON_PIN) == LOW) {
+    if (inMultiMode) {
+      // Waiting for Shot 2: A quick tap captures Frame 2 and completes the sequence
+      Serial.println("[MULTI] Tap detected for Shot 2/2!");
+      
+      // Debounce & wait for finger release
+      while (digitalRead(BUTTON_PIN) == LOW) {
+        delay(10);
+      }
+      delay(80); // 80ms settle time after release to eliminate motion blur
+
+      captureAndSendFrame(2, 2);
+      inMultiMode = false;
+      delay(400); // Cooldown
+      return;
     }
 
-    esp_camera_fb_return(fb);
-    delay(400); // Brief cooldown after cycle completes
+    // Single-mode: measure button hold duration
+    unsigned long pressStart = millis();
+    bool holdTriggered = false;
+
+    while (digitalRead(BUTTON_PIN) == LOW) {
+      if (!holdTriggered && (millis() - pressStart >= 750)) {
+        holdTriggered = true;
+        Serial.println("[MULTI] Hold detected (>=0.75s)! Arming 2-photo mode...");
+        
+        // Haptic feedback: 2 fast pulses (..) confirming multi-mode armed
+        digitalWrite(MOTOR_PIN, HIGH); delay(60); digitalWrite(MOTOR_PIN, LOW); delay(60);
+        digitalWrite(MOTOR_PIN, HIGH); delay(60); digitalWrite(MOTOR_PIN, LOW);
+        break;
+      }
+      delay(10);
+    }
+
+    if (holdTriggered) {
+      // Wait for user to release finger after hold buzz
+      while (digitalRead(BUTTON_PIN) == LOW) {
+        delay(10);
+      }
+      delay(100); // 100ms settle time after release
+
+      // Capture and send Shot 1/2
+      Serial.println("[MULTI] Capturing Shot 1/2 (Question header)...");
+      if (captureAndSendFrame(1, 2)) {
+        inMultiMode = true;
+        multiModeStartTime = millis();
+        Serial.println("[MULTI] Shot 1 sent. Waiting for Shot 2 (align and tap)...");
+      }
+      delay(400);
+      return;
+    }
+
+    // Quick tap (< 0.75s) -> 1 Photo (Normal Single Mode)
+    delay(50); // Settle time
+    Serial.println("[SINGLE] Quick tap detected. Capturing single frame (1/1)...");
+    captureAndSendFrame(1, 1);
+    delay(400); // Cooldown
   }
 }

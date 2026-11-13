@@ -460,15 +460,12 @@ class LauncherApi:
             return {"success": False, "message": f"Error saving configuration: {exc}"}
 
     def save_credentials(self, data: dict[str, str]) -> dict[str, Any]:
-        """Saves credentials directly to %APPDATA%/Cheating Mommy/credentials.txt."""
-        creds_path = get_credentials_path()
+        """Saves encrypted credentials directly to %APPDATA%/Cheating Mommy/credentials.mommyfile."""
         try:
-            os.makedirs(os.path.dirname(creds_path), exist_ok=True)
-            with open(creds_path, "w", encoding="utf-8") as f:
-                for k, v in data.items():
-                    if v is not None:
-                        f.write(f"{k}={v}\n")
-            return {"success": True, "message": "Credentials saved successfully."}
+            from core.credentials import save_credentials as core_save_creds
+            if core_save_creds(data):
+                return {"success": True, "message": "Credentials saved successfully."}
+            return {"success": False, "message": "Could not write credentials file."}
         except Exception as exc:
             return {"success": False, "message": f"Error saving credentials: {exc}"}
 

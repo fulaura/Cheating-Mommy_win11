@@ -1,4 +1,4 @@
-AI & Credentials Reference (%APPDATA%\Cheating Mommy\credentials.txt):
+AI & Credentials Reference (%APPDATA%\Cheating Mommy\credentials.mommyfile):
   (You can edit this file directly or run update_credentials.exe to modify settings interactively)
 
 SERVER_URL (string)
@@ -179,3 +179,30 @@ ui.context_window.button_size (int)
 
 ui.context_window.button_opacity (float)
   Opacity for the Reset and Apply buttons below the text area (0.0 to 1.0, default 0.8).
+
+device.active (bool)
+  Enable or disable ESP32 device receiver background loop.
+
+device.image_rotation (int)
+  Clockwise image rotation before sending to AI: 0, 90, 180, or 270 degrees.
+  Use 90, 180, or 270 if the device camera is held or mounted sideways/upside-down.
+  Keeping photos upright drastically speeds up AI response times and improves OCR accuracy.
+
+device.max_tokens (int)
+  Token ceiling for local AI thinking/reasoning responses (default 2048).
+  Prevents thinking models from looping excessively on blurry photos.
+
+device.timeout (int)
+  HTTP read timeout in seconds for AI completions (default 90).
+
+device.save_photo (bool)
+  Save received captures to device/captures (default true).
+
+device.save_dir (string)
+  Directory to save photo captures (default "device/captures").
+
+device.save_session_log (string)
+  Directory to save session exam logs (default "device/logs").
+
+device.device_context (string)
+  Optional persistent context string appended to every query sent from the hardware device.

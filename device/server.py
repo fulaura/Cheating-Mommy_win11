@@ -14,8 +14,10 @@ from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from starlette.requests import ClientDisconnect
+from starlette.responses import Response
 import uvicorn
-from PIL import Image
+from PIL import Image, ImageEnhance, ImageOps
 
 # Ensure project root is in sys.path
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -31,11 +33,58 @@ HTTP_PORT = 8000
 
 app = FastAPI(title="Mommy Tool", description="ESP32 Haptic Exam Assistant Device Server")
 
+
+@app.exception_handler(ClientDisconnect)
+async def client_disconnect_handler(request: Request, exc: ClientDisconnect):
+    print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] [!] Client disconnected prematurely during upload.", file=sys.stderr)
+    return Response(status_code=499)
+
 # Session state
 _STOP_EVENT = threading.Event()
 _SESSION_START_TIME = datetime.now()
 _SESSION_LOG_PATH: str | None = None
 _SESSION_LOG_LOCK = threading.Lock()
+
+# Multi-photo batch session state: client_ip -> list of {image, filename, time}
+_BATCH_SESSIONS: dict[str, list[dict[str, Any]]] = {}
+_BATCH_LOCK = threading.Lock()
+
+
+def stitch_images_vertically(images: list[Image.Image]) -> Image.Image:
+    """Stitches multiple PIL images vertically into a single seamless image."""
+    if len(images) == 1:
+        return images[0]
+
+    max_w = max(img.width for img in images)
+    resized = []
+    for img in images:
+        if img.width != max_w:
+            new_h = int(img.height * (max_w / img.width))
+            resized.append(img.resize((max_w, new_h), Image.LANCZOS))
+        else:
+            resized.append(img)
+
+    total_h = sum(img.height for img in resized)
+    stitched = Image.new("RGB", (max_w, total_h), (255, 255, 255))
+
+    y = 0
+    for img in resized:
+        stitched.paste(img, (0, y))
+        y += img.height
+
+    return stitched
+
+
+def enhance_for_ocr(image: Image.Image) -> Image.Image:
+    """Auto-levels contrast and sharpens faint handwriting on paper for OCR."""
+    try:
+        if image.mode != "RGB":
+            image = image.convert("RGB")
+        enhanced = ImageOps.autocontrast(image, cutoff=2)
+        enhanced = ImageEnhance.Contrast(enhanced).enhance(1.3)
+        return enhanced
+    except Exception:
+        return image
 
 
 def get_local_ip() -> str:
@@ -105,6 +154,7 @@ def append_session_log(
     timestamp_str: str,
     photo_name: str | None,
     device_context: str,
+    question_text: str = "",
     number: int,
     option: int,
     answer: str,
@@ -125,6 +175,7 @@ def append_session_log(
                     f.write(f"Photo           : {photo_name}\n")
                 if device_context:
                     f.write(f"Device Context  : {device_context}\n")
+                f.write(f"Question Text   : {question_text if question_text else 'None'}\n")
                 f.write(f"Question Number : {number if number > 0 else 'None (0)'}\n")
                 f.write(f"Selected Option : {option} ({letter})\n")
                 f.write(f"Answer Text     : {answer}\n")
@@ -189,15 +240,21 @@ def index():
 
 
 @app.post("/upload")
-async def receive_frame(request: Request):
+async def receive_frame(request: Request, seq: int = 1, total: int = 1):
     """
     Receives camera frame from ESP32, feeds into AI pipeline,
     and returns question number & option index for haptic vibration feedback.
+    Supports multi-photo sequences (?seq=1&total=2, ?seq=2&total=2).
     """
-    image_bytes = await request.body()
+    try:
+        image_bytes = await request.body()
+    except (ClientDisconnect, ConnectionResetError, asyncio.CancelledError):
+        print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] [!] Client disconnected before upload completed (partial frame dropped).", file=sys.stderr)
+        return Response(status_code=499)
+
     if not image_bytes:
         print("[!] Received empty body from ESP32", file=sys.stderr)
-        return JSONResponse(status_code=400, content={"error": "Empty body", "number": 0, "option": 0})
+        return JSONResponse(status_code=400, content={"error": "Empty body", "question": "", "number": 0, "option": 0})
 
     now = datetime.now()
     timestamp_str = now.strftime("%Y-%m-%d %H:%M:%S")
@@ -213,42 +270,108 @@ async def receive_frame(request: Request):
         return {
             "status": "disabled",
             "message": "device.active is false in config.json",
+            "question": "",
             "number": 0,
             "option": 0,
             "answer": "Device is set to inactive in config.json",
         }
-
-    # Save photo if enabled
-    saved_filename = None
-    if bool(device_cfg.get("save_photo", True)):
-        save_dir_cfg = device_cfg.get("save_dir", "device/captures")
-        base_dir = get_base_dir()
-        target_dir = save_dir_cfg if os.path.isabs(save_dir_cfg) else os.path.join(base_dir, save_dir_cfg)
-        try:
-            os.makedirs(target_dir, exist_ok=True)
-            saved_filename = f"capture_{now.strftime('%Y-%m-%d_%H-%M-%S')}.jpg"
-            saved_path = os.path.join(target_dir, saved_filename)
-            with open(saved_path, "wb") as f:
-                f.write(image_bytes)
-            print(f"[+] Photo saved: {saved_path} ({len(image_bytes)} bytes)")
-        except Exception as e:
-            print(f"[!] Warning: Could not save photo: {e}", file=sys.stderr)
 
     # Convert to PIL Image
     try:
         pil_image = Image.open(io.BytesIO(image_bytes))
     except Exception as e:
         print(f"[!] Error: Could not decode JPEG from ESP32: {e}", file=sys.stderr)
-        return JSONResponse(status_code=400, content={"error": f"Invalid image format: {e}", "number": 0, "option": 0})
+        return JSONResponse(status_code=400, content={"error": f"Invalid image format: {e}", "question": "", "number": 0, "option": 0})
+
+    # Apply camera image rotation if configured (0, 90, 180, 270 degrees clockwise)
+    rotation = int(device_cfg.get("image_rotation", 0) or 0)
+    if rotation % 360 != 0:
+        pil_image = pil_image.rotate(-rotation, expand=True)
+        print(f"[*] Applied camera orientation: rotated {rotation}° clockwise")
+
+    client_ip = request.client.host if request.client else "unknown"
+    is_multi = total > 1
+    part_suffix = f"_part{seq}" if is_multi else ""
+
+    # Resolve save directory
+    save_dir_cfg = device_cfg.get("save_dir", "device/captures")
+    base_dir = get_base_dir()
+    target_dir = save_dir_cfg if os.path.isabs(save_dir_cfg) else os.path.join(base_dir, save_dir_cfg)
+
+    # Save photo part if enabled
+    saved_filename = None
+    if bool(device_cfg.get("save_photo", True)):
+        try:
+            os.makedirs(target_dir, exist_ok=True)
+            saved_filename = f"capture_{now.strftime('%Y-%m-%d_%H-%M-%S')}{part_suffix}.jpg"
+            saved_path = os.path.join(target_dir, saved_filename)
+            if rotation % 360 != 0:
+                pil_image.save(saved_path, format="JPEG", quality=95)
+            else:
+                with open(saved_path, "wb") as f:
+                    f.write(image_bytes)
+            print(f"[+] Photo saved: {saved_path} ({os.path.getsize(saved_path)} bytes)")
+        except Exception as e:
+            print(f"[!] Warning: Could not save photo: {e}", file=sys.stderr)
+
+    # 1. Handle intermediate parts (seq < total)
+    if is_multi and seq < total:
+        with _BATCH_LOCK:
+            if seq == 1 or client_ip not in _BATCH_SESSIONS:
+                _BATCH_SESSIONS[client_ip] = []
+            _BATCH_SESSIONS[client_ip].append({
+                "image": pil_image,
+                "filename": saved_filename,
+                "time": time.time(),
+            })
+
+        print(f"[{timestamp_str}] [+] Multi-photo: Part {seq}/{total} received from {client_ip} (Saved: {saved_filename}). Waiting for next part...\n")
+        return {
+            "status": "part_received",
+            "message": f"Part {seq}/{total} received. Waiting for next part.",
+            "seq": seq,
+            "total": total,
+            "number": 0,
+            "option": 0,
+        }
+
+    # 2. Handle final part of a multi-photo batch (seq >= total)
+    if is_multi and seq >= total:
+        with _BATCH_LOCK:
+            previous_parts = _BATCH_SESSIONS.pop(client_ip, [])
+
+        all_frames = [p["image"] for p in previous_parts] + [pil_image]
+        all_filenames = [p["filename"] for p in previous_parts if p.get("filename")]
+        if saved_filename:
+            all_filenames.append(saved_filename)
+
+        print(f"[{timestamp_str}] [*] Multi-photo: Stitching {len(all_frames)} parts vertically...")
+        stitched_image = stitch_images_vertically(all_frames)
+
+        # Save stitched image
+        if bool(device_cfg.get("save_photo", True)):
+            try:
+                stitched_filename = f"capture_{now.strftime('%Y-%m-%d_%H-%M-%S')}_stitched.jpg"
+                stitched_path = os.path.join(target_dir, stitched_filename)
+                stitched_image.save(stitched_path, format="JPEG", quality=95)
+                print(f"[+] Stitched photo saved: {stitched_path} ({stitched_image.size[0]}x{stitched_image.size[1]})")
+                saved_filename = f"{stitched_filename} (parts: {', '.join(all_filenames)})"
+            except Exception as e:
+                print(f"[!] Warning: Could not save stitched photo: {e}", file=sys.stderr)
+
+        pil_image = stitched_image
 
     device_context = str(device_cfg.get("device_context", "") or "").strip()
     if device_context:
         print(f"[*] Attached device_context: {device_context!r}")
 
+    # Enhance contrast and dynamic range for OCR readability
+    query_image = enhance_for_ocr(pil_image)
+
     # Call AI pipeline as module call
     try:
         ai_result = solve_device_query(
-            pil_image,
+            query_image,
             config=cfg,
             creds=load_credentials(),
             device_context=device_context,
@@ -259,6 +382,7 @@ async def receive_frame(request: Request):
             status_code=500,
             content={
                 "error": str(exc),
+                "question": "",
                 "number": 0,
                 "option": 0,
                 "answer": f"Error: {exc}",
@@ -266,6 +390,7 @@ async def receive_frame(request: Request):
         )
 
     elapsed = time.time() - t0
+    question_text = str(ai_result.get("question", "") or "").strip()
     number = int(ai_result.get("number", 0) or 0)
     option = int(ai_result.get("option", 0) or 0)
     answer = str(ai_result.get("answer", "") or "")
@@ -274,10 +399,14 @@ async def receive_frame(request: Request):
 
     print("\n" + "=" * 60)
     print(f"[{timestamp_str}] EXAM RESULT (Processed in {elapsed:.2f}s)")
+    print(f"  -> Question Text   : {question_text if question_text else 'None'}")
     print(f"  -> Question Number : {number if number > 0 else 'None (0)'}")
     print(f"  -> Selected Option : {option} ({letter})")
     print(f"  -> Answer Text     : {answer}")
-    print(f"  -> Haptic Payload  : {number} medium buzz(es) -> 1 long pulse -> {option} fast buzz(es)")
+    if option <= 0:
+        print(f"  -> Haptic Payload  : 3 short warning bursts (RECAPTURE / UNCERTAIN)")
+    else:
+        print(f"  -> Haptic Payload  : {number} medium buzz(es) -> 1 long pulse -> {option} fast buzz(es)")
     print("=" * 60 + "\n", flush=True)
 
     # Session log
@@ -288,14 +417,29 @@ async def receive_frame(request: Request):
             timestamp_str=timestamp_str,
             photo_name=saved_filename,
             device_context=device_context,
+            question_text=question_text,
             number=number,
             option=option,
             answer=answer,
             elapsed_sec=elapsed,
         )
 
-    # Response sent to ESP32
+    # Response sent to ESP32:
+    # If option <= 0 (illegible/unsure/blank), return HTTP 200 with option: 0.
+    # The ESP32 firmware natively detects option <= 0 and triggers the 3-burst warning buzz ("Recapture needed")
+    # cleanly without HTTP error status codes or connection resets.
+    if option <= 0:
+        print(f"[{timestamp_str}] [!] No confident answer found (Option 0). Sending RECAPTURE warning signal to ESP32 (Option 0 -> 3 short bursts).\n")
+        return {
+            "question": question_text,
+            "number": number,
+            "option": 0,
+            "answer": answer or "recapture",
+            "status": "recapture",
+        }
+
     return {
+        "question": question_text,
         "number": number,
         "option": option,
         "answer": answer,

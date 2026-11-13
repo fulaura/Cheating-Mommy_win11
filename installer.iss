@@ -29,7 +29,7 @@ Source: "tools\fix_config.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
 
 ; Tesseract to AppData
 Source: "tesseract\*"; DestDir: "{code:GetDataDir}\tesseract"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "credentials_template.txt"; DestDir: "{code:GetDataDir}"; DestName: "credentials.txt"; Flags: ignoreversion onlyifdoesntexist
+Source: "credentials_template.txt"; DestDir: "{code:GetDataDir}"; DestName: "credentials.mommyfile"; Flags: ignoreversion onlyifdoesntexist
 
 [Tasks]
 Name: "desktop_launcher"; Description: "Create Desktop shortcut for {#AppName} Launcher"

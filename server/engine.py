@@ -19,7 +19,7 @@ def get_ai_setting(
     creds: dict[str, str],
     default: str = "",
 ) -> str:
-    # 1. Check AppData credentials.txt (creds) first
+    # 1. Check AppData credentials.mommyfile (creds) first
     for variant in (key, key.upper(), key.lower()):
         if variant in creds and str(creds[variant]).strip():
             return str(creds[variant]).strip()
@@ -144,7 +144,7 @@ def solve_quiz(
                 image=image,
                 prompt=effective_prompt,
                 api_key=api_key,
-                model=model,
+                model=target_model,
             )
         else:
             raise ValueError(f"Unknown llm {llm!r}. Supported values are 'gemini' or 'deepseek'.")
@@ -218,6 +218,7 @@ def solve_device_query(
                 type=genai.types.Type.OBJECT,
                 required=["option", "answer"],
                 properties={
+                    "question": genai.types.Schema(type=genai.types.Type.STRING),
                     "number": genai.types.Schema(type=genai.types.Type.INTEGER),
                     "option": genai.types.Schema(type=genai.types.Type.INTEGER),
                     "answer": genai.types.Schema(type=genai.types.Type.STRING),
@@ -236,12 +237,17 @@ def solve_device_query(
         elif llm in ("deepseek", "deep-seek"):
             target_model = model or "deepseek-flash"
             print(f"[Device Pipeline] Calling local DeepSeek API (model={target_model})...", flush=True)
+            dev_cfg = cfg.get("device", {}) if isinstance(cfg, dict) else {}
+            max_tokens = int(dev_cfg.get("max_tokens", 16384) or 16384)
+            timeout = int(dev_cfg.get("timeout", 90) or 90)
             raw_result = call_local_deepseek(
                 image=image,
                 prompt=effective_prompt,
                 api_key=api_key,
                 model=target_model,
                 system_instruction=DEVICE_SYS_INSTRUCTION,
+                max_tokens=max_tokens,
+                timeout=timeout,
             )
         else:
             raise ValueError(f"Unknown llm {llm!r}. Supported values are 'gemini' or 'deepseek'.")

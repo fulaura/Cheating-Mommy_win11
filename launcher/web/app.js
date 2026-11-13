@@ -1459,7 +1459,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     updateCredDirty();
 
-    // Synchronize saved changes to Python backend (config.json & credentials.txt)
+    // Synchronize saved changes to Python backend (config.json & credentials.mommyfile)
     if (window.pywebview && window.pywebview.api) {
       try {
         const cfg = window.CheatingMommyLauncher.getConfig();
@@ -1604,7 +1604,7 @@ document.addEventListener('DOMContentLoaded', () => {
         window.CheatingMommyLauncher.setConfig(data.config);
       }
 
-      // 2. Sync credentials.txt to UI
+      // 2. Sync credentials.mommyfile to UI
       if (data.credentials && typeof data.credentials === 'object') {
         Object.assign(credState, data.credentials);
         Object.assign(credDraft, data.credentials);

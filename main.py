@@ -9,6 +9,7 @@ from typing import Callable
 from core.config import normalize_crop_bbox, resolve_int_range, resolve_range
 from core.context import AppContext
 from core.logger import PerfTimer, is_debug_enabled
+from core.security import enforce_runtime_security
 from input.listener import start_global_listener
 from server.engine import solve_quiz
 from server.prompts import DEFAULT_CP_PROMPT
@@ -175,6 +176,7 @@ def action_ai_log_only(ctx: AppContext) -> None:
 
 
 def main() -> int:
+    enforce_runtime_security()
     parser = argparse.ArgumentParser(description="Cheating Mommy - Quiz Assistant")
     parser.add_argument("--debug", action="store_true", help="Print debug information")
     parser.add_argument(

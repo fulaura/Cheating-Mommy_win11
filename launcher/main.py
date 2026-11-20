@@ -19,6 +19,7 @@ if sys.stdout is None:
 if sys.stderr is None:
     sys.stderr = open(log_file, "a", encoding="utf-8")
 
+from core.security import enforce_runtime_security
 from launcher.api import LauncherApi
 
 
@@ -87,6 +88,7 @@ def apply_native_window_styling(api: LauncherApi):
 
 
 def run_launcher():
+    enforce_runtime_security()
     # Set Windows DPI Awareness
     if os.name == "nt":
         try:

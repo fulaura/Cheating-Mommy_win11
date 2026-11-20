@@ -1,6 +1,8 @@
 #include <windows.h>
+#include <wincrypt.h>
 #include <fstream>
 #include <iostream>
+#include <sstream>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -8,7 +10,102 @@
 #include <filesystem>
 #include <limits>
 
-std::string appdata_path() {
+#ifndef CRYPT_STRING_BASE64
+#define CRYPT_STRING_BASE64 0x00000001
+#endif
+#ifndef CRYPT_STRING_NOCRLF
+#define CRYPT_STRING_NOCRLF 0x40000000
+#endif
+
+static const std::string ENTROPY_SALT = "CheatingMommy::Credentials::v2";
+static const std::string MAGIC_HEADER = "ENC:v1:";
+
+std::string b64_encode(const BYTE* data, DWORD len) {
+    if (!data || len == 0) return "";
+    DWORD out_len = 0;
+    if (!CryptBinaryToStringA(data, len, CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF, nullptr, &out_len)) {
+        return "";
+    }
+    std::string out(out_len, '\0');
+    if (!CryptBinaryToStringA(data, len, CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF, out.data(), &out_len)) {
+        return "";
+    }
+    std::string clean;
+    clean.reserve(out_len);
+    for (DWORD i = 0; i < out_len; ++i) {
+        char c = out[i];
+        if (c != '\0' && c != '\r' && c != '\n') {
+            clean.push_back(c);
+        }
+    }
+    return clean;
+}
+
+bool b64_decode(const std::string& input, std::vector<BYTE>& out) {
+    if (input.empty()) return false;
+    DWORD out_len = 0;
+    if (!CryptStringToBinaryA(input.c_str(), static_cast<DWORD>(input.size()), CRYPT_STRING_BASE64, nullptr, &out_len, nullptr, nullptr)) {
+        return false;
+    }
+    out.resize(out_len);
+    if (!CryptStringToBinaryA(input.c_str(), static_cast<DWORD>(input.size()), CRYPT_STRING_BASE64, out.data(), &out_len, nullptr, nullptr)) {
+        return false;
+    }
+    out.resize(out_len);
+    return true;
+}
+
+std::string dpapi_encrypt(const std::string& plaintext) {
+    DATA_BLOB blob_in{};
+    blob_in.cbData = static_cast<DWORD>(plaintext.size());
+    blob_in.pbData = reinterpret_cast<BYTE*>(const_cast<char*>(plaintext.data()));
+
+    DATA_BLOB salt_blob{};
+    salt_blob.cbData = static_cast<DWORD>(ENTROPY_SALT.size());
+    salt_blob.pbData = reinterpret_cast<BYTE*>(const_cast<char*>(ENTROPY_SALT.data()));
+
+    DATA_BLOB blob_out{};
+    if (CryptProtectData(&blob_in, L"cm_creds", &salt_blob, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &blob_out)) {
+        std::string b64 = b64_encode(blob_out.pbData, blob_out.cbData);
+        LocalFree(blob_out.pbData);
+        if (!b64.empty()) {
+            return MAGIC_HEADER + b64;
+        }
+    }
+    return MAGIC_HEADER + b64_encode(reinterpret_cast<const BYTE*>(plaintext.data()), static_cast<DWORD>(plaintext.size()));
+}
+
+std::string dpapi_decrypt(const std::string& ciphertext) {
+    if (ciphertext.size() < MAGIC_HEADER.size() ||
+        ciphertext.compare(0, MAGIC_HEADER.size(), MAGIC_HEADER) != 0) {
+        return ciphertext;
+    }
+    std::string encoded = ciphertext.substr(MAGIC_HEADER.size());
+    while (!encoded.empty() && (encoded.back() == '\r' || encoded.back() == '\n' || encoded.back() == ' ')) {
+        encoded.pop_back();
+    }
+    std::vector<BYTE> raw;
+    if (!b64_decode(encoded, raw) || raw.empty()) {
+        return "";
+    }
+    DATA_BLOB blob_in{};
+    blob_in.cbData = static_cast<DWORD>(raw.size());
+    blob_in.pbData = raw.data();
+
+    DATA_BLOB salt_blob{};
+    salt_blob.cbData = static_cast<DWORD>(ENTROPY_SALT.size());
+    salt_blob.pbData = reinterpret_cast<BYTE*>(const_cast<char*>(ENTROPY_SALT.data()));
+
+    DATA_BLOB blob_out{};
+    if (CryptUnprotectData(&blob_in, nullptr, &salt_blob, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &blob_out)) {
+        std::string result(reinterpret_cast<const char*>(blob_out.pbData), blob_out.cbData);
+        LocalFree(blob_out.pbData);
+        return result;
+    }
+    return std::string(reinterpret_cast<const char*>(raw.data()), raw.size());
+}
+
+std::filesystem::path appdata_dir() {
     char exe_path[MAX_PATH]{};
     DWORD len = GetModuleFileNameA(nullptr, exe_path, MAX_PATH);
     if (len > 0) {
@@ -24,39 +121,33 @@ std::string appdata_path() {
             }
             std::string line;
             std::getline(hint, line);
+            while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) {
+                line.pop_back();
+            }
             if (!line.empty()) {
                 std::filesystem::create_directories(line);
-                return (std::filesystem::path(line) / "credentials.txt").string();
+                return std::filesystem::path(line);
             }
         }
     }
 
     const char* appdata = std::getenv("APPDATA");
-    if (!appdata) return "credentials.txt";
+    if (!appdata) return std::filesystem::current_path();
     std::filesystem::path dir = std::filesystem::path(appdata) / "Cheating Mommy";
     std::filesystem::create_directories(dir);
-    return (dir / "credentials.txt").string();
+    return dir;
 }
 
-std::unordered_map<std::string, std::string> load_kv(const std::string& path) {
-    std::unordered_map<std::string, std::string> kv;
-    std::ifstream in(path);
-    if (!in) return kv;
+std::string appdata_path() {
+    return (appdata_dir() / "credentials.mommyfile").string();
+}
 
-    std::string line;
-    while (std::getline(in, line)) {
-        if (line.empty() || line[0] == '#') continue;
-        auto pos = line.find('=');
-        if (pos == std::string::npos) continue;
-        std::string key = line.substr(0, pos);
-        std::string val = line.substr(pos + 1);
-        kv[key] = val;
-    }
-    return kv;
+std::string legacy_creds_path() {
+    return (appdata_dir() / "credentials.txt").string();
 }
 
 void save_kv(const std::string& path, const std::unordered_map<std::string, std::string>& kv) {
-    std::ofstream out(path, std::ios::trunc);
+    std::ostringstream out;
     const std::vector<std::string> ordered_keys = {
         "SERVER_URL",
         "LLM",
@@ -84,6 +175,53 @@ void save_kv(const std::string& path, const std::unordered_map<std::string, std:
             out << pair.first << "=" << pair.second << "\n";
         }
     }
+
+    std::ofstream file_out(path, std::ios::binary | std::ios::trunc);
+    if (file_out) {
+        file_out << dpapi_encrypt(out.str());
+    }
+}
+
+std::unordered_map<std::string, std::string> load_kv(const std::string& path) {
+    std::unordered_map<std::string, std::string> kv;
+    std::string legacy = legacy_creds_path();
+    std::string source_path;
+    if (std::filesystem::exists(path)) {
+        source_path = path;
+    } else if (std::filesystem::exists(legacy)) {
+        source_path = legacy;
+    } else {
+        return kv;
+    }
+
+    std::ifstream in(source_path, std::ios::binary);
+    if (!in) return kv;
+    std::string content((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    in.close();
+
+    std::string decrypted = dpapi_decrypt(content);
+    std::istringstream iss(decrypted);
+    std::string line;
+    while (std::getline(iss, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty() || line[0] == '#') continue;
+        auto pos = line.find('=');
+        if (pos == std::string::npos) continue;
+        std::string key = line.substr(0, pos);
+        std::string val = line.substr(pos + 1);
+        kv[key] = val;
+    }
+
+    bool needs_upgrade = (source_path == legacy) ||
+                         (!content.empty() && content.compare(0, MAGIC_HEADER.size(), MAGIC_HEADER) != 0);
+    if (needs_upgrade) {
+        save_kv(path, kv);
+        if (source_path == legacy) {
+            std::error_code ec;
+            std::filesystem::remove(legacy, ec);
+        }
+    }
+    return kv;
 }
 
 std::string format_display_val(const std::string& key, const std::string& val) {
@@ -96,6 +234,7 @@ std::string format_display_val(const std::string& key, const std::string& val) {
 }
 
 int main() {
+    if (IsDebuggerPresent()) return 1;
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
     std::string path = appdata_path();

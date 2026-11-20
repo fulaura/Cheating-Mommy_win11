@@ -350,6 +350,7 @@ struct HotkeyEntry {
 };
 
 int main() {
+    if (IsDebuggerPresent()) return 1;
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
     std::string config_path = find_config_path();

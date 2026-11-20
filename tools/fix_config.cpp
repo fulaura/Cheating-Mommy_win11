@@ -555,6 +555,7 @@ bool is_launched_from_explorer() {
 }
 
 int main(int argc, char* argv[]) {
+    if (IsDebuggerPresent()) return 1;
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
 

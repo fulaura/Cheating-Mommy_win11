@@ -32,6 +32,7 @@ bool replace_crop_bbox(std::string& json, const std::string& new_value) {
 }
 
 int main() {
+    if (IsDebuggerPresent()) return 1;
     std::filesystem::path exe_dir;
     char buffer[MAX_PATH]{};
     DWORD len = GetModuleFileNameA(nullptr, buffer, MAX_PATH);

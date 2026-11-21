@@ -127,6 +127,12 @@ def stage_sources(repo_root: Path, stage_dir: Path) -> None:
         if src.is_file():
             shutil.copy2(src, stage_dir / filename)
 
+    # Exclude cloud/host-only server files from desktop client builds
+    for cloud_only in ("main.py", "requirements.txt"):
+        cloud_path = stage_dir / "server" / cloud_only
+        if cloud_path.exists():
+            cloud_path.unlink()
+
     # Ensure device package is recognized by Cython and PyInstaller
     device_init = stage_dir / "device" / "__init__.py"
     if device_init.parent.is_dir() and not device_init.exists():

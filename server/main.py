@@ -221,6 +221,34 @@ def _authorize_request(auth_mode: str, norm_headers: dict[str, str]) -> tuple[di
     return None, 200
 
 
+def _resolve_default_llm() -> str:
+    """Resolves default AI provider ('gemini' or 'deepseek') from config, env, keys, or local creds."""
+    explicit = str(_SERVER_CONFIG.get("llm") or os.environ.get("LLM") or "").lower().strip()
+    if explicit:
+        return explicit
+
+    has_ds = bool(_SERVER_CONFIG.get("deepseek_api_key") or os.environ.get("DEEPSEEK_API_KEY", "").strip())
+    has_gem = bool(_SERVER_CONFIG.get("gemini_api_key") or os.environ.get("GEMINI_API_KEY", "").strip())
+    if has_ds and not has_gem:
+        return "deepseek"
+
+    try:
+        from core.credentials import load_credentials
+
+        creds = load_credentials()
+        cred_llm = str(creds.get("LLM", "")).lower().strip()
+        if cred_llm:
+            return cred_llm
+        if str(creds.get("DEEPSEEK_API_KEY", "")).strip() and not str(creds.get("GEMINI_API_KEY", "")).strip():
+            return "deepseek"
+    except ImportError:
+        pass
+    except Exception as exc:
+        logging.debug("Local credentials LLM lookup skipped: %s", exc)
+
+    return "gemini"
+
+
 def _resolve_provider_api_key(llm: str) -> str:
     """Resolves the upstream Gemini or DeepSeek API key from CLI, env vars, or local creds."""
     if llm == "gemini":
@@ -342,7 +370,7 @@ def handle_quiz_request(
         enable_google_search = str(enable_search_raw).strip().lower() == "true"
 
     llm = (
-        str(body.get("llm") or _SERVER_CONFIG.get("llm") or os.environ.get("LLM") or "gemini")
+        str(body.get("llm") or _resolve_default_llm())
         .lower()
         .strip()
     )
@@ -383,7 +411,7 @@ def handle_quiz_request(
 
 def _health_status_payload() -> dict[str, Any]:
     auth_mode = resolve_auth_mode()
-    llm = str(_SERVER_CONFIG.get("llm") or os.environ.get("LLM") or "gemini").lower().strip()
+    llm = _resolve_default_llm()
     return {
         "status": "online",
         "service": "Cheating Mommy Universal AI Server",
@@ -516,7 +544,7 @@ def _run_stdlib_http_server(host: str, port: int) -> None:
 def _print_startup_banner(host: str, port: int) -> None:
     local_ip = _get_local_ip()
     auth_mode = resolve_auth_mode()
-    llm = str(_SERVER_CONFIG.get("llm") or os.environ.get("LLM") or "gemini").lower().strip()
+    llm = _resolve_default_llm()
     model = _SERVER_CONFIG.get("model") or os.environ.get("MODEL") or "auto"
     key_present = bool(_resolve_provider_api_key(llm))
     allowed_count = len(_SERVER_CONFIG.get("access_keys") or ())

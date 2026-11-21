@@ -128,7 +128,7 @@ def stage_sources(repo_root: Path, stage_dir: Path) -> None:
             shutil.copy2(src, stage_dir / filename)
 
     # Exclude cloud/host-only server files from desktop client builds
-    for cloud_only in ("main.py", "requirements.txt"):
+    for cloud_only in ("main.py", "requirements.txt", "deploy.md"):
         cloud_path = stage_dir / "server" / cloud_only
         if cloud_path.exists():
             cloud_path.unlink()

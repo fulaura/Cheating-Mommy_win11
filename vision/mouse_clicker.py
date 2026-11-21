@@ -1,8 +1,13 @@
 from __future__ import annotations
 
+import os
 import random
 import subprocess
 from pynput import mouse
+
+if os.name == "nt":
+    import ctypes
+    import ctypes.wintypes
 
 from vision.matcher import BBox
 from vision.mousemovement import move_cursor_smooth
@@ -74,5 +79,72 @@ def click_bbox(
     return (x, y)
 
 
+def _set_clipboard_win32(text: str) -> bool:
+    """Writes Unicode text directly to the Win32 clipboard without spawning clip.exe."""
+    if os.name != "nt":
+        return False
+
+    CF_UNICODETEXT = 13
+    GMEM_MOVEABLE = 0x0002
+
+    kernel32 = ctypes.windll.kernel32
+    user32 = ctypes.windll.user32
+
+    kernel32.GlobalAlloc.argtypes = [ctypes.wintypes.UINT, ctypes.c_size_t]
+    kernel32.GlobalAlloc.restype = ctypes.c_void_p
+    kernel32.GlobalLock.argtypes = [ctypes.c_void_p]
+    kernel32.GlobalLock.restype = ctypes.c_void_p
+    kernel32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+    kernel32.GlobalUnlock.restype = ctypes.wintypes.BOOL
+    kernel32.GlobalFree.argtypes = [ctypes.c_void_p]
+    kernel32.GlobalFree.restype = ctypes.c_void_p
+
+    user32.OpenClipboard.argtypes = [ctypes.wintypes.HWND]
+    user32.OpenClipboard.restype = ctypes.wintypes.BOOL
+    user32.EmptyClipboard.argtypes = []
+    user32.EmptyClipboard.restype = ctypes.wintypes.BOOL
+    user32.SetClipboardData.argtypes = [ctypes.wintypes.UINT, ctypes.c_void_p]
+    user32.SetClipboardData.restype = ctypes.c_void_p
+    user32.CloseClipboard.argtypes = []
+    user32.CloseClipboard.restype = ctypes.wintypes.BOOL
+
+    raw = (text + "\0").encode("utf-16le")
+    h_mem = kernel32.GlobalAlloc(GMEM_MOVEABLE, len(raw))
+    if not h_mem:
+        return False
+
+    ptr = kernel32.GlobalLock(h_mem)
+    if not ptr:
+        kernel32.GlobalFree(h_mem)
+        return False
+
+    try:
+        ctypes.memmove(ptr, raw, len(raw))
+    finally:
+        kernel32.GlobalUnlock(h_mem)
+
+    if not user32.OpenClipboard(None):
+        kernel32.GlobalFree(h_mem)
+        return False
+
+    try:
+        user32.EmptyClipboard()
+        if not user32.SetClipboardData(CF_UNICODETEXT, h_mem):
+            kernel32.GlobalFree(h_mem)
+            return False
+        # Ownership of h_mem transfers to Windows once SetClipboardData succeeds
+        return True
+    finally:
+        user32.CloseClipboard()
+
+
 def copy_to_clipboard(text: str) -> None:
-    subprocess.run(["clip"], input=text.encode("utf-8"), check=True)
+    if _set_clipboard_win32(text):
+        return
+    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    subprocess.run(
+        ["clip"],
+        input=b"\xff\xfe" + text.encode("utf-16le"),
+        creationflags=creationflags,
+        check=True,
+    )

@@ -1,5 +1,6 @@
 #include <windows.h>
 #include <wincrypt.h>
+#include <cctype>
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -15,6 +16,14 @@
 #endif
 #ifndef CRYPT_STRING_NOCRLF
 #define CRYPT_STRING_NOCRLF 0x40000000
+#endif
+
+#define CM_STR_HELPER(x) #x
+#define CM_STR(x) CM_STR_HELPER(x)
+#ifdef BAKED_DEV_KEY_HASH
+static const std::string EFFECTIVE_BAKED_HASH = CM_STR(BAKED_DEV_KEY_HASH);
+#else
+static const std::string EFFECTIVE_BAKED_HASH = "";
 #endif
 
 static const std::string ENTROPY_SALT = "CheatingMommy::Credentials::v2";
@@ -224,6 +233,81 @@ std::unordered_map<std::string, std::string> load_kv(const std::string& path) {
     return kv;
 }
 
+std::string trim_copy(const std::string& s) {
+    size_t start = 0;
+    while (start < s.size() && (s[start] == ' ' || s[start] == '\t' || s[start] == '\r' || s[start] == '\n')) {
+        start++;
+    }
+    size_t end = s.size();
+    while (end > start && (s[end - 1] == ' ' || s[end - 1] == '\t' || s[end - 1] == '\r' || s[end - 1] == '\n')) {
+        end--;
+    }
+    std::string out = s.substr(start, end - start);
+    if (out.size() >= 2 && out.front() == '"' && out.back() == '"') {
+        out = out.substr(1, out.size() - 2);
+    }
+    return out;
+}
+
+std::string to_lower_copy(std::string s) {
+    for (char& c : s) {
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    return s;
+}
+
+std::string sha256_hex(const std::string& input) {
+    HCRYPTPROV hProv = 0;
+    HCRYPTHASH hHash = 0;
+    if (!CryptAcquireContextA(&hProv, nullptr, nullptr, PROV_RSA_AES, CRYPT_VERIFYCONTEXT)) {
+        return "";
+    }
+    if (!CryptCreateHash(hProv, CALG_SHA_256, 0, 0, &hHash)) {
+        CryptReleaseContext(hProv, 0);
+        return "";
+    }
+    if (!input.empty() &&
+        !CryptHashData(hHash, reinterpret_cast<const BYTE*>(input.data()), static_cast<DWORD>(input.size()), 0)) {
+        CryptDestroyHash(hHash);
+        CryptReleaseContext(hProv, 0);
+        return "";
+    }
+    BYTE hash_bytes[32]{};
+    DWORD hash_len = sizeof(hash_bytes);
+    std::string hex_out;
+    if (CryptGetHashParam(hHash, HP_HASHVAL, hash_bytes, &hash_len, 0)) {
+        static const char digits[] = "0123456789abcdef";
+        hex_out.reserve(hash_len * 2);
+        for (DWORD i = 0; i < hash_len; ++i) {
+            hex_out.push_back(digits[(hash_bytes[i] >> 4) & 0x0F]);
+            hex_out.push_back(digits[hash_bytes[i] & 0x0F]);
+        }
+    }
+    CryptDestroyHash(hHash);
+    CryptReleaseContext(hProv, 0);
+    return hex_out;
+}
+
+bool is_local_unlocked(const std::unordered_map<std::string, std::string>& kv) {
+    const std::string baked = to_lower_copy(trim_copy(EFFECTIVE_BAKED_HASH));
+    if (baked.empty()) {
+        return false;
+    }
+    auto it_url = kv.find("SERVER_URL");
+    auto it_key = kv.find("ACCESS_KEY");
+    if (it_url == kv.end() || it_key == kv.end()) {
+        return false;
+    }
+    if (to_lower_copy(trim_copy(it_url->second)) != "local") {
+        return false;
+    }
+    std::string access_key = trim_copy(it_key->second);
+    if (access_key.empty()) {
+        return false;
+    }
+    return sha256_hex(access_key) == baked;
+}
+
 std::string format_display_val(const std::string& key, const std::string& val) {
     if (val.empty()) return "(not set)";
     if (key == "SERVER_URL" || key == "LLM" || key == "MODEL") {
@@ -240,7 +324,7 @@ int main() {
     std::string path = appdata_path();
     auto kv = load_kv(path);
 
-    const std::vector<std::string> keys = {
+    const std::vector<std::string> all_keys = {
         "SERVER_URL",
         "LLM",
         "MODEL",
@@ -250,14 +334,21 @@ int main() {
         "DEEPSEEK_API_KEY",
         "GEMINI_API_KEY"
     };
+    const std::vector<std::string> public_keys = {
+        "SERVER_URL",
+        "ACCESS_KEY",
+        "API_KEY"
+    };
 
-    for (const auto& k : keys) {
+    for (const auto& k : all_keys) {
         if (kv.find(k) == kv.end()) {
             kv[k] = "";
         }
     }
 
     while (true) {
+        const auto& keys = is_local_unlocked(kv) ? all_keys : public_keys;
+
         std::cout << "\n============================================\n";
         std::cout << "          Update Credentials\n";
         std::cout << "============================================\n";
@@ -286,7 +377,7 @@ int main() {
 
         std::string selected_key = keys[choice - 1];
         if (selected_key == "SERVER_URL") {
-            std::cout << "\nEnter new value for SERVER_URL (enter 'local' or leave empty for local AI): ";
+            std::cout << "\nEnter new value for SERVER_URL (leave empty for default server): ";
         } else if (selected_key == "LLM") {
             std::cout << "\nEnter LLM ('deepseek' or 'gemini'): ";
         } else if (selected_key == "MODEL") {

@@ -54,65 +54,75 @@ def bbox_for_contains(
     if not norm_needle:
         return None
 
+    prepared: list[tuple[str, str, set[str], tuple[int, int, int, int]]] = []
+    for item in ocr_results:
+        raw_t = item.get("text", "").strip()
+        norm_t = normalize_text_for_match(raw_t)
+        words_t = set(re.findall(r"\w+", norm_t)) if norm_t else set()
+        prepared.append((raw_t, norm_t, words_t, item["bbox"]))
+
     # Handle very short needles (e.g. "5", "a", "no", "yes") safely
     if len(norm_needle) <= 3:
-        for item in ocr_results:
-            raw_t = item.get("text", "").strip()
-            norm_t = normalize_text_for_match(raw_t)
+        pattern = r'(?<![0-9/])' + re.escape(norm_needle) + r'(?![0-9/])'
+        for raw_t, norm_t, _, item_bbox in prepared:
             # Prevent matching against long question texts/headers containing numbers
             if len(norm_t) > 12:
                 continue
             if norm_needle == norm_t or norm_needle == raw_t.lower():
-                return item["bbox"]
-            pattern = r'(?<![0-9/])' + re.escape(norm_needle) + r'(?![0-9/])'
+                return item_bbox
             if re.search(pattern, norm_t) or re.search(pattern, raw_t.lower()):
-                return item["bbox"]
+                return item_bbox
         return None
 
     # Pass 1: Check single chunks
-    for item in ocr_results:
-        raw_t = item.get("text", "").strip()
-        norm_t = normalize_text_for_match(raw_t)
+    for _, norm_t, _, item_bbox in prepared:
         if not norm_t:
             continue
         if norm_needle == norm_t:
-            return item["bbox"]
+            return item_bbox
         if norm_needle in norm_t:
-            return item["bbox"]
+            return item_bbox
         if len(norm_t) >= 12 and norm_t in norm_needle and (len(norm_t) / len(norm_needle) >= 0.45):
-            return item["bbox"]
+            return item_bbox
 
     # Pass 2: Multi-chunk sliding window (1 to 10 chunks)
-    n_items = len(ocr_results)
+    n_items = len(prepared)
     best_score = 0.0
     best_bbox = None
     needle_words = set(re.findall(r'\w+', norm_needle))
 
     for i in range(n_items):
-        combined_texts: list[str] = []
+        combined_norm_parts: list[str] = []
         combined_bboxes: list[tuple[int, int, int, int]] = []
+        comb_words: set[str] = set()
         for k in range(1, min(11, n_items - i + 1)):
-            chunk = ocr_results[i + k - 1]
-            txt = chunk.get("text", "").strip()
-            if not txt:
+            _, norm_t, words_t, chunk_bbox = prepared[i + k - 1]
+            if not norm_t:
                 continue
-            combined_texts.append(txt)
-            combined_bboxes.append(chunk["bbox"])
+            combined_norm_parts.append(norm_t)
+            comb_words.update(words_t)
+            combined_bboxes.append(chunk_bbox)
 
-            combined_str = " ".join(combined_texts)
-            norm_combined = normalize_text_for_match(combined_str)
+            norm_combined = " ".join(combined_norm_parts)
 
-            # Check exact containment in combined window
+            # Check exact containment in combined window; trim unrelated leading chunks
             if norm_needle in norm_combined or (len(norm_combined) >= 15 and norm_combined in norm_needle and len(norm_combined) / len(norm_needle) >= 0.7):
-                if len(combined_bboxes) > 1 and combined_bboxes[0][2] < 35:
-                    return combined_bboxes[1]
-                return combined_bboxes[0]
+                start_idx = 0
+                while len(combined_norm_parts) - start_idx > 1:
+                    tail_str = " ".join(combined_norm_parts[start_idx + 1 :])
+                    if norm_needle in tail_str:
+                        start_idx += 1
+                    else:
+                        break
+                trimmed_bboxes = combined_bboxes[start_idx:]
+                if len(trimmed_bboxes) > 1 and trimmed_bboxes[0][2] < 35:
+                    return trimmed_bboxes[1]
+                return trimmed_bboxes[0]
 
             # Sequence similarity
             sim = difflib.SequenceMatcher(None, norm_needle, norm_combined).ratio()
 
             if needle_words:
-                comb_words = set(re.findall(r'\w+', norm_combined))
                 overlap = len(needle_words & comb_words) / len(needle_words)
                 score = 0.55 * sim + 0.45 * overlap
             else:

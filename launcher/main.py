@@ -13,14 +13,28 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-log_file = os.path.join(PROJECT_ROOT, "launcher.log")
-if sys.stdout is None:
-    sys.stdout = open(log_file, "a", encoding="utf-8")
-if sys.stderr is None:
-    sys.stderr = open(log_file, "a", encoding="utf-8")
-
+from core.credentials import get_appdata_dir
 from core.security import enforce_runtime_security
 from launcher.api import LauncherApi
+
+
+def _init_launcher_streams() -> None:
+    if sys.stdout is not None and sys.stderr is not None:
+        return
+    try:
+        app_dir = get_appdata_dir()
+        os.makedirs(app_dir, exist_ok=True)
+        target_log = os.path.join(app_dir, "launcher.log")
+        stream = open(target_log, "a", encoding="utf-8")
+    except OSError:
+        stream = open(os.devnull, "w", encoding="utf-8")
+    if sys.stdout is None:
+        sys.stdout = stream
+    if sys.stderr is None:
+        sys.stderr = stream
+
+
+_init_launcher_streams()
 
 
 def apply_native_window_styling(api: LauncherApi):

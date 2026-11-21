@@ -120,6 +120,11 @@ class OverlayWindow:
         self.is_visible = True
         self.apply_window_pos(self.ui_cfg.get("window_pos", "mouse"))
         show_window(self.root)
+        try:
+            set_capture_exclusion(self.root.winfo_id(), hide=True)
+            set_taskbar_visibility(self.root.winfo_id(), hide=True)
+        except Exception:
+            pass
 
     def hide(self) -> None:
         self.is_visible = False

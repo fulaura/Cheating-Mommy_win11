@@ -821,6 +821,39 @@ def build_executables(
         subprocess.run(cmd, cwd=str(stage_dir), check=True)
 
 
+def compile_update_credentials_tool(repo_root: Path, dev_key_hash: str) -> None:
+    """Recompiles tools/update_credentials.exe with the active version's SHA-256 developer hash baked in."""
+    gpp = shutil.which("g++")
+    cpp_src = repo_root / "tools" / "update_credentials.cpp"
+    out_exe = repo_root / "tools" / "update_credentials.exe"
+    if not gpp or not cpp_src.is_file():
+        return
+
+    cmd = [
+        gpp,
+        "-std=c++17",
+        "-O3",
+        "-s",
+        "-fvisibility=hidden",
+        "-fno-ident",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-Wl,--gc-sections",
+        "-Wl,--strip-all",
+        "-static",
+        "-static-libgcc",
+        "-static-libstdc++",
+        f"-DBAKED_DEV_KEY_HASH={dev_key_hash}",
+        "-o",
+        str(out_exe),
+        str(cpp_src),
+        "-lcrypt32",
+        "-ladvapi32",
+    ]
+    print("      [Build] Baking active developer key hash into tools/update_credentials.exe...", flush=True)
+    subprocess.run(cmd, cwd=str(repo_root), check=True)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build hardened Cheating Mommy binaries.")
     parser.add_argument("--app-name", default="Cheating Mommy", help="Target application name.")
@@ -834,6 +867,7 @@ def main() -> int:
 
     print(f"[1/6] Staging sources to {stage_dir}...", flush=True)
     dev_key_hash = resolve_build_dev_key_hash(repo_root)
+    compile_update_credentials_tool(repo_root, dev_key_hash)
     stage_sources(repo_root, stage_dir, dev_key_hash)
 
     print("[2/6] Discovering AST imports across staged modules...", flush=True)

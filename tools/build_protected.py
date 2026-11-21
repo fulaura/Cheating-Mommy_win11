@@ -13,6 +13,7 @@ import argparse
 import ast
 import hashlib
 import importlib.util
+import json
 import os
 import random
 import re
@@ -112,7 +113,7 @@ def _ignore_copy(_dir: str, names: list[str]) -> set[str]:
 
 
 def resolve_build_dev_key_hash(repo_root: Path) -> str:
-    """Extracts the developer key matching APP_VERSION from dev_keys.txt and returns its SHA-256 hash."""
+    """Extracts the developer key matching APP_VERSION from dev_keys.json and returns its SHA-256 hash."""
     app_txt = repo_root / "app.txt"
     app_version = "2.1.0"
     if app_txt.is_file():
@@ -125,27 +126,51 @@ def resolve_build_dev_key_hash(repo_root: Path) -> str:
                 app_version = v.strip()
                 break
 
-    dev_keys_file = repo_root / "dev_keys.txt"
+    dev_keys_file = repo_root / "dev_keys.json"
     if not dev_keys_file.is_file():
-        raise RuntimeError(f"Missing {dev_keys_file}; cannot resolve developer unlock key for version {app_version}.")
+        dev_keys_file = repo_root / "dev_keys.txt"
+    if not dev_keys_file.is_file():
+        raise RuntimeError(f"Missing dev_keys.json; cannot resolve developer unlock key for version {app_version}.")
 
-    raw_text = dev_keys_file.read_text(encoding="utf-8")
-    pattern = re.compile(
-        r"\{\s*['\"]?version['\"]?\s*:\s*(?:\{([^}]*)\}|['\"]([^'\"]*)['\"]|([^,\r\n}]+))\s*,\s*"
-        r"['\"]?key['\"]?\s*:\s*(?:\{([^}]*)\}|['\"]([^'\"]*)['\"]|([^,\r\n}]+))\s*,?\s*\}",
-        re.IGNORECASE | re.DOTALL,
-    )
+    raw_text = dev_keys_file.read_text(encoding="utf-8").strip()
     mapping: dict[str, str] = {}
-    for match in pattern.finditer(raw_text):
-        ver = (match.group(1) or match.group(2) or match.group(3) or "").strip()
-        key = (match.group(4) or match.group(5) or match.group(6) or "").strip()
-        if ver and key:
-            mapping[ver] = key
+    try:
+        data = json.loads(raw_text)
+        if isinstance(data, list):
+            for item in data:
+                if isinstance(item, dict):
+                    ver = str(item.get("version", "")).strip()
+                    key = str(item.get("key", "")).strip()
+                    if ver and key:
+                        mapping[ver] = key
+        elif isinstance(data, dict):
+            if "version" in data and "key" in data:
+                ver = str(data.get("version", "")).strip()
+                key = str(data.get("key", "")).strip()
+                if ver and key:
+                    mapping[ver] = key
+            else:
+                for k, v in data.items():
+                    ver = str(k).strip()
+                    key = str(v).strip()
+                    if ver and key:
+                        mapping[ver] = key
+    except json.JSONDecodeError:
+        pattern = re.compile(
+            r"\{\s*['\"]?version['\"]?\s*:\s*(?:\{([^}]*)\}|['\"]([^'\"]*)['\"]|([^,\r\n}]+))\s*,\s*"
+            r"['\"]?key['\"]?\s*:\s*(?:\{([^}]*)\}|['\"]([^'\"]*)['\"]|([^,\r\n}]+))\s*,?\s*\}",
+            re.IGNORECASE | re.DOTALL,
+        )
+        for match in pattern.finditer(raw_text):
+            ver = (match.group(1) or match.group(2) or match.group(3) or "").strip()
+            key = (match.group(4) or match.group(5) or match.group(6) or "").strip()
+            if ver and key:
+                mapping[ver] = key
 
     base_version = app_version.split(" - ")[0].strip()
     matched_key = mapping.get(app_version) or mapping.get(base_version)
     if not matched_key:
-        raise RuntimeError(f"No developer key entry found in dev_keys.txt for version {app_version!r}.")
+        raise RuntimeError(f"No developer key entry found in {dev_keys_file.name} for version {app_version!r}.")
 
     dev_hash = hashlib.sha256(matched_key.encode("utf-8")).hexdigest().lower()
     print(f"      [Build] Loaded developer unlock key hash for version {app_version}", flush=True)
@@ -169,7 +194,8 @@ def stage_sources(repo_root: Path, stage_dir: Path, dev_key_hash: str = "") -> N
         if src.is_file():
             shutil.copy2(src, stage_dir / filename)
 
-    # Never copy dev_keys.txt into staging
+    # Never copy dev_keys files into staging
+    (stage_dir / "dev_keys.json").unlink(missing_ok=True)
     (stage_dir / "dev_keys.txt").unlink(missing_ok=True)
 
     # Bake only the active version's SHA-256 hash into staged core/config.py

@@ -6,7 +6,6 @@ import os
 import sys
 from core.config import (
     DEFAULT_API_KEY,
-    DEFAULT_SERVER_URL,
     DATA_DIR_HINT_PATH,
     load_app_metadata,
 )
@@ -149,7 +148,7 @@ def save_credentials(creds: dict[str, str], path: str | None = None) -> bool:
 def load_credentials() -> dict[str, str]:
     """Loads credentials from credentials.mommyfile (with automatic migration from credentials.txt)."""
     creds = {
-        "SERVER_URL": DEFAULT_SERVER_URL,
+        "SERVER_URL": "",
         "API_KEY": DEFAULT_API_KEY,
         "ACCESS_KEY": "",
     }

@@ -197,14 +197,43 @@ def normalize_crop_bbox(value: object) -> tuple[int, int, int, int] | None:
 
 
 def parse_dev_keys_text(raw_text: str) -> dict[str, str]:
-    """Parses multi-block {version:{...}, key:{...}} developer key definitions."""
+    """Parses developer key definitions from JSON (or fallback {version, key} blocks)."""
+    text = (raw_text or "").strip()
+    if text:
+        try:
+            data = json.loads(text)
+            out: dict[str, str] = {}
+            if isinstance(data, list):
+                for item in data:
+                    if isinstance(item, dict):
+                        ver = str(item.get("version", "")).strip()
+                        key = str(item.get("key", "")).strip()
+                        if ver and key:
+                            out[ver] = key
+                return out
+            if isinstance(data, dict):
+                if "version" in data and "key" in data:
+                    ver = str(data.get("version", "")).strip()
+                    key = str(data.get("key", "")).strip()
+                    if ver and key:
+                        out[ver] = key
+                    return out
+                for k, v in data.items():
+                    ver = str(k).strip()
+                    key = str(v).strip()
+                    if ver and key:
+                        out[ver] = key
+                return out
+        except json.JSONDecodeError:
+            pass
+
     pattern = re.compile(
         r"\{\s*['\"]?version['\"]?\s*:\s*(?:\{([^}]*)\}|['\"]([^'\"]*)['\"]|([^,\r\n}]+))\s*,\s*"
         r"['\"]?key['\"]?\s*:\s*(?:\{([^}]*)\}|['\"]([^'\"]*)['\"]|([^,\r\n}]+))\s*,?\s*\}",
         re.IGNORECASE | re.DOTALL,
     )
-    out: dict[str, str] = {}
-    for match in pattern.finditer(raw_text or ""):
+    out = {}
+    for match in pattern.finditer(text):
         ver = (match.group(1) or match.group(2) or match.group(3) or "").strip()
         key = (match.group(4) or match.group(5) or match.group(6) or "").strip()
         if ver and key:
@@ -217,14 +246,19 @@ def get_active_dev_key_hash() -> str:
     if BAKED_DEV_KEY_HASH:
         return BAKED_DEV_KEY_HASH.strip().lower()
 
-    dev_keys_path = os.path.join(get_base_dir(), "dev_keys.txt")
-    if not os.path.isfile(dev_keys_path):
-        return ""
+    base_dir = get_base_dir()
+    mapping: dict[str, str] = {}
+    for filename in ("dev_keys.json", "dev_keys.txt"):
+        dev_keys_path = os.path.join(base_dir, filename)
+        if os.path.isfile(dev_keys_path):
+            try:
+                with open(dev_keys_path, "r", encoding="utf-8") as f:
+                    mapping = parse_dev_keys_text(f.read())
+                break
+            except OSError:
+                continue
 
-    try:
-        with open(dev_keys_path, "r", encoding="utf-8") as f:
-            mapping = parse_dev_keys_text(f.read())
-    except OSError:
+    if not mapping:
         return ""
 
     _, app_version = load_app_metadata()

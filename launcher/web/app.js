@@ -708,7 +708,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // 6b. Credentials (.env-style) — stored locally, secrets masked (head/tail only) until revealed
   const CRED_STORAGE_KEY = 'cm.credentials.v1';
   const CRED_FIELDS = [
-    { key: 'SERVER_URL', secret: false, def: 'https://' },
+    { key: 'SERVER_URL', secret: false, def: '' },
     { key: 'LLM', secret: false, def: 'deepseek', localOnly: true },
     { key: 'MODEL', secret: false, def: 'deepseek-flash', localOnly: true },
     { key: 'API', secret: true, def: '', localOnly: true },

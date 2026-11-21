@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import hashlib
 import importlib.util
 import os
 import random
@@ -110,7 +111,48 @@ def _ignore_copy(_dir: str, names: list[str]) -> set[str]:
     return out
 
 
-def stage_sources(repo_root: Path, stage_dir: Path) -> None:
+def resolve_build_dev_key_hash(repo_root: Path) -> str:
+    """Extracts the developer key matching APP_VERSION from dev_keys.txt and returns its SHA-256 hash."""
+    app_txt = repo_root / "app.txt"
+    app_version = "2.1.0"
+    if app_txt.is_file():
+        for line in app_txt.read_text(encoding="utf-8").splitlines():
+            raw = line.strip()
+            if not raw or raw.startswith("#") or "=" not in raw:
+                continue
+            k, v = raw.split("=", 1)
+            if k.strip().upper() == "APP_VERSION" and v.strip():
+                app_version = v.strip()
+                break
+
+    dev_keys_file = repo_root / "dev_keys.txt"
+    if not dev_keys_file.is_file():
+        raise RuntimeError(f"Missing {dev_keys_file}; cannot resolve developer unlock key for version {app_version}.")
+
+    raw_text = dev_keys_file.read_text(encoding="utf-8")
+    pattern = re.compile(
+        r"\{\s*['\"]?version['\"]?\s*:\s*(?:\{([^}]*)\}|['\"]([^'\"]*)['\"]|([^,\r\n}]+))\s*,\s*"
+        r"['\"]?key['\"]?\s*:\s*(?:\{([^}]*)\}|['\"]([^'\"]*)['\"]|([^,\r\n}]+))\s*,?\s*\}",
+        re.IGNORECASE | re.DOTALL,
+    )
+    mapping: dict[str, str] = {}
+    for match in pattern.finditer(raw_text):
+        ver = (match.group(1) or match.group(2) or match.group(3) or "").strip()
+        key = (match.group(4) or match.group(5) or match.group(6) or "").strip()
+        if ver and key:
+            mapping[ver] = key
+
+    base_version = app_version.split(" - ")[0].strip()
+    matched_key = mapping.get(app_version) or mapping.get(base_version)
+    if not matched_key:
+        raise RuntimeError(f"No developer key entry found in dev_keys.txt for version {app_version!r}.")
+
+    dev_hash = hashlib.sha256(matched_key.encode("utf-8")).hexdigest().lower()
+    print(f"      [Build] Loaded developer unlock key hash for version {app_version}", flush=True)
+    return dev_hash
+
+
+def stage_sources(repo_root: Path, stage_dir: Path, dev_key_hash: str = "") -> None:
     """Copies project source packages and entrypoints to a clean staging directory."""
     if stage_dir.exists():
         shutil.rmtree(stage_dir)
@@ -126,6 +168,21 @@ def stage_sources(repo_root: Path, stage_dir: Path) -> None:
         src = repo_root / filename
         if src.is_file():
             shutil.copy2(src, stage_dir / filename)
+
+    # Never copy dev_keys.txt into staging
+    (stage_dir / "dev_keys.txt").unlink(missing_ok=True)
+
+    # Bake only the active version's SHA-256 hash into staged core/config.py
+    if dev_key_hash:
+        staged_cfg = stage_dir / "core" / "config.py"
+        cfg_text = staged_cfg.read_text(encoding="utf-8")
+        placeholder = 'BAKED_DEV_KEY_HASH: str = ""'
+        if placeholder not in cfg_text:
+            raise RuntimeError("Could not locate BAKED_DEV_KEY_HASH placeholder in staged core/config.py")
+        staged_cfg.write_text(
+            cfg_text.replace(placeholder, f'BAKED_DEV_KEY_HASH: str = "{dev_key_hash}"', 1),
+            encoding="utf-8",
+        )
 
     # Exclude cloud/host-only server files from desktop client builds
     for cloud_only in ("main.py", "requirements.txt", "deploy.md"):
@@ -581,7 +638,7 @@ def _strip_css_comments(css_text: str) -> str:
     return "\n".join(line for line in lines if line)
 
 
-def protect_web_assets(stage_dir: Path) -> None:
+def protect_web_assets(stage_dir: Path, dev_key_hash: str = "") -> None:
     """Adds runtime DevTools guard to app.js and minifies HTML/CSS/JS inside staged web dir."""
     web_dir = stage_dir / "launcher" / "web"
     if not web_dir.is_dir():
@@ -601,7 +658,10 @@ def protect_web_assets(stage_dir: Path) -> None:
 
     app_js = web_dir / "app.js"
     if app_js.is_file():
-        stripped_js = _strip_js_comments_preserve_code(app_js.read_text(encoding="utf-8"))
+        js_src = app_js.read_text(encoding="utf-8")
+        if dev_key_hash:
+            js_src = js_src.replace("'__CM_DEV_KEY_HASH__'", f"'{dev_key_hash}'")
+        stripped_js = _strip_js_comments_preserve_code(js_src)
         app_js.write_text(anti_devtools_js + stripped_js, encoding="utf-8")
         node_bin = shutil.which("node")
         if node_bin:
@@ -747,7 +807,8 @@ def main() -> int:
     work_dir = repo_root / "build" / "pyi_work"
 
     print(f"[1/6] Staging sources to {stage_dir}...", flush=True)
-    stage_sources(repo_root, stage_dir)
+    dev_key_hash = resolve_build_dev_key_hash(repo_root)
+    stage_sources(repo_root, stage_dir, dev_key_hash)
 
     print("[2/6] Discovering AST imports across staged modules...", flush=True)
     hidden_imports = discover_hidden_imports(stage_dir)
@@ -762,7 +823,7 @@ def main() -> int:
     compile_cython_extensions(stage_dir)
 
     print("[5/6] Hardening and minifying launcher web assets...", flush=True)
-    protect_web_assets(stage_dir)
+    protect_web_assets(stage_dir, dev_key_hash)
 
     print("[6/6] Packaging executables via PyInstaller...", flush=True)
     build_executables(stage_dir, dist_dir, work_dir, args.app_name, hidden_imports)

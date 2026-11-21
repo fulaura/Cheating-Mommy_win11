@@ -16,6 +16,7 @@ if PROJECT_ROOT not in sys.path:
 
 from core.config import (
     CONFIG_PATH,
+    get_active_dev_key_hash,
     get_base_dir,
     load_app_metadata,
     load_config,
@@ -428,6 +429,7 @@ class LauncherApi:
             "credentials": creds,
             "preferences": prefs,
             "version": version or "2.0.0",
+            "dev_key_hash": get_active_dev_key_hash(),
         }
 
     def save_config(self, data: dict[str, Any]) -> dict[str, Any]:

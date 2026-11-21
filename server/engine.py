@@ -4,7 +4,7 @@ import os
 from typing import Any
 from PIL import Image
 
-from core.config import DEFAULT_SERVER_URL, DEFAULT_API_KEY, load_config
+from core.config import DEFAULT_SERVER_URL, DEFAULT_API_KEY, is_valid_local_dev_key, load_config
 from core.credentials import load_credentials
 from server.client_cloud import call_remote_cloud_server
 from server.client_deepseek import call_local_deepseek
@@ -72,37 +72,42 @@ def get_api_key(llm: str, config: dict[str, Any], creds: dict[str, str]) -> str:
     return ""
 
 
+def _normalize_server_url(raw_url: str) -> str:
+    """Ensures server URLs carry a scheme (http:// for LAN/loopback, https:// otherwise)."""
+    cleaned = raw_url.strip()
+    low = cleaned.lower()
+    if low.startswith("http://") or low.startswith("https://"):
+        return cleaned
+    if low.startswith(("127.", "localhost", "192.168.", "10.", "172.")):
+        return f"http://{cleaned}"
+    return f"https://{cleaned}"
+
+
 def get_effective_ai_mode_and_url(config: dict[str, Any], creds: dict[str, str]) -> tuple[str, str]:
+    access_key = get_ai_setting("access_key", config, creds, default="")
+    can_use_local = is_valid_local_dev_key(access_key)
+
+    def _resolve_candidate(raw_url: str) -> tuple[str, str]:
+        if raw_url.lower() == "local":
+            return ("local", "") if can_use_local else ("server", DEFAULT_SERVER_URL)
+        if raw_url.lower().strip() in ("", "https://", "http://", "https", "http"):
+            return "server", DEFAULT_SERVER_URL
+        return "server", _normalize_server_url(raw_url)
+
     explicit_mode = get_ai_setting("mode", config, creds).lower().strip()
     if explicit_mode == "local":
-        return "local", ""
+        return ("local", "") if can_use_local else ("server", DEFAULT_SERVER_URL)
 
-    cred_url = ""
     for k in ("SERVER_URL", "server_url", "URL", "url"):
         if k in creds and str(creds[k]).strip():
-            cred_url = str(creds[k]).strip()
-            break
-
-    if cred_url:
-        if cred_url.lower() in ("", "local"):
-            return "local", ""
-        return "server", cred_url
+            return _resolve_candidate(str(creds[k]).strip())
 
     ai_cfg = config.get("ai") if isinstance(config.get("ai"), dict) else {}
     for k in ("url", "server_url"):
         if k in ai_cfg and str(ai_cfg[k]).strip():
-            c_url = str(ai_cfg[k]).strip()
-            if c_url.lower() in ("", "local"):
-                return "local", ""
-            return "server", c_url
-        elif k in config and str(config[k]).strip():
-            c_url = str(config[k]).strip()
-            if c_url.lower() in ("", "local"):
-                return "local", ""
-            return "server", c_url
-
-    if explicit_mode == "server":
-        return "server", DEFAULT_SERVER_URL
+            return _resolve_candidate(str(ai_cfg[k]).strip())
+        if k in config and str(config[k]).strip():
+            return _resolve_candidate(str(config[k]).strip())
 
     return "server", DEFAULT_SERVER_URL
 

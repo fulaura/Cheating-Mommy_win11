@@ -1,14 +1,17 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import random
+import re
 import sys
 from typing import Any
 
 DEFAULT_SERVER_URL = "https://server-784947522852.europe-west1.run.app"
 DEFAULT_API_KEY = "nbp_92fKxA7qQp1Z"
 DEFAULT_APP_VERSION = "1.3.1"
+BAKED_DEV_KEY_HASH: str = ""
 
 
 def get_base_dir() -> str:
@@ -191,3 +194,53 @@ def normalize_crop_bbox(value: object) -> tuple[int, int, int, int] | None:
         return (x, y, w, h)
     except (TypeError, ValueError):
         return None
+
+
+def parse_dev_keys_text(raw_text: str) -> dict[str, str]:
+    """Parses multi-block {version:{...}, key:{...}} developer key definitions."""
+    pattern = re.compile(
+        r"\{\s*['\"]?version['\"]?\s*:\s*(?:\{([^}]*)\}|['\"]([^'\"]*)['\"]|([^,\r\n}]+))\s*,\s*"
+        r"['\"]?key['\"]?\s*:\s*(?:\{([^}]*)\}|['\"]([^'\"]*)['\"]|([^,\r\n}]+))\s*,?\s*\}",
+        re.IGNORECASE | re.DOTALL,
+    )
+    out: dict[str, str] = {}
+    for match in pattern.finditer(raw_text or ""):
+        ver = (match.group(1) or match.group(2) or match.group(3) or "").strip()
+        key = (match.group(4) or match.group(5) or match.group(6) or "").strip()
+        if ver and key:
+            out[ver] = key
+    return out
+
+
+def get_active_dev_key_hash() -> str:
+    """Returns the active SHA-256 hex digest required to unlock local AI mode."""
+    if BAKED_DEV_KEY_HASH:
+        return BAKED_DEV_KEY_HASH.strip().lower()
+
+    dev_keys_path = os.path.join(get_base_dir(), "dev_keys.txt")
+    if not os.path.isfile(dev_keys_path):
+        return ""
+
+    try:
+        with open(dev_keys_path, "r", encoding="utf-8") as f:
+            mapping = parse_dev_keys_text(f.read())
+    except OSError:
+        return ""
+
+    _, app_version = load_app_metadata()
+    base_version = app_version.split(" - ")[0].strip()
+    key = mapping.get(app_version) or mapping.get(base_version) or ""
+    if not key:
+        return ""
+    return hashlib.sha256(key.encode("utf-8")).hexdigest().lower()
+
+
+def is_valid_local_dev_key(access_key: str) -> bool:
+    """Returns True if access_key matches the active version's developer unlock key hash."""
+    if not access_key or not str(access_key).strip():
+        return False
+    target_hash = get_active_dev_key_hash()
+    if not target_hash:
+        return False
+    candidate_hash = hashlib.sha256(str(access_key).strip().encode("utf-8")).hexdigest().lower()
+    return candidate_hash == target_hash

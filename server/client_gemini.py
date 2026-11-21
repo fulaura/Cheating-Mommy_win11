@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 from PIL import Image
 
-from server.client_deepseek import image_to_png_bytes
+from server.client_deepseek import image_to_jpeg_bytes
 from server.prompts import AI_SYS_INSTRUCTION, DEFAULT_USER_PROMPT
 from server.schemas import parse_json_response
 
@@ -47,8 +47,8 @@ def call_local_gemini(
 
     parts: list[types.Part] = []
     if image is not None:
-        img_bytes = image_to_png_bytes(image)
-        parts.append(types.Part.from_bytes(data=img_bytes, mime_type="image/png"))
+        img_bytes = image_to_jpeg_bytes(image)
+        parts.append(types.Part.from_bytes(data=img_bytes, mime_type="image/jpeg"))
 
     effective_prompt = prompt if prompt else DEFAULT_USER_PROMPT
     parts.append(types.Part.from_text(text=effective_prompt))

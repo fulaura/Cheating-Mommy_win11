@@ -4,7 +4,7 @@ import base64
 import requests
 from PIL import Image
 
-from server.client_deepseek import image_to_png_bytes
+from server.client_deepseek import image_to_jpeg_bytes
 
 _CLOUD_SESSION: requests.Session | None = None
 
@@ -29,13 +29,13 @@ def call_remote_cloud_server(
     session = get_cloud_session()
     img_b64 = ""
     if image is not None:
-        img_b64 = base64.b64encode(image_to_png_bytes(image)).decode("utf-8")
+        img_b64 = base64.b64encode(image_to_jpeg_bytes(image)).decode("utf-8")
 
     payload = {
         "prompt": prompt,
         "image": {
             "data": img_b64,
-            "mime_type": "image/png",
+            "mime_type": "image/jpeg",
         },
         "enable_google_search": "True" if enable_google_search else "False",
     }

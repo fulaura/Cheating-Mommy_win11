@@ -271,3 +271,27 @@ def solve_device_query(
     normalized = normalize_device_response(raw_result)
     return normalized
 
+
+def warmup_ai_connection(config: dict[str, Any], creds: dict[str, str]) -> None:
+    """Pre-warms the active AI client or HTTP/TLS connection pool in the background."""
+    try:
+        mode, server_url = get_effective_ai_mode_and_url(config, creds)
+        if mode == "local":
+            llm = get_ai_setting("llm", config, creds, default="gemini").lower().strip()
+            api_key = get_api_key(llm, config, creds)
+            if llm == "gemini" and api_key:
+                from server.client_gemini import _get_local_gemini_client
+
+                _get_local_gemini_client(api_key)
+            elif llm in ("deepseek", "deep-seek"):
+                from server.client_deepseek import get_deepseek_session
+
+                get_deepseek_session()
+        elif server_url:
+            from server.client_cloud import get_cloud_session
+
+            session = get_cloud_session()
+            session.get(server_url, timeout=3)
+    except Exception:
+        pass
+

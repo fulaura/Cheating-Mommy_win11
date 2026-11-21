@@ -25,6 +25,31 @@ def image_to_png_bytes(image: Image.Image) -> bytes:
     return buf.getvalue()
 
 
+def image_to_jpeg_bytes(
+    image: Image.Image,
+    *,
+    max_dim: int = 1920,
+    quality: int = 85,
+) -> bytes:
+    """Converts and optionally downscales an image to optimized JPEG bytes."""
+    import io
+
+    target = image.convert("RGB") if image.mode != "RGB" else image
+    longest = max(target.width, target.height)
+    if max_dim > 0 and longest > max_dim:
+        scale = max_dim / float(longest)
+        new_size = (
+            max(1, int(round(target.width * scale))),
+            max(1, int(round(target.height * scale))),
+        )
+        resampling = Image.Resampling.LANCZOS if hasattr(Image, "Resampling") else Image.LANCZOS
+        target = target.resize(new_size, resampling)
+
+    buf = io.BytesIO()
+    target.save(buf, format="JPEG", quality=quality, optimize=True)
+    return buf.getvalue()
+
+
 def call_local_deepseek(
     image: Image.Image | None,
     prompt: str = "",
@@ -54,11 +79,11 @@ def call_local_deepseek(
     user_content.append({"type": "text", "text": effective_prompt})
 
     if image is not None:
-        img_b64 = base64.b64encode(image_to_png_bytes(image)).decode("utf-8")
+        img_b64 = base64.b64encode(image_to_jpeg_bytes(image)).decode("utf-8")
         user_content.append({
             "type": "image_url",
             "image_url": {
-                "url": f"data:image/png;base64,{img_b64}"
+                "url": f"data:image/jpeg;base64,{img_b64}"
             }
         })
 

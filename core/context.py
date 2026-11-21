@@ -1,13 +1,22 @@
 from __future__ import annotations
 
+import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from core.config import load_app_metadata, load_config
-from core.credentials import load_credentials
+from core.config import CONFIG_PATH, load_app_metadata, load_config
+from core.credentials import get_credentials_path, load_credentials
 from core.logger import log_ui, set_debug_enabled, set_ui_log_callback
+
+
+def _safe_mtime(path: str) -> float:
+    """Returns file modification timestamp or 0.0 if unavailable."""
+    try:
+        return os.path.getmtime(path) if os.path.isfile(path) else 0.0
+    except OSError:
+        return 0.0
 
 
 @dataclass
@@ -27,10 +36,16 @@ class AppContext:
     busy_lock: threading.Lock = field(default_factory=threading.Lock)
     busy: bool = False
     last_screen_hash: str | None = None
+    last_ocr_results: list[Any] | None = None
+    last_crop_bbox: tuple[int, int, int, int] | None = None
+    _config_mtime: float = 0.0
+    _creds_mtime: float = 0.0
     executor: ThreadPoolExecutor = field(default_factory=lambda: ThreadPoolExecutor(max_workers=4, thread_name_prefix="cm_worker"))
 
     def __post_init__(self) -> None:
         self.app_name, self.app_version = load_app_metadata()
+        self._config_mtime = _safe_mtime(CONFIG_PATH)
+        self._creds_mtime = _safe_mtime(get_credentials_path())
         hotkeys_cfg = self.config.get("hotkeys", {})
         self.commands_enabled = bool(hotkeys_cfg.get("turned_on_by_default", True))
         self.window_visible = bool(hotkeys_cfg.get("visible_by_default", False))
@@ -39,6 +54,22 @@ class AppContext:
             self.device_context = str(device_cfg.get("device_context", "") or "")
         if self.debug:
             set_debug_enabled(True)
+
+    def refresh_if_modified(self) -> None:
+        """Hot-reloads config.json or credentials.mommyfile if modified on disk."""
+        cfg_mtime = _safe_mtime(CONFIG_PATH)
+        if cfg_mtime > 0.0 and cfg_mtime != self._config_mtime:
+            self.config = load_config()
+            self._config_mtime = cfg_mtime
+            self.last_ocr_results = None
+            self.last_screen_hash = None
+            print("[HotReload] Reloaded updated config.json", flush=True)
+
+        cred_mtime = _safe_mtime(get_credentials_path())
+        if cred_mtime > 0.0 and cred_mtime != self._creds_mtime:
+            self.credentials = load_credentials()
+            self._creds_mtime = cred_mtime
+            print("[HotReload] Reloaded updated credentials.mommyfile", flush=True)
 
     def attach_ui(self, ui: Any) -> None:
         self.ui = ui

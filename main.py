@@ -11,7 +11,7 @@ from core.context import AppContext
 from core.logger import PerfTimer, is_debug_enabled
 from core.security import enforce_runtime_security
 from input.listener import start_global_listener
-from server.engine import solve_quiz
+from server.engine import solve_quiz, warmup_ai_connection
 from server.prompts import DEFAULT_CP_PROMPT
 from server.schemas import normalize_correct_options
 from ui.overlay import OverlayWindow
@@ -29,6 +29,7 @@ from vision.ocr_engine import run_ocr, warmup_tesseract
 
 def action_find_answer(ctx: AppContext) -> None:
     with PerfTimer("find_answer_total"):
+        ctx.refresh_if_modified()
         mouse_cfg = ctx.config.get("mouse", {})
         ocr_cfg = ctx.config.get("ocr", {})
 
@@ -44,25 +45,33 @@ def action_find_answer(ctx: AppContext) -> None:
             print(f"screenshot saved: {saved_path}", flush=True)
         ocr_viz_path = maybe_ocr_visualize_path(enabled=ctx.save_screenshot)
 
-        # Perceptual hash deduplication
+        # Perceptual hash deduplication: reuse cached OCR when screen + crop haven't changed
         cur_hash = compute_perceptual_hash(cropped)
-        ctx.last_screen_hash = cur_hash
-
-        # Run OCR and AI API concurrently in parallel threads
-        future_ocr = ctx.executor.submit(
-            run_ocr,
-            image=screenshot,
-            crop_bbox=crop_bbox,
-            crop_clamp=crop_clamp,
-            mode=str(ocr_cfg.get("mode", "chunk")),
-            visualize=bool(ocr_viz_path),
-            visualize_path=ocr_viz_path or "./img/ocr_bboxes.png",
-            x_thresh=float(ocr_cfg.get("x_thresh", 20)),
-            y_thresh=float(ocr_cfg.get("y_thresh", 4)),
-            group_y_thresh=float(ocr_cfg.get("group_y_thresh", 35)),
-            config=ocr_cfg.get("config") or None,
-            lang=str(ocr_cfg.get("lang", "rus+eng")),
+        ocr_cache_hit = (
+            bool(cur_hash)
+            and cur_hash == ctx.last_screen_hash
+            and crop_bbox == ctx.last_crop_bbox
+            and ctx.last_ocr_results is not None
+            and not ocr_viz_path
         )
+
+        # Run OCR (if cache miss) and AI API concurrently in parallel threads
+        future_ocr = None
+        if not ocr_cache_hit:
+            future_ocr = ctx.executor.submit(
+                run_ocr,
+                image=screenshot,
+                crop_bbox=crop_bbox,
+                crop_clamp=crop_clamp,
+                mode=str(ocr_cfg.get("mode", "chunk")),
+                visualize=bool(ocr_viz_path),
+                visualize_path=ocr_viz_path or "./img/ocr_bboxes.png",
+                x_thresh=float(ocr_cfg.get("x_thresh", 20)),
+                y_thresh=float(ocr_cfg.get("y_thresh", 4)),
+                group_y_thresh=float(ocr_cfg.get("group_y_thresh", 35)),
+                config=ocr_cfg.get("config") or None,
+                lang=str(ocr_cfg.get("lang", "rus+eng")),
+            )
 
         future_ai = ctx.executor.submit(
             solve_quiz,
@@ -82,9 +91,15 @@ def action_find_answer(ctx: AppContext) -> None:
             ctx.log(f"AI error: {e}")
             return
 
-        ocr_results = future_ocr.result()
-        if ocr_viz_path:
-            print(f"ocr image saved: {ocr_viz_path}", flush=True)
+        if ocr_cache_hit:
+            ocr_results = ctx.last_ocr_results
+        else:
+            ocr_results = future_ocr.result()
+            ctx.last_screen_hash = cur_hash
+            ctx.last_crop_bbox = crop_bbox
+            ctx.last_ocr_results = ocr_results
+            if ocr_viz_path:
+                print(f"ocr image saved: {ocr_viz_path}", flush=True)
 
         options = normalize_correct_options(model_response.get("Correct option"))
         for option in options:
@@ -117,6 +132,7 @@ def action_find_answer(ctx: AppContext) -> None:
 
 
 def action_ans_cp(ctx: AppContext) -> None:
+    ctx.refresh_if_modified()
     ocr_cfg = ctx.config.get("ocr", {})
     screenshot = take_screenshot()
     crop_bbox = normalize_crop_bbox(ocr_cfg.get("crop_bbox"))
@@ -151,6 +167,7 @@ def action_ans_cp(ctx: AppContext) -> None:
 
 
 def action_ai_log_only(ctx: AppContext) -> None:
+    ctx.refresh_if_modified()
     ocr_cfg = ctx.config.get("ocr", {})
     screenshot = take_screenshot()
     crop_bbox = normalize_crop_bbox(ocr_cfg.get("crop_bbox"))
@@ -190,6 +207,7 @@ def main() -> int:
 
     print("Checking Tesseract installation...", flush=True)
     warmup_tesseract()
+    ctx.executor.submit(warmup_ai_connection, ctx.config, ctx.credentials)
 
     mode, server_url = ctx.config.get("ai", {}).get("mode", ""), ""
     from server.engine import get_ai_setting, get_effective_ai_mode_and_url

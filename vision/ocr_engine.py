@@ -81,6 +81,8 @@ def run_ocr(
         offset_y = top
         target_img = image.crop((left, top, right, bottom))
 
+    ocr_img = target_img.convert("L") if target_img.mode != "L" else target_img
+
     extra_kwargs: dict = {"output_type": pytesseract.Output.DICT}
     if lang:
         extra_kwargs["lang"] = lang
@@ -88,15 +90,15 @@ def run_ocr(
         extra_kwargs["config"] = config
 
     try:
-        data = pytesseract.image_to_data(target_img, **extra_kwargs)
+        data = pytesseract.image_to_data(ocr_img, **extra_kwargs)
     except Exception:
         if lang and lang != "eng":
             extra_kwargs["lang"] = "eng"
             try:
-                data = pytesseract.image_to_data(target_img, **extra_kwargs)
+                data = pytesseract.image_to_data(ocr_img, **extra_kwargs)
             except Exception:
                 extra_kwargs.pop("lang", None)
-                data = pytesseract.image_to_data(target_img, **extra_kwargs)
+                data = pytesseract.image_to_data(ocr_img, **extra_kwargs)
         else:
             raise
 

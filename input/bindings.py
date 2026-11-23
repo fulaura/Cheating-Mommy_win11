@@ -81,6 +81,38 @@ def normalize_key(key: keyboard.Key | keyboard.KeyCode) -> str | None:
     return None
 
 
+_MOUSE_ALIASES = {
+    "mouse 1": "left",
+    "mouse1": "left",
+    "m1": "left",
+    "mouse 2": "right",
+    "mouse2": "right",
+    "m2": "right",
+    "mouse 3": "middle",
+    "mouse3": "middle",
+    "m3": "middle",
+    "mouse 4": "x1",
+    "mouse4": "x1",
+    "m4": "x1",
+    "mouse 5": "x2",
+    "mouse5": "x2",
+    "m5": "x2",
+}
+
+
+def _normalize_trigger(token: str) -> str:
+    """Normalize mouse button aliases while preserving double_/triple_ prefixes."""
+    t = token.strip().lower()
+    prefix = ""
+    for p in ("double_", "double ", "triple_", "triple "):
+        if t.startswith(p):
+            prefix = f"{p.strip().rstrip('_')}_"
+            t = t[len(p):].strip()
+            break
+    t = _MOUSE_ALIASES.get(t, t)
+    return f"{prefix}{t}" if t else token.strip().lower()
+
+
 class HotkeyBinding:
     def __init__(self, raw: str | None, default: str):
         val = str(raw).strip().lower() if raw is not None and str(raw).strip() else default
@@ -98,7 +130,7 @@ class HotkeyBinding:
             elif p in ("win", "cmd", "super"):
                 self.modifiers.add("win")
             else:
-                self.trigger = p
+                self.trigger = _normalize_trigger(p)
 
     def matches(self, event_trigger: str, active_mods: set[str]) -> bool:
         if self.trigger != event_trigger:

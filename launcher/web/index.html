@@ -744,17 +744,27 @@
 
               <!-- Quick Mouse Shortcuts -->
               <div class="hotkey-quick-mouse-bar">
-                <span class="quick-mouse-title">Quick Mouse:</span>
-                <div class="quick-mouse-chips">
-                  <button type="button" class="mouse-chip-btn" data-mouse-bind="Mouse 1" title="Assign Left Click (Mouse 1)">M1</button>
-                  <button type="button" class="mouse-chip-btn" data-mouse-bind="Mouse 2" title="Assign Right Click (Mouse 2)">M2</button>
-                  <button type="button" class="mouse-chip-btn" data-mouse-bind="Mouse 3" title="Assign Middle Click (Mouse 3)">M3</button>
-                  <button type="button" class="mouse-chip-btn" data-mouse-bind="Mouse 4" title="Assign Back Side Button (Mouse 4)">M4</button>
-                  <button type="button" class="mouse-chip-btn" data-mouse-bind="Mouse 5" title="Assign Forward Side Button (Mouse 5)">M5</button>
+                <div class="quick-mouse-mode-row">
+                  <span class="quick-mouse-title">Click:</span>
+                  <div class="quick-mouse-mode-toggle" role="group" aria-label="Mouse click count">
+                    <button type="button" class="mouse-mode-btn active" data-mouse-mode="single" aria-pressed="true" title="Single click">Single</button>
+                    <button type="button" class="mouse-mode-btn" data-mouse-mode="double" aria-pressed="false" title="Double click (within 450ms)">Double</button>
+                    <button type="button" class="mouse-mode-btn" data-mouse-mode="triple" aria-pressed="false" title="Triple click (within 450ms)">Triple</button>
+                  </div>
+                </div>
+                <div class="quick-mouse-row">
+                  <span class="quick-mouse-title">Quick Mouse:</span>
+                  <div class="quick-mouse-chips">
+                    <button type="button" class="mouse-chip-btn" data-mouse-bind="left" data-mouse-label="Left Click" title="Assign Left Click (left)">M1</button>
+                    <button type="button" class="mouse-chip-btn" data-mouse-bind="right" data-mouse-label="Right Click" title="Assign Right Click (right)">M2</button>
+                    <button type="button" class="mouse-chip-btn" data-mouse-bind="middle" data-mouse-label="Middle Click" title="Assign Middle Click (middle)">M3</button>
+                    <button type="button" class="mouse-chip-btn" data-mouse-bind="x1" data-mouse-label="Back Side Button" title="Assign Back Side Button (x1)">M4</button>
+                    <button type="button" class="mouse-chip-btn" data-mouse-bind="x2" data-mouse-label="Forward Side Button" title="Assign Forward Side Button (x2)">M5</button>
+                  </div>
                 </div>
               </div>
             </div>
-            <p class="credentials-note">Click any key capsule to rebind. Press any keyboard key or click any mouse button.</p>
+            <p class="credentials-note">Click any key capsule to rebind. Select Single / Double / Triple, then click a mouse button or press M1–M5.</p>
           </div>
 
           <!-- TAB 4: Appearance -->

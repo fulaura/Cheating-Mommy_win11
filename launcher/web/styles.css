@@ -2162,10 +2162,72 @@ html[data-theme="light"] .hotkey-pill-btn.listening {
 /* Quick Mouse Shortcuts Bar */
 .hotkey-quick-mouse-bar {
   display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 8px 6px 2px;
+  position: relative;
+  z-index: 1;
+}
+
+.quick-mouse-mode-row,
+.quick-mouse-row {
+  display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
-  padding: 8px 6px 2px;
+}
+
+.quick-mouse-mode-toggle {
+  display: inline-flex;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+html[data-theme="light"] .quick-mouse-mode-toggle {
+  background: rgba(0, 0, 0, 0.03);
+  border-color: rgba(0, 0, 0, 0.08);
+}
+
+.mouse-mode-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--color-fog);
+  cursor: pointer;
+  transition: all 0.16s ease;
+  user-select: none;
+}
+
+.mouse-mode-btn:hover {
+  color: var(--color-paper);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.mouse-mode-btn.active {
+  background: rgba(142, 172, 102, 0.22);
+  border-color: rgba(142, 172, 102, 0.55);
+  color: rgb(164, 198, 120);
+  box-shadow: 0 0 8px rgba(142, 172, 102, 0.22);
+}
+
+html[data-theme="light"] .mouse-mode-btn:hover {
+  color: var(--color-paper);
+  background: rgba(0, 0, 0, 0.05);
+}
+
+html[data-theme="light"] .mouse-mode-btn.active {
+  background: rgba(96, 124, 62, 0.16);
+  border-color: rgba(96, 124, 62, 0.55);
+  color: rgb(78, 106, 46);
+  box-shadow: 0 0 8px rgba(96, 124, 62, 0.18);
 }
 
 .quick-mouse-title {

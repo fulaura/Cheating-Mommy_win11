@@ -848,16 +848,102 @@ document.addEventListener('DOMContentLoaded', () => {
     copy_key: 'o',
     info_key: 'i'
   };
+  const MOUSE_ALIAS_MAP = {
+    'mouse 1': 'left',
+    mouse1: 'left',
+    m1: 'left',
+    'mouse 2': 'right',
+    mouse2: 'right',
+    m2: 'right',
+    'mouse 3': 'middle',
+    mouse3: 'middle',
+    m3: 'middle',
+    'mouse 4': 'x1',
+    mouse4: 'x1',
+    m4: 'x1',
+    'mouse 5': 'x2',
+    mouse5: 'x2',
+    m5: 'x2',
+  };
 
   let bindingsState = { ...DEFAULT_BINDINGS };
   let bindingsDraft = { ...DEFAULT_BINDINGS };
   let listeningActionKey = null;
+  let selectedMouseClickMode = 'single';
+
+  function normalizeBindingValue(val) {
+    if (typeof val !== 'string') return val;
+    const raw = val.trim().toLowerCase();
+    if (!raw) return '';
+    const parts = raw.split('+').map((p) => p.trim()).filter(Boolean);
+    const mods = new Set(['ctrl', 'control', 'alt', 'menu', 'shift', 'win', 'cmd', 'super']);
+    const normalized = parts.map((p) => {
+      if (mods.has(p)) return p;
+      let prefix = '';
+      let base = p;
+      for (const pref of ['double_', 'double ', 'triple_', 'triple ']) {
+        if (base.startsWith(pref)) {
+          prefix = `${pref.trim().replace(/_$/, '')}_`;
+          base = base.slice(pref.length).trim();
+          break;
+        }
+      }
+      base = MOUSE_ALIAS_MAP[base] || base;
+      return `${prefix}${base}`;
+    });
+    return normalized.join('+');
+  }
+
+  function normalizeBindingsMap(obj) {
+    if (!obj || typeof obj !== 'object') return {};
+    const out = { ...obj };
+    ['toggle_commands', 'window_visibility', 'answer_key', 'copy_key', 'info_key', 'context_key'].forEach((k) => {
+      if (typeof out[k] === 'string') {
+        out[k] = normalizeBindingValue(out[k]);
+      }
+    });
+    return out;
+  }
+
+  function applyMouseClickMode(baseBtn) {
+    if (selectedMouseClickMode === 'double') return `double_${baseBtn}`;
+    if (selectedMouseClickMode === 'triple') return `triple_${baseBtn}`;
+    return baseBtn;
+  }
+
+  function formatBindingDisplay(val) {
+    if (!val) return '—';
+    return String(val).replace(/_/g, ' ').toUpperCase();
+  }
+
+  function updateMouseModeUI() {
+    document.querySelectorAll('.mouse-mode-btn').forEach((btn) => {
+      const mode = btn.getAttribute('data-mouse-mode');
+      const isActive = mode === selectedMouseClickMode;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    });
+
+    const modeLabel =
+      selectedMouseClickMode === 'double'
+        ? 'Double '
+        : selectedMouseClickMode === 'triple'
+          ? 'Triple '
+          : '';
+    document.querySelectorAll('.mouse-chip-btn').forEach((chip) => {
+      const baseBtn = chip.getAttribute('data-mouse-bind');
+      const baseLabel = chip.getAttribute('data-mouse-label') || baseBtn;
+      if (baseBtn) {
+        chip.title = `Assign ${modeLabel}${baseLabel} (${applyMouseClickMode(baseBtn)})`;
+      }
+    });
+  }
 
   function loadBindings() {
     try {
       const raw = localStorage.getItem(BINDINGS_STORAGE_KEY);
       if (raw) {
-        bindingsState = { ...DEFAULT_BINDINGS, ...JSON.parse(raw) };
+        bindingsState = normalizeBindingsMap({ ...DEFAULT_BINDINGS, ...JSON.parse(raw) });
       }
     } catch (_) {
       bindingsState = { ...DEFAULT_BINDINGS };
@@ -885,7 +971,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (isListening) {
         valSpan.textContent = 'Press key / mouse...';
       } else {
-        valSpan.textContent = (bindingsDraft[key] || '—').toUpperCase();
+        valSpan.textContent = formatBindingDisplay(bindingsDraft[key]);
       }
     });
   }
@@ -1290,6 +1376,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   loadBindings();
   renderBindings();
+  updateMouseModeUI();
 
   loadAppearance();
   renderAppearance();
@@ -1347,14 +1434,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (listeningActionKey === actionKey) {
         e.preventDefault();
-        let btnName = 'Mouse 1';
-        if (e.button === 1) btnName = 'Mouse 3';
-        else if (e.button === 2) btnName = 'Mouse 2';
-        else if (e.button === 3) btnName = 'Mouse 4';
-        else if (e.button === 4) btnName = 'Mouse 5';
-        else if (e.button > 4) btnName = `Mouse ${e.button + 1}`;
+        let btnName = 'left';
+        if (e.button === 1) btnName = 'middle';
+        else if (e.button === 2) btnName = 'right';
+        else if (e.button === 3) btnName = 'x1';
+        else if (e.button === 4) btnName = 'x2';
+        else if (e.button > 4) btnName = `mouse${e.button + 1}`;
 
-        bindingsDraft[actionKey] = btnName;
+        bindingsDraft[actionKey] = formatMouseWithModifiers(btnName, e);
         listeningActionKey = null;
         renderBindings();
         updateCredDirty();
@@ -1402,10 +1489,34 @@ document.addEventListener('DOMContentLoaded', () => {
     updateCredDirty();
   });
 
+  function formatMouseWithModifiers(baseBtn, e) {
+    const parts = [];
+    if (e.ctrlKey) parts.push('ctrl');
+    if (e.altKey) parts.push('alt');
+    if (e.shiftKey) parts.push('shift');
+    if (e.metaKey) parts.push('cmd');
+    parts.push(applyMouseClickMode(baseBtn));
+    return parts.join('+');
+  }
+
   document.addEventListener('click', (e) => {
-    if (listeningActionKey && !e.target.closest('.hotkey-pill-btn') && !e.target.closest('.mouse-chip-btn')) {
+    if (
+      listeningActionKey &&
+      !e.target.closest('.hotkey-pill-btn') &&
+      !e.target.closest('.mouse-chip-btn') &&
+      !e.target.closest('.mouse-mode-btn')
+    ) {
       stopListening();
     }
+  });
+
+  document.querySelectorAll('.mouse-mode-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      selectedMouseClickMode = btn.getAttribute('data-mouse-mode') || 'single';
+      updateMouseModeUI();
+    });
   });
 
   document.querySelectorAll('.mouse-chip-btn').forEach((chip) => {
@@ -1415,7 +1526,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const mouseVal = chip.getAttribute('data-mouse-bind');
       if (!mouseVal) return;
       const targetAction = listeningActionKey || 'toggle_commands';
-      bindingsDraft[targetAction] = mouseVal;
+      bindingsDraft[targetAction] = formatMouseWithModifiers(mouseVal, e);
       listeningActionKey = null;
       renderBindings();
       updateCredDirty();
@@ -1611,7 +1722,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (cfg.mouse) rulesState.mouse = JSON.parse(JSON.stringify(cfg.mouse));
     if (cfg.ocr) rulesState.ocr = JSON.parse(JSON.stringify(cfg.ocr));
     if (cfg.device) rulesState.device = JSON.parse(JSON.stringify(cfg.device));
-    if (cfg.hotkeys) bindingsState = { ...DEFAULT_BINDINGS, ...cfg.hotkeys };
+    if (cfg.hotkeys) bindingsState = normalizeBindingsMap({ ...DEFAULT_BINDINGS, ...cfg.hotkeys });
     if (cfg.ui) appearanceState.ui = JSON.parse(JSON.stringify(cfg.ui));
     if (cfg.hint) appearanceState.hint = JSON.parse(JSON.stringify(cfg.hint));
     if (cfg.context_window) appearanceState.context_window = JSON.parse(JSON.stringify(cfg.context_window));

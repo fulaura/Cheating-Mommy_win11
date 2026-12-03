@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import math
 import os
 import re
 import secrets
@@ -14,6 +15,14 @@ DEFAULT_PRICES: dict[str, int] = {
     "trimester": 5500,
 }
 
+DEFAULT_STARS_CONFIG: dict[str, Any] = {
+    "enabled": True,
+    "kzt_per_star": 5.5,
+    "min_kzt": 100,
+    "notify_admins": True,
+    "plan_star_overrides": {},
+}
+
 DEFAULT_PAYMENT_INSTRUCTIONS = (
     "Contact an admin or send a payment receipt photo after choosing your top-up amount."
 )
@@ -24,6 +33,7 @@ COLLECTION_CONFIG = "config"
 COLLECTION_PROMOS = "promo_codes"
 COLLECTION_REDEEMS = "promo_redemptions"
 COLLECTION_TOPUPS = "pending_topups"
+COLLECTION_STAR_PAYMENTS = "star_payments"
 COLLECTION_SESSIONS = "bot_sessions"
 COLLECTION_SUPPORT_LINKS = "support_links"
 
@@ -127,6 +137,13 @@ def _run_txn(db_client: Any, fn: Callable[[Any], Any]) -> Any:
     return _wrapped(db_client.transaction())
 
 
+def normalize_ui_mode(mode: str | None) -> str:
+    val = str(mode or "").strip().lower()
+    if val in ("buttons", "button", "classic"):
+        return "buttons"
+    return "app"
+
+
 def _format_user_view(tg_user_id: str, user_data: dict[str, Any], key_data: dict[str, Any]) -> dict[str, Any]:
     now = _now()
     until = _ensure_utc(key_data.get("unlimited_until"))
@@ -135,6 +152,7 @@ def _format_user_view(tg_user_id: str, user_data: dict[str, Any], key_data: dict
         "tg_user_id": tg_user_id,
         "tg_username": user_data.get("tg_username") or key_data.get("tg_username") or "",
         "lang": str(user_data.get("lang") or "en").lower(),
+        "ui_mode": normalize_ui_mode(user_data.get("ui_mode")),
         "access_key": key_data.get("rk", ""),
         "key_hash": user_data.get("key_hash", ""),
         "balance": int(key_data.get("balance", 0) or 0),
@@ -190,6 +208,7 @@ def register_user(
                 "tg_user_id": uid,
                 "tg_username": tg_username,
                 "lang": clean_lang,
+                "ui_mode": "app",
                 "key_hash": doc_id,
                 "created_at": now,
                 "updated_at": now,
@@ -199,6 +218,7 @@ def register_user(
             "tg_user_id": uid,
             "tg_username": tg_username,
             "lang": clean_lang,
+            "ui_mode": "app",
             "access_key": raw_key,
             "key_hash": doc_id,
             "balance": int(default_balance),
@@ -237,6 +257,35 @@ def set_user_lang(
     if ref.get().exists:
         ref.update({"lang": clean_lang, "updated_at": _now()})
     return clean_lang
+
+
+def get_user_ui_mode(
+    tg_user_id: int | str,
+    default: str = "app",
+    db_client: Any = None,
+) -> str:
+    """Returns persisted UI mode (`app` or `buttons`) from `user_list`, falling back if unset."""
+    db = get_db(db_client)
+    snap = db.collection(COLLECTION_USERS).document(str(tg_user_id)).get()
+    if snap.exists:
+        raw = (snap.to_dict() or {}).get("ui_mode")
+        if raw is not None and str(raw).strip():
+            return normalize_ui_mode(str(raw))
+    return normalize_ui_mode(default)
+
+
+def set_user_ui_mode(
+    tg_user_id: int | str,
+    ui_mode: str,
+    db_client: Any = None,
+) -> str:
+    """Persists UI mode (`app` or `buttons`) on an existing `user_list` document."""
+    clean_mode = normalize_ui_mode(ui_mode)
+    db = get_db(db_client)
+    ref = db.collection(COLLECTION_USERS).document(str(tg_user_id))
+    if ref.get().exists:
+        ref.update({"ui_mode": clean_mode, "updated_at": _now()})
+    return clean_mode
 
 
 def get_user_summary(tg_user_id: int | str, db_client: Any = None) -> dict[str, Any] | None:
@@ -1015,3 +1064,370 @@ def get_support_link(admin_chat_id: int, admin_msg_id: int, db_client: Any = Non
     if not snap.exists:
         return None
     return snap.to_dict() or None
+
+
+def _normalize_stars_config(raw: dict[str, Any] | None) -> dict[str, Any]:
+    data = dict(raw or {})
+    enabled = bool(data.get("enabled", DEFAULT_STARS_CONFIG["enabled"]))
+    notify_admins = bool(data.get("notify_admins", DEFAULT_STARS_CONFIG["notify_admins"]))
+    try:
+        kzt_per_star = round(float(data.get("kzt_per_star", DEFAULT_STARS_CONFIG["kzt_per_star"])), 4)
+    except (TypeError, ValueError):
+        kzt_per_star = float(DEFAULT_STARS_CONFIG["kzt_per_star"])
+    if kzt_per_star <= 0:
+        kzt_per_star = float(DEFAULT_STARS_CONFIG["kzt_per_star"])
+
+    try:
+        min_kzt = int(data.get("min_kzt", DEFAULT_STARS_CONFIG["min_kzt"]))
+    except (TypeError, ValueError):
+        min_kzt = int(DEFAULT_STARS_CONFIG["min_kzt"])
+    if min_kzt < 1:
+        min_kzt = int(DEFAULT_STARS_CONFIG["min_kzt"])
+
+    overrides_raw = data.get("plan_star_overrides")
+    overrides: dict[str, int] = {}
+    if isinstance(overrides_raw, dict):
+        for k, v in overrides_raw.items():
+            ck = canonical_plan_key(str(k))
+            if not ck or ck == "per request":
+                continue
+            try:
+                iv = int(v)
+            except (TypeError, ValueError):
+                continue
+            if iv > 0:
+                overrides[ck] = iv
+
+    return {
+        "enabled": enabled,
+        "kzt_per_star": kzt_per_star,
+        "min_kzt": min_kzt,
+        "notify_admins": notify_admins,
+        "plan_star_overrides": overrides,
+    }
+
+
+def get_stars_config(db_client: Any = None) -> dict[str, Any]:
+    """Returns persisted Telegram Stars pricing and alert settings merged with defaults."""
+    db = get_db(db_client)
+    snap = db.collection(COLLECTION_CONFIG).document("stars").get()
+    if not snap.exists:
+        return _normalize_stars_config({})
+    return _normalize_stars_config(snap.to_dict() or {})
+
+
+def update_stars_config(
+    *,
+    enabled: bool | None = None,
+    kzt_per_star: float | None = None,
+    min_kzt: int | None = None,
+    notify_admins: bool | None = None,
+    plan_star_overrides: dict[str, Any] | None = None,
+    db_client: Any = None,
+) -> dict[str, Any]:
+    """Updates Telegram Stars configuration in `config/stars` and returns merged config."""
+    db = get_db(db_client)
+    cur = get_stars_config(db)
+
+    if enabled is not None:
+        cur["enabled"] = bool(enabled)
+    if notify_admins is not None:
+        cur["notify_admins"] = bool(notify_admins)
+    if kzt_per_star is not None:
+        try:
+            rate = round(float(kzt_per_star), 4)
+        except (TypeError, ValueError) as exc:
+            raise BotDbError("invalid_input", "kzt_per_star must be a positive number.") from exc
+        if rate <= 0:
+            raise BotDbError("invalid_input", "kzt_per_star must be > 0.")
+        cur["kzt_per_star"] = rate
+    if min_kzt is not None:
+        try:
+            mk = int(min_kzt)
+        except (TypeError, ValueError) as exc:
+            raise BotDbError("invalid_input", "min_kzt must be an integer >= 1.") from exc
+        if mk < 1:
+            raise BotDbError("invalid_input", "min_kzt must be >= 1.")
+        cur["min_kzt"] = mk
+    if plan_star_overrides is not None:
+        if not isinstance(plan_star_overrides, dict):
+            raise BotDbError("invalid_input", "plan_star_overrides must be a mapping.")
+        cleaned: dict[str, int] = {}
+        for k, v in plan_star_overrides.items():
+            ck = canonical_plan_key(str(k))
+            if not ck or ck == "per request":
+                continue
+            if v is None or str(v).strip() == "":
+                continue
+            try:
+                iv = int(v)
+            except (TypeError, ValueError) as exc:
+                raise BotDbError("invalid_input", f"Invalid star override for '{k}'.") from exc
+            if iv > 0:
+                cleaned[ck] = iv
+        cur["plan_star_overrides"] = cleaned
+
+    payload = {
+        "enabled": cur["enabled"],
+        "kzt_per_star": cur["kzt_per_star"],
+        "min_kzt": cur["min_kzt"],
+        "notify_admins": cur["notify_admins"],
+        "plan_star_overrides": cur["plan_star_overrides"],
+        "updated_at": _now(),
+    }
+    db.collection(COLLECTION_CONFIG).document("stars").set(payload)
+    return _normalize_stars_config(payload)
+
+
+def calc_stars_for_kzt(kzt_amount: int, kzt_per_star: float) -> int:
+    """Computes integer Telegram Stars required for a given KZT top-up amount."""
+    amt = int(kzt_amount)
+    rate = float(kzt_per_star)
+    if amt <= 0 or rate <= 0:
+        raise BotDbError("invalid_amount", "Amount and rate must be positive.")
+    return max(1, math.ceil(amt / rate))
+
+
+def calc_plan_stars(plan_key: str, prices: dict[str, int], stars_cfg: dict[str, Any]) -> int:
+    """Returns Star cost for an unlimited plan (explicit override if set, else rate-derived)."""
+    canonical = canonical_plan_key(plan_key)
+    overrides = stars_cfg.get("plan_star_overrides") or {}
+    if canonical in overrides:
+        try:
+            ov = int(overrides[canonical])
+            if ov > 0:
+                return ov
+        except (TypeError, ValueError):
+            pass
+    if canonical not in prices:
+        raise BotDbError("unknown_plan", f"Plan '{plan_key}' is not configured.")
+    price = int(prices[canonical])
+    if price <= 0:
+        raise BotDbError("invalid_amount", f"Plan '{canonical}' price must be > 0.")
+    return calc_stars_for_kzt(price, float(stars_cfg["kzt_per_star"]))
+
+
+def fulfill_star_topup(
+    *,
+    tg_user_id: int | str,
+    tg_username: str,
+    charge_id: str,
+    stars_amount: int,
+    kzt_amount: int,
+    payload: str = "",
+    db_client: Any = None,
+) -> dict[str, Any]:
+    """Atomically credits KZT for a paid Telegram Stars top-up, idempotent by `charge_id`."""
+    cid = str(charge_id or "").strip()
+    if not cid:
+        raise BotDbError("invalid_input", "Missing charge_id.")
+    amt = int(kzt_amount)
+    stars = int(stars_amount)
+    if amt <= 0 or stars <= 0:
+        raise BotDbError("invalid_amount", "Top-up amounts must be positive.")
+
+    db = get_db(db_client)
+    uid = str(tg_user_id)
+    pay_ref = db.collection(COLLECTION_STAR_PAYMENTS).document(cid)
+    user_ref = db.collection(COLLECTION_USERS).document(uid)
+
+    def _op(txn: Any) -> dict[str, Any]:
+        p_snap = pay_ref.get(transaction=txn)
+        if p_snap.exists:
+            return {"already_processed": True, "charge_id": cid, **(p_snap.to_dict() or {})}
+
+        u_snap = user_ref.get(transaction=txn)
+        if not u_snap.exists:
+            raise BotDbError("not_registered", "Please run /start first to register.")
+        key_hash = (u_snap.to_dict() or {}).get("key_hash", "")
+        if not key_hash:
+            raise BotDbError("key_not_found", "Access key record is missing.")
+
+        key_ref = db.collection(COLLECTION_KEYS).document(key_hash)
+        k_snap = key_ref.get(transaction=txn)
+        if not k_snap.exists:
+            raise BotDbError("key_not_found", "Access key record is missing.")
+
+        k_data = k_snap.to_dict() or {}
+        new_bal = int(k_data.get("balance", 0) or 0) + amt
+        now = _now()
+
+        txn.update(key_ref, {"balance": new_bal, "updated_at": now})
+        rec = {
+            "charge_id": cid,
+            "kind": "topup",
+            "status": "paid",
+            "tg_user_id": uid,
+            "tg_username": tg_username or "",
+            "stars_amount": stars,
+            "kzt_amount": amt,
+            "payload": payload,
+            "created_at": now,
+        }
+        txn.set(pay_ref, rec)
+        return {"already_processed": False, "new_balance": new_bal, **rec}
+
+    return _run_txn(db, _op)
+
+
+def fulfill_star_plan(
+    *,
+    tg_user_id: int | str,
+    tg_username: str,
+    charge_id: str,
+    stars_amount: int,
+    plan_key: str,
+    payload: str = "",
+    db_client: Any = None,
+) -> dict[str, Any]:
+    """Atomically activates/extends an unlimited pass paid with Telegram Stars, idempotent by `charge_id`."""
+    cid = str(charge_id or "").strip()
+    if not cid:
+        raise BotDbError("invalid_input", "Missing charge_id.")
+    stars = int(stars_amount)
+    if stars <= 0:
+        raise BotDbError("invalid_amount", "Stars amount must be positive.")
+
+    canonical = canonical_plan_key(plan_key)
+    delta = parse_plan_delta(canonical)
+    if delta is None:
+        raise BotDbError("unknown_plan", f"Unknown plan '{plan_key}'.")
+
+    db = get_db(db_client)
+    uid = str(tg_user_id)
+    pay_ref = db.collection(COLLECTION_STAR_PAYMENTS).document(cid)
+    user_ref = db.collection(COLLECTION_USERS).document(uid)
+
+    def _op(txn: Any) -> dict[str, Any]:
+        p_snap = pay_ref.get(transaction=txn)
+        if p_snap.exists:
+            return {"already_processed": True, "charge_id": cid, **(p_snap.to_dict() or {})}
+
+        u_snap = user_ref.get(transaction=txn)
+        if not u_snap.exists:
+            raise BotDbError("not_registered", "Please run /start first to register.")
+        key_hash = (u_snap.to_dict() or {}).get("key_hash", "")
+        if not key_hash:
+            raise BotDbError("key_not_found", "Access key record is missing.")
+
+        key_ref = db.collection(COLLECTION_KEYS).document(key_hash)
+        k_snap = key_ref.get(transaction=txn)
+        if not k_snap.exists:
+            raise BotDbError("key_not_found", "Access key record is missing.")
+
+        k_data = k_snap.to_dict() or {}
+        now = _now()
+        current_until = _ensure_utc(k_data.get("unlimited_until"))
+        extended = bool(current_until and current_until > now)
+        base = current_until if extended else now
+        new_until = base + delta
+        cur_bal = int(k_data.get("balance", 0) or 0)
+
+        txn.update(key_ref, {"unlimited_until": new_until, "updated_at": now})
+        rec = {
+            "charge_id": cid,
+            "kind": "plan",
+            "plan_key": canonical,
+            "status": "paid",
+            "tg_user_id": uid,
+            "tg_username": tg_username or "",
+            "stars_amount": stars,
+            "kzt_amount": 0,
+            "unlimited_until": new_until,
+            "payload": payload,
+            "created_at": now,
+        }
+        txn.set(pay_ref, rec)
+        return {
+            "already_processed": False,
+            "extended": extended,
+            "balance": cur_bal,
+            **rec,
+        }
+
+    return _run_txn(db, _op)
+
+
+def list_recent_star_payments(limit: int = 15, db_client: Any = None) -> list[dict[str, Any]]:
+    db = get_db(db_client)
+    items: list[dict[str, Any]] = []
+    for snap in db.collection(COLLECTION_STAR_PAYMENTS).stream():
+        data = snap.to_dict() or {}
+        data.setdefault("charge_id", snap.id)
+        items.append(data)
+    items.sort(
+        key=lambda d: _ensure_utc(d.get("created_at")) or datetime.min.replace(tzinfo=timezone.utc),
+        reverse=True,
+    )
+    return items[:limit]
+
+
+def get_star_payment(charge_id: str, db_client: Any = None) -> dict[str, Any] | None:
+    db = get_db(db_client)
+    cid = str(charge_id or "").strip()
+    if not cid:
+        return None
+    snap = db.collection(COLLECTION_STAR_PAYMENTS).document(cid).get()
+    if not snap.exists:
+        return None
+    data = snap.to_dict() or {}
+    data.setdefault("charge_id", snap.id)
+    return data
+
+
+def mark_star_payment_refunded(
+    charge_id: str,
+    *,
+    admin_id: int | str,
+    deduct_kzt: bool = True,
+    db_client: Any = None,
+) -> dict[str, Any]:
+    """Marks a paid Star transaction refunded and optionally deducts credited KZT from the user."""
+    cid = str(charge_id or "").strip()
+    if not cid:
+        raise BotDbError("invalid_input", "Missing charge_id.")
+    db = get_db(db_client)
+    pay_ref = db.collection(COLLECTION_STAR_PAYMENTS).document(cid)
+
+    def _op(txn: Any) -> dict[str, Any]:
+        p_snap = pay_ref.get(transaction=txn)
+        if not p_snap.exists:
+            raise BotDbError("topup_not_found", f"Star payment '{cid}' not found.")
+        p_data = p_snap.to_dict() or {}
+        if p_data.get("status") != "paid":
+            raise BotDbError("already_resolved", f"Star payment '{cid}' already {p_data.get('status')}.")
+
+        uid = str(p_data.get("tg_user_id") or "")
+        kind = str(p_data.get("kind") or "")
+        kzt_amt = int(p_data.get("kzt_amount", 0) or 0)
+
+        key_ref = None
+        k_data: dict[str, Any] = {}
+        if deduct_kzt and kind == "topup" and kzt_amt > 0 and uid:
+            u_snap = db.collection(COLLECTION_USERS).document(uid).get(transaction=txn)
+            if u_snap.exists:
+                key_hash = (u_snap.to_dict() or {}).get("key_hash", "")
+                if key_hash:
+                    cand_ref = db.collection(COLLECTION_KEYS).document(key_hash)
+                    k_snap = cand_ref.get(transaction=txn)
+                    if k_snap.exists:
+                        key_ref = cand_ref
+                        k_data = k_snap.to_dict() or {}
+
+        now = _now()
+        new_bal: int | None = None
+        if key_ref is not None:
+            new_bal = max(0, int(k_data.get("balance", 0) or 0) - kzt_amt)
+            txn.update(key_ref, {"balance": new_bal, "updated_at": now})
+
+        txn.update(
+            pay_ref,
+            {
+                "status": "refunded",
+                "refunded_at": now,
+                "refunded_by": str(admin_id),
+            },
+        )
+        return {**p_data, "charge_id": cid, "status": "refunded", "new_balance": new_bal}
+
+    return _run_txn(db, _op)

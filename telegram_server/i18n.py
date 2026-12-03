@@ -60,6 +60,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "btn_support": "💬 Support",
         "btn_help": "❓ Help",
         "btn_lang": "🌐 Language: EN",
+        "btn_settings": "⚙️ Settings (Lang & Mode)",
+        "btn_open_app": "Open Cheating Mommy App",
+        "menu_btn_app": "Open App",
+        "btn_mode_app": "✨ Mini App Mode",
+        "btn_mode_buttons": "🔘 Classic Buttons",
         "btn_admin": "🛠 Admin Panel",
         "btn_copy_key": "📋 Copy Access Key",
         "btn_rotate_key": "🔄 Rotate Key",
@@ -96,9 +101,22 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "btn_send_broadcast": "📢 Send Broadcast",
         "btn_plan_row": "⚡ {label} — {cost} credits",
         "btn_per_req_row": "✏️ per request: {cost} credits",
-        # Language picker
+        # Language & Display Settings
         "lang_title": "🌐 <b>Choose Language</b>\n\nCurrent language: <b>English</b>",
         "lang_updated": "✅ Language switched to <b>English</b>.\n\n",
+        "mode_app": "✨ Mini App Mode",
+        "mode_buttons": "🔘 Classic Buttons",
+        "settings_title": (
+            "⚙️ <b>Settings</b>\n\n"
+            "<b>Language:</b> <code>English</code>\n"
+            "<b>Interface Mode:</b> <code>{mode_label}</code>\n\n"
+            "<i>• Mini App Mode opens an interactive themed dashboard app.\n"
+            "• Classic Buttons uses standard Telegram inline buttons.</i>"
+        ),
+        "mode_switched_app": "✅ Interface switched to <b>✨ Mini App Mode</b>.\n\n",
+        "mode_switched_buttons": "✅ Interface switched to <b>🔘 Classic Buttons</b>.\n\n",
+        "cmd_settings": "Language & display mode settings",
+        "cmd_mode": "Switch Mini App / Classic Buttons mode",
         # General & dashboard
         "not_registered": "❌ Account not found. Send /start to register.",
         "start_first": "❌ You are not registered yet. Send /start to register.",
@@ -200,6 +218,48 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "amount_int_err": "Amount must be an integer.",
         "topup_approved_user": "✅ <b>Top-Up Approved!</b>\n\n<b>Added:</b> <code>+{amount}</code> credits\n<b>New Balance:</b> <code>{new_balance}</code> credits",
         "topup_rejected_user": "🛑 <b>Top-Up Rejected</b>\n\n<b>Request:</b> <code>{req_id}</code>\n<b>Amount:</b> <code>{amount}</code> credits\nIf this is a mistake, contact /support.",
+        # Telegram Stars
+        "btn_pay_stars_instant": "⭐ Instant Top-Up (Stars)",
+        "btn_buy_plan_stars": "⭐ Buy Instantly ({stars} Stars)",
+        "stars_menu": (
+            "⭐ <b>Instant Top-Up with Telegram Stars</b>\n\n"
+            "<b>Rate:</b> <code>1 ⭐ = {rate} KZT</code>\n"
+            "<i>Select a KZT pack below to receive credits immediately without waiting for approval:</i>"
+        ),
+        "stars_disabled": "⚠️ Telegram Stars payments are currently disabled. Use manual transfer.",
+        "stars_topup_paid_user": (
+            "⭐ <b>Instant Top-Up Completed!</b>\n\n"
+            "<b>Paid:</b> <code>{stars} ⭐</code>\n"
+            "<b>Added:</b> <code>+{amount} KZT</code>\n"
+            "<b>New Balance:</b> <code>{new_balance} KZT</code>"
+        ),
+        "stars_plan_paid_user": (
+            "⭐ <b>Unlimited Pass {action}!</b>\n\n"
+            "<b>Plan:</b> {label}\n"
+            "<b>Paid:</b> <code>{stars} ⭐</code>\n"
+            "<b>Active Until:</b> <code>{until}</code>"
+        ),
+        "stars_admin_topup_notif": (
+            "⭐ <b>Instant Stars Top-Up</b>\n"
+            "<b>User:</b> {user_tag} (<code>{uid}</code>)\n"
+            "<b>Paid:</b> <code>{stars} ⭐</code> → <code>+{amount} KZT</code>\n"
+            "<b>New Balance:</b> <code>{new_balance} KZT</code>\n"
+            "<b>Charge ID:</b> <code>{charge_id}</code>"
+        ),
+        "stars_admin_plan_notif": (
+            "⭐ <b>Instant Stars Plan</b>\n"
+            "<b>User:</b> {user_tag} (<code>{uid}</code>)\n"
+            "<b>Plan:</b> {label} (<code>{stars} ⭐</code>)\n"
+            "<b>Active Until:</b> <code>{until}</code>\n"
+            "<b>Charge ID:</b> <code>{charge_id}</code>"
+        ),
+        "stars_invoice_topup_title": "+{amount} KZT Balance Top-Up",
+        "stars_invoice_topup_desc": "Instant balance credit of {amount} KZT for Cheating Mommy.",
+        "stars_invoice_plan_title": "{label} Unlimited Pass",
+        "stars_invoice_plan_desc": "Instant Cheating Mommy Unlimited activation for {label}.",
+        "stars_rate_changed": "Star price updated — please reopen the payment dialog.",
+        "stars_refund_done": "✅ Refunded <code>{stars} ⭐</code> for charge <code>{charge_id}</code>.",
+        "stars_refund_usage": "Usage: /refund_stars <telegram_payment_charge_id>",
         # Promo
         "promo_prompt": "🎁 <b>Redeem Promo Code</b>\n\nSend your promo code in chat:",
         "promo_applied": (
@@ -228,6 +288,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "/rotate — Generate a new access key\n"
             "/reset_device — Unbind access key from current PC\n"
             "/support &lt;text&gt; — Contact admins\n"
+            "/settings — Language &amp; UI mode (Mini App / Buttons)\n"
+            "/mode — Switch Mini App / Classic Buttons mode\n"
             "/lang — Switch language (English / Русский)\n"
             "/cancel — Cancel current action\n\n"
             "<i>Tip: In Cheating Mommy Launcher → Config → Credentials, paste your Access Key and leave SERVER_URL empty (cloud default).</i>"
@@ -319,6 +381,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "btn_support": "💬 Поддержка",
         "btn_help": "❓ Помощь",
         "btn_lang": "🌐 Язык: RU",
+        "btn_settings": "⚙️ Настройки (Язык и режим)",
+        "btn_open_app": "Открыть Cheating Mommy",
+        "menu_btn_app": "Приложение",
+        "btn_mode_app": "✨ Мини-приложение",
+        "btn_mode_buttons": "🔘 Обычные кнопки",
         "btn_admin": "🛠 Админ-панель",
         "btn_copy_key": "📋 Скопировать ключ",
         "btn_rotate_key": "🔄 Сменить ключ",
@@ -355,9 +422,22 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "btn_send_broadcast": "📢 Отправить рассылку",
         "btn_plan_row": "⚡ {label} — {cost} кр.",
         "btn_per_req_row": "✏️ per request: {cost} кр.",
-        # Language picker
+        # Language & Display Settings
         "lang_title": "🌐 <b>Выберите язык</b>\n\nТекущий язык: <b>Русский</b>",
         "lang_updated": "✅ Язык переключён на <b>Русский</b>.\n\n",
+        "mode_app": "✨ Мини-приложение",
+        "mode_buttons": "🔘 Обычные кнопки",
+        "settings_title": (
+            "⚙️ <b>Настройки</b>\n\n"
+            "<b>Язык:</b> <code>Русский</code>\n"
+            "<b>Режим интерфейса:</b> <code>{mode_label}</code>\n\n"
+            "<i>• Мини-приложение открывает интерактивную панель в цветах вашей темы.\n"
+            "• Обычные кнопки используют стандартные inline-кнопки Telegram.</i>"
+        ),
+        "mode_switched_app": "✅ Интерфейс переключён на <b>✨ Мини-приложение</b>.\n\n",
+        "mode_switched_buttons": "✅ Интерфейс переключён на <b>🔘 Обычные кнопки</b>.\n\n",
+        "cmd_settings": "Язык и режим интерфейса",
+        "cmd_mode": "Переключить Мини-приложение / Кнопки",
         # General & dashboard
         "not_registered": "❌ Аккаунт не найден. Нажмите /start для регистрации.",
         "start_first": "❌ Вы ещё не зарегистрированы. Введите /start.",
@@ -459,6 +539,48 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "amount_int_err": "Сумма должна быть целым числом.",
         "topup_approved_user": "✅ <b>Пополнение одобрено!</b>\n\n<b>Начислено:</b> <code>+{amount}</code> кр.\n<b>Новый баланс:</b> <code>{new_balance}</code> кр.",
         "topup_rejected_user": "🛑 <b>Пополнение отклонено</b>\n\n<b>Заявка:</b> <code>{req_id}</code>\n<b>Сумма:</b> <code>{amount}</code> кр.\nЕсли это ошибка, напишите в /support.",
+        # Telegram Stars
+        "btn_pay_stars_instant": "⭐ Мгновенно (Telegram Stars)",
+        "btn_buy_plan_stars": "⭐ Купить мгновенно ({stars} Stars)",
+        "stars_menu": (
+            "⭐ <b>Мгновенное пополнение через Telegram Stars</b>\n\n"
+            "<b>Курс:</b> <code>1 ⭐ = {rate} KZT</code>\n"
+            "<i>Выберите сумму KZT — баланс начислится сразу без ожидания проверки:</i>"
+        ),
+        "stars_disabled": "⚠️ Оплата через Telegram Stars сейчас отключена. Используйте обычный перевод.",
+        "stars_topup_paid_user": (
+            "⭐ <b>Мгновенное пополнение зачислено!</b>\n\n"
+            "<b>Оплачено:</b> <code>{stars} ⭐</code>\n"
+            "<b>Начислено:</b> <code>+{amount} KZT</code>\n"
+            "<b>Новый баланс:</b> <code>{new_balance} KZT</code>"
+        ),
+        "stars_plan_paid_user": (
+            "⭐ <b>Безлимит {action}!</b>\n\n"
+            "<b>Тариф:</b> {label}\n"
+            "<b>Оплачено:</b> <code>{stars} ⭐</code>\n"
+            "<b>Активен до:</b> <code>{until}</code>"
+        ),
+        "stars_admin_topup_notif": (
+            "⭐ <b>Мгновенная оплата (Stars)</b>\n"
+            "<b>Пользователь:</b> {user_tag} (<code>{uid}</code>)\n"
+            "<b>Оплачено:</b> <code>{stars} ⭐</code> → <code>+{amount} KZT</code>\n"
+            "<b>Новый баланс:</b> <code>{new_balance} KZT</code>\n"
+            "<b>Charge ID:</b> <code>{charge_id}</code>"
+        ),
+        "stars_admin_plan_notif": (
+            "⭐ <b>Мгновенный тариф (Stars)</b>\n"
+            "<b>Пользователь:</b> {user_tag} (<code>{uid}</code>)\n"
+            "<b>Тариф:</b> {label} (<code>{stars} ⭐</code>)\n"
+            "<b>Активен до:</b> <code>{until}</code>\n"
+            "<b>Charge ID:</b> <code>{charge_id}</code>"
+        ),
+        "stars_invoice_topup_title": "Пополнение на {amount} KZT",
+        "stars_invoice_topup_desc": "Мгновенное зачисление {amount} KZT на баланс Cheating Mommy.",
+        "stars_invoice_plan_title": "Безлимит: {label}",
+        "stars_invoice_plan_desc": "Мгновенная активация безлимита Cheating Mommy ({label}).",
+        "stars_rate_changed": "Курс Stars изменился — откройте окно оплаты заново.",
+        "stars_refund_done": "✅ Возвращено <code>{stars} ⭐</code> по платежу <code>{charge_id}</code>.",
+        "stars_refund_usage": "Использование: /refund_stars <telegram_payment_charge_id>",
         # Promo
         "promo_prompt": "🎁 <b>Активация промокода</b>\n\nОтправьте промокод в чат:",
         "promo_applied": (
@@ -487,6 +609,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "/rotate — Сменить ключ доступа\n"
             "/reset_device — Отвязать ключ от текущего ПК\n"
             "/support &lt;текст&gt; — Написать в поддержку\n"
+            "/settings — Язык и режим (Приложение / Кнопки)\n"
+            "/mode — Переключить Мини-приложение / Кнопки\n"
             "/lang — Сменить язык (EN / RU)\n"
             "/cancel — Отменить текущее действие\n\n"
             "<i>Подсказка: в Cheating Mommy Launcher → Config → Credentials вставьте ваш Access Key, а SERVER_URL оставьте пустым.</i>"

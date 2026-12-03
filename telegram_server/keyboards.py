@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 import telegram
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 import db
 import i18n
@@ -29,7 +29,7 @@ def main_menu_keyboard(is_admin: bool = False, lang: str = "en") -> InlineKeyboa
             InlineKeyboardButton(i18n.t(lang, "btn_support"), callback_data="menu:support"),
             InlineKeyboardButton(i18n.t(lang, "btn_help"), callback_data="menu:help"),
         ],
-        [InlineKeyboardButton(i18n.t(lang, "btn_lang"), callback_data="menu:lang")],
+        [InlineKeyboardButton(i18n.t(lang, "btn_settings"), callback_data="menu:settings")],
     ]
     if is_admin:
         rows.append([InlineKeyboardButton(i18n.t(lang, "btn_admin"), callback_data="adm:home")])
@@ -46,6 +46,41 @@ def language_keyboard(lang: str = "en") -> InlineKeyboardMarkup:
                 InlineKeyboardButton(f"🇷🇺 Русский{ru_mark}", callback_data="lang:set:ru"),
             ],
             [InlineKeyboardButton(i18n.t(lang, "btn_main_menu"), callback_data="menu:home")],
+        ]
+    )
+
+
+def settings_keyboard(lang: str = "en", ui_mode: str = "app") -> InlineKeyboardMarkup:
+    en_mark = " ✅" if i18n.normalize_lang(lang) == "en" else ""
+    ru_mark = " ✅" if i18n.normalize_lang(lang) == "ru" else ""
+    norm_mode = db.normalize_ui_mode(ui_mode)
+    a_mark = " ✅" if norm_mode == "app" else ""
+    b_mark = " ✅" if norm_mode == "buttons" else ""
+    return InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton(f"🇬🇧 English{en_mark}", callback_data="lang:set:en"),
+                InlineKeyboardButton(f"🇷🇺 Русский{ru_mark}", callback_data="lang:set:ru"),
+            ],
+            [
+                InlineKeyboardButton(f"{i18n.t(lang, 'btn_mode_app')}{a_mark}", callback_data="mode:set:app"),
+                InlineKeyboardButton(f"{i18n.t(lang, 'btn_mode_buttons')}{b_mark}", callback_data="mode:set:buttons"),
+            ],
+            [InlineKeyboardButton(i18n.t(lang, "btn_main_menu"), callback_data="menu:home")],
+        ]
+    )
+
+
+def app_launcher_keyboard(app_url: str, lang: str = "en", *, tab: str = "home") -> InlineKeyboardMarkup:
+    sep = "&" if "?" in app_url else "?"
+    target_url = f"{app_url}{sep}tab={tab}"
+    return InlineKeyboardMarkup(
+        [
+            [InlineKeyboardButton(i18n.t(lang, "btn_open_app"), web_app=WebAppInfo(url=target_url))],
+            [
+                InlineKeyboardButton(i18n.t(lang, "btn_settings"), callback_data="menu:settings"),
+                InlineKeyboardButton(i18n.t(lang, "btn_mode_buttons"), callback_data="mode:set:buttons"),
+            ],
         ]
     )
 
@@ -116,19 +151,37 @@ def plans_keyboard(prices: dict[str, int], lang: str = "en") -> InlineKeyboardMa
     return InlineKeyboardMarkup(rows)
 
 
-def plan_confirm_keyboard(plan_key: str, lang: str = "en") -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
+def plan_confirm_keyboard(
+    plan_key: str,
+    lang: str = "en",
+    stars_cost: int | None = None,
+) -> InlineKeyboardMarkup:
+    rows: list[list[InlineKeyboardButton]] = [
         [
-            [
-                InlineKeyboardButton(i18n.t(lang, "btn_confirm_purchase"), callback_data=f"plan:buy:{plan_key}"),
-                InlineKeyboardButton(i18n.t(lang, "btn_back_plans"), callback_data="menu:plans"),
-            ]
+            InlineKeyboardButton(i18n.t(lang, "btn_confirm_purchase"), callback_data=f"plan:buy:{plan_key}"),
+            InlineKeyboardButton(i18n.t(lang, "btn_back_plans"), callback_data="menu:plans"),
         ]
-    )
+    ]
+    if stars_cost is not None and stars_cost > 0:
+        rows.insert(
+            1,
+            [
+                InlineKeyboardButton(
+                    i18n.t(lang, "btn_buy_plan_stars", stars=stars_cost),
+                    callback_data=f"stars:plan:{plan_key}",
+                )
+            ],
+        )
+    return InlineKeyboardMarkup(rows)
 
 
-def topup_amounts_keyboard(lang: str = "en") -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
+def topup_amounts_keyboard(lang: str = "en", stars_enabled: bool = False) -> InlineKeyboardMarkup:
+    rows: list[list[InlineKeyboardButton]] = []
+    if stars_enabled:
+        rows.append(
+            [InlineKeyboardButton(i18n.t(lang, "btn_pay_stars_instant"), callback_data="stars:menu")]
+        )
+    rows.extend(
         [
             [
                 InlineKeyboardButton("500", callback_data="topup:amt:500"),
@@ -142,6 +195,25 @@ def topup_amounts_keyboard(lang: str = "en") -> InlineKeyboardMarkup:
             [InlineKeyboardButton(i18n.t(lang, "btn_main_menu"), callback_data="menu:home")],
         ]
     )
+    return InlineKeyboardMarkup(rows)
+
+
+def stars_topup_keyboard(stars_cfg: dict[str, Any], lang: str = "en") -> InlineKeyboardMarkup:
+    rate = float(stars_cfg.get("kzt_per_star", 5.5) or 5.5)
+    min_kzt = int(stars_cfg.get("min_kzt", 100) or 100)
+    presets = [amt for amt in (500, 1000, 2000, 5000) if amt >= min_kzt] or [max(min_kzt, 500)]
+    rows: list[list[InlineKeyboardButton]] = []
+    pair: list[InlineKeyboardButton] = []
+    for amt in presets:
+        stars = db.calc_stars_for_kzt(amt, rate)
+        pair.append(InlineKeyboardButton(f"{amt} KZT · {stars} ⭐", callback_data=f"stars:topup:{amt}"))
+        if len(pair) == 2:
+            rows.append(pair)
+            pair = []
+    if pair:
+        rows.append(pair)
+    rows.append([InlineKeyboardButton(i18n.t(lang, "btn_cancel"), callback_data="menu:topup")])
+    return InlineKeyboardMarkup(rows)
 
 
 def topup_confirm_keyboard(has_photo: bool = False, lang: str = "en") -> InlineKeyboardMarkup:

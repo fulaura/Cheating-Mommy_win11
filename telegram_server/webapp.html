@@ -1,0 +1,2556 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Cheating Mommy</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root,
+    html[data-theme="dark"] {
+      --bg: #08090a;
+      --surface: #0f1011;
+      --surface-2: #161718;
+      --border: #23252a;
+      --border-strong: #383b3f;
+      --text: #ffffff;
+      --text-body: #d0d6e0;
+      --hint: #8a8f98;
+      --muted: #62666d;
+      --brand: #6c7ee1;
+      --brand-soft: rgba(108, 126, 225, 0.14);
+      --cta-bg: #ffffff;
+      --cta-text: #08090a;
+      --success: #27a644;
+      --success-soft: rgba(39, 166, 68, 0.14);
+      --danger: #eb5757;
+      --danger-soft: rgba(235, 87, 87, 0.14);
+      --field-bg: rgba(255, 255, 255, 0.04);
+      --nav-bg: rgba(15, 16, 17, 0.88);
+      --title-sheen: linear-gradient(112deg, #ffffff 0%, #ffffff 34%, #c7d2fe 52%, #e9d5ff 64%, #ffffff 82%);
+      --halo-opacity: 1;
+      --toast-bg: #1c1d21;
+      --toast-border: #383b3f;
+      --toast-text: #ffffff;
+    }
+
+    html[data-theme="light"] {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-2: #f0f2f5;
+      --border: #e2e4e9;
+      --border-strong: #c9cdd6;
+      --text: #08090a;
+      --text-body: #23252a;
+      --hint: #62666d;
+      --muted: #8a8f98;
+      --brand: #5566bd;
+      --brand-soft: rgba(85, 102, 189, 0.10);
+      --cta-bg: #08090a;
+      --cta-text: #ffffff;
+      --success: #1f8a39;
+      --success-soft: rgba(31, 138, 57, 0.11);
+      --danger: #dc3c3c;
+      --danger-soft: rgba(220, 60, 60, 0.11);
+      --field-bg: rgba(8, 9, 10, 0.04);
+      --nav-bg: rgba(255, 255, 255, 0.90);
+      --title-sheen: linear-gradient(112deg, #08090a 0%, #08090a 35%, #3730a3 54%, #6d28d9 66%, #08090a 84%);
+      --halo-opacity: 0.45;
+      --toast-bg: #161718;
+      --toast-border: #23252a;
+      --toast-text: #ffffff;
+    }
+
+    :root {
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 8px;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      overflow-x: clip;
+      background: var(--bg);
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      overflow-x: clip;
+      overflow-y: visible;
+      touch-action: pan-y;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 400;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .ambient-halo {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 240px;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse 46% 58% at 24% 18%, rgba(56, 189, 248, 0.11) 0%, transparent 72%),
+        radial-gradient(ellipse 52% 62% at 52% 16%, rgba(139, 92, 246, 0.13) 0%, transparent 74%),
+        radial-gradient(ellipse 44% 55% at 78% 22%, rgba(108, 126, 225, 0.12) 0%, transparent 72%);
+      opacity: var(--halo-opacity);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      min-width: 0;
+      max-width: 540px;
+      margin: 0 auto;
+      min-height: var(--tg-viewport-stable-height, 100vh);
+      overflow-x: clip;
+      touch-action: pan-y;
+      padding: 14px 16px calc(92px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 2px 0 16px;
+      min-width: 0;
+    }
+
+    .topbar-brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .brand-squircle {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      overflow: hidden;
+      padding: 4px;
+    }
+
+    .brand-icon {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .topbar-left {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .topbar-title {
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      background: var(--title-sheen);
+      background-size: 220% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-sub {
+      font-size: 12.5px;
+      color: var(--hint);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-body);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+      background: var(--surface-2);
+    }
+
+    .icon-btn svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    .icon-btn.spinning svg {
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(5px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .view-enter {
+      animation: fadeUp 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .section-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--hint);
+      padding: 0 4px 7px;
+      margin-top: 18px;
+    }
+
+    .section-label:first-child {
+      margin-top: 0;
+    }
+
+    .section-footer {
+      font-size: 12.5px;
+      color: var(--hint);
+      padding: 8px 4px 0;
+      line-height: 1.45;
+    }
+
+    .group {
+      width: 100%;
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+
+    .hero-card {
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px 16px;
+    }
+
+    .hero-watermark {
+      position: absolute;
+      right: -18px;
+      bottom: -24px;
+      width: 132px;
+      height: 132px;
+      opacity: 0.09;
+      pointer-events: none;
+      transform: rotate(-10deg);
+      user-select: none;
+    }
+
+    .hero-top {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .hero-left {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .hero-caption {
+      font-size: 12.5px;
+      color: var(--hint);
+      font-weight: 500;
+    }
+
+    .hero-value {
+      font-size: 31px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+      margin-top: 4px;
+      color: var(--text);
+    }
+
+    .hero-sub {
+      font-size: 12.5px;
+      color: var(--hint);
+      margin-top: 5px;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.35;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.2;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .badge-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .badge-ok {
+      background: var(--success-soft);
+      color: var(--success);
+    }
+
+    .badge-warn {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .badge-brand {
+      background: var(--brand-soft);
+      color: var(--brand);
+    }
+
+    .badge-neutral {
+      background: var(--field-bg);
+      color: var(--hint);
+    }
+
+    .hero-actions {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-width: 0;
+      min-height: 48px;
+      padding: 12px 15px;
+      position: relative;
+    }
+
+    .row + .row::before,
+    .block + .row::before,
+    .row + .block::before,
+    .block + .block::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 15px;
+      right: 15px;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .row.clickable {
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    .row.clickable:active {
+      background: var(--surface-2);
+    }
+
+    .row-main {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .row-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: var(--radius-sm);
+      background: var(--brand-soft);
+      color: var(--brand);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .row-icon.danger {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .row-icon.neutral {
+      background: var(--field-bg);
+      color: var(--hint);
+    }
+
+    .row-icon svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    .row-text {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .row-title {
+      font-size: 14.5px;
+      font-weight: 500;
+      color: var(--text);
+      line-height: 1.3;
+    }
+
+    .row-title.danger {
+      color: var(--danger);
+    }
+
+    .row-sub {
+      font-size: 12.5px;
+      color: var(--hint);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .row-value {
+      font-size: 13.5px;
+      color: var(--hint);
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+      min-width: 0;
+      max-width: 48%;
+      flex-shrink: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .row-value.mono {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+    }
+
+    .chevron {
+      width: 16px;
+      height: 16px;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .block {
+      width: 100%;
+      min-width: 0;
+      padding: 14px 15px;
+      position: relative;
+    }
+
+    /* Settings stacked Access Key & Bound PC controls (Android-safe wrapping) */
+    .key-panel {
+      width: 100%;
+      min-width: 0;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 13px;
+    }
+
+    .key-panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .key-panel-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--hint);
+    }
+
+    .key-code {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.45;
+      letter-spacing: 0.015em;
+      color: var(--text);
+      word-break: break-all;
+      overflow-wrap: anywhere;
+      white-space: normal;
+      user-select: text;
+    }
+
+    .key-code.masked {
+      color: var(--text-body);
+      letter-spacing: 0.04em;
+    }
+
+    .key-actions-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .device-block-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .device-id-value {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--text-body);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 11px;
+      word-break: break-all;
+      overflow-wrap: anywhere;
+      white-space: normal;
+      user-select: text;
+    }
+
+    .device-id-value.empty-val {
+      font-family: var(--font-sans);
+      color: var(--hint);
+      background: transparent;
+      border-style: dashed;
+    }
+
+    .mini-copy-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text-body);
+      border-radius: 7px;
+      padding: 4px 9px;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .mini-copy-btn:active {
+      opacity: 0.75;
+    }
+
+    .mini-copy-btn svg {
+      width: 13px;
+      height: 13px;
+    }
+
+    .btn {
+      border: 1px solid transparent;
+      border-radius: var(--radius-md);
+      padding: 11px 14px;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-width: 0;
+      transition: transform 0.12s ease, opacity 0.12s ease, background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.98);
+      opacity: 0.88;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+
+    .btn svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    .btn-primary {
+      background: var(--cta-bg);
+      color: var(--cta-text);
+    }
+
+    .btn-brand {
+      background: var(--brand);
+      color: #ffffff;
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      border-color: var(--border);
+      color: var(--text);
+    }
+
+    .btn-danger {
+      background: var(--danger-soft);
+      border-color: rgba(235, 87, 87, 0.25);
+      color: var(--danger);
+    }
+
+    .btn-neutral {
+      background: var(--surface-2);
+      border-color: var(--border);
+      color: var(--text-body);
+    }
+
+    .btn-sm {
+      padding: 7px 12px;
+      font-size: 13px;
+      border-radius: var(--radius-sm);
+    }
+
+    .btn-block {
+      width: 100%;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+      min-width: 0;
+    }
+
+    .input-row .field {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .field,
+    textarea.field {
+      width: 100%;
+      min-width: 0;
+      border: 1px solid var(--border);
+      outline: none;
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .field:focus,
+    textarea.field:focus {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px var(--brand-soft);
+    }
+
+    .field::placeholder,
+    textarea.field::placeholder {
+      color: var(--muted);
+    }
+
+    textarea.field {
+      min-height: 86px;
+      resize: vertical;
+    }
+
+    .field-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .chip {
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      background: var(--surface-2);
+      color: var(--text-body);
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+
+    .chip.active {
+      background: var(--brand-soft);
+      border-color: var(--brand);
+      color: var(--text);
+    }
+
+    .star-preset-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .star-preset {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 3px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      cursor: pointer;
+      font-family: var(--font-sans);
+      font-variant-numeric: tabular-nums;
+      text-align: left;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .star-preset.active {
+      background: var(--brand-soft);
+      border-color: var(--brand);
+    }
+
+    .star-preset-kzt {
+      font-size: 14.5px;
+      font-weight: 600;
+    }
+
+    .star-preset-stars {
+      font-size: 12.5px;
+      color: var(--hint);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .star-preset.active .star-preset-stars {
+      color: var(--text-body);
+    }
+
+    .stars-summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      font-size: 13.5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .inline-star {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .inline-star svg,
+    .star-svg {
+      width: 13px;
+      height: 13px;
+      color: #f5b942;
+      flex-shrink: 0;
+    }
+
+    .plan-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .admin-override-row {
+      display: grid;
+      grid-template-columns: 1fr 126px;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 3px;
+      border-radius: var(--radius-md);
+      gap: 3px;
+    }
+
+    .seg-btn {
+      border: 0;
+      background: transparent;
+      color: var(--hint);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      font-weight: 500;
+      padding: 8px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+    }
+
+    .upload-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .upload-box {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      cursor: pointer;
+      color: var(--hint);
+      font-size: 13.5px;
+      background: var(--surface-2);
+    }
+
+    .upload-box.has-file {
+      border-style: solid;
+      border-color: var(--brand);
+      color: var(--text);
+      background: var(--brand-soft);
+    }
+
+    .upload-preview {
+      width: 34px;
+      height: 34px;
+      border-radius: 6px;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+
+    .instructions-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .instructions-text {
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--text-body);
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 13px 14px;
+    }
+
+    .stat-val {
+      font-size: 22px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .stat-lbl {
+      font-size: 12px;
+      color: var(--hint);
+      margin-top: 2px;
+    }
+
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: var(--nav-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 1px solid var(--border);
+      padding: 7px 8px calc(7px + env(safe-area-inset-bottom, 0px));
+      display: flex;
+      justify-content: space-around;
+      z-index: 40;
+    }
+
+    .nav-btn {
+      flex: 1;
+      max-width: 112px;
+      min-width: 0;
+      border: 0;
+      background: transparent;
+      color: var(--hint);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 500;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 2px;
+      cursor: pointer;
+      transition: color 0.14s ease;
+    }
+
+    .nav-btn svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .nav-btn.active {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .nav-btn.active svg {
+      color: var(--brand);
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+      transform: translateX(-50%) translateY(10px);
+      background: var(--toast-bg);
+      border: 1px solid var(--toast-border);
+      color: var(--toast-text);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      max-width: calc(100vw - 32px);
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 60;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.58);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 80;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 340px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 18px 16px 15px;
+      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.45);
+    }
+
+    .modal-title {
+      font-size: 16.5px;
+      font-weight: 600;
+      margin: 0 0 6px;
+      color: var(--text);
+    }
+
+    .modal-body {
+      font-size: 13.5px;
+      color: var(--hint);
+      line-height: 1.5;
+      margin: 0 0 16px;
+    }
+
+    .modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .skeleton {
+      height: 112px;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border);
+      background: linear-gradient(90deg, var(--surface) 25%, var(--surface-2) 50%, var(--surface) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.2s infinite;
+      margin-bottom: 12px;
+    }
+
+    @keyframes shimmer {
+      to { background-position: -200% 0; }
+    }
+
+    .empty {
+      text-align: center;
+      padding: 24px 16px;
+      color: var(--hint);
+      font-size: 13.5px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-halo" aria-hidden="true"></div>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-brand">
+        <div class="brand-squircle">
+          <img src="/app/icon.png" alt="Cheating Mommy" class="brand-icon" />
+        </div>
+        <div class="topbar-left">
+          <div class="topbar-title" id="pageTitle">Cheating Mommy</div>
+          <div class="topbar-sub" id="userSubtitle">Loading...</div>
+        </div>
+      </div>
+      <button class="icon-btn" id="refreshBtn" type="button" aria-label="Refresh">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+          <polyline points="21 3 21 9 15 9" />
+        </svg>
+      </button>
+    </header>
+
+    <main id="content">
+      <div class="skeleton"></div>
+      <div class="skeleton"></div>
+    </main>
+  </div>
+
+  <nav class="bottom-nav hidden" id="bottomNav"></nav>
+  <div class="toast" id="toast"></div>
+
+  <div class="modal-backdrop" id="confirmModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3 class="modal-title" id="modalTitle"></h3>
+      <p class="modal-body" id="modalBody"></p>
+      <div class="modal-actions">
+        <button class="btn btn-neutral" type="button" id="modalCancel"></button>
+        <button class="btn btn-primary" type="button" id="modalConfirm"></button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+
+      function syncTelegramTheme() {
+        const scheme = tg && tg.colorScheme === "light" ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", scheme);
+        if (tg) {
+          const bg = scheme === "light" ? "#f6f7f9" : "#08090a";
+          try {
+            if (typeof tg.setHeaderColor === "function") tg.setHeaderColor(bg);
+            if (typeof tg.setBackgroundColor === "function") tg.setBackgroundColor(bg);
+          } catch (_) {}
+        }
+      }
+
+      if (tg) {
+        try {
+          tg.ready();
+          tg.expand();
+          if (typeof tg.disableVerticalSwipes === "function") tg.disableVerticalSwipes();
+          if (typeof tg.onEvent === "function") {
+            tg.onEvent("themeChanged", syncTelegramTheme);
+          }
+        } catch (_) {}
+      }
+      syncTelegramTheme();
+
+      const ICONS = {
+        home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+        plans: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 10-12h-7z"/></svg>',
+        topup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20"/></svg>',
+        settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+        admin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5.25 3.4 9.74 8 11 4.6-1.26 8-5.75 8-11V5z"/></svg>',
+        key: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m11 12 9-9"/><path d="m16 7 3 3"/><path d="m19 4 2 2"/></svg>',
+        copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+        eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>',
+        eyeOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a18.5 18.5 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.94 10.94 0 0 1 12 5c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>',
+        rotate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/></svg>',
+        monitor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
+        chevron: '<svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>',
+        upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+        close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+        star: '<svg class="star-svg" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 2.4l2.86 5.8 6.4.93-4.63 4.51 1.09 6.37L12 17l-5.72 3.01 1.09-6.37-4.63-4.51 6.4-.93L12 2.4z"/></svg>'
+      };
+
+      const T = {
+        en: {
+          brand: "Cheating Mommy",
+          nav_home: "Overview",
+          nav_plans: "Plans",
+          nav_topup: "Top Up",
+          nav_settings: "Settings",
+          nav_admin: "Admin",
+          active: "Active",
+          disabled: "Disabled",
+          balance: "Balance",
+          unlimited_active: "Unlimited Access",
+          until: "Until",
+          per_req: "per request",
+          approx_reqs: "approx. requests",
+          account_section: "Account",
+          access_key: "Access Key",
+          manage_in_settings: "View, copy, or rotate in Settings",
+          device: "Bound PC",
+          not_bound: "Not bound yet",
+          quick_topup: "Top Up",
+          quick_plans: "Plans",
+          promo_section: "Promo Code",
+          promo_placeholder: "Enter promo code",
+          redeem: "Redeem",
+          support_section: "Support",
+          support_placeholder: "Describe your issue or question...",
+          support_hint: "Replies arrive directly in your Telegram chat with the bot.",
+          send: "Send Message",
+          plans_section: "Unlimited Plans",
+          plans_footer: "Unlimited plans waive the per-request fee while active.",
+          no_plans: "No unlimited plans configured.",
+          buy: "Activate",
+          buy_confirm_title: "Activate Plan",
+          buy_confirm: "Activate",
+          payment_section: "Payment Details",
+          copy: "Copy",
+          copied_details: "Payment details copied",
+          copied_device: "Device ID copied",
+          topup_section: "Submit Receipt",
+          amount_placeholder: "Amount in KZT (e.g. 1000)",
+          note_placeholder: "Comment or transfer reference (optional)",
+          receipt_pick: "Attach receipt screenshot (optional)",
+          receipt_attached: "Receipt attached",
+          submit_topup: "Submit Top-Up Request",
+          key_section: "Access Key & Device",
+          key_footer: "Keep your key private. Paste it into the Cheating Mommy launcher on your PC.",
+          show_key: "Show Key",
+          hide_key: "Hide Key",
+          copy_key: "Copy Key",
+          copied: "Access key copied",
+          rotate_key: "Rotate Access Key",
+          rotate_sub: "Issues a new key immediately",
+          rotate_confirm_title: "Rotate Access Key?",
+          rotate_confirm_body: "Your current key will stop working immediately and must be updated in the launcher.",
+          reset_pc: "Reset PC Binding",
+          reset_pc_sub: "Allow sign-in from another computer",
+          reset_confirm_title: "Reset PC Binding?",
+          reset_confirm_body: "Your next launcher sign-in will bind your key to that computer.",
+          prefs_section: "Preferences",
+          language: "Language",
+          admin_stats: "System Overview",
+          stat_users: "Users",
+          stat_active: "Active Keys",
+          stat_unlim: "Unlimited",
+          stat_pending: "Pending Top-Ups",
+          pending_topups: "Pending Top-Ups",
+          no_pending: "No pending top-up requests.",
+          approve: "Approve",
+          reject: "Reject",
+          manage_plans: "Plan Pricing",
+          plan_key_ph: "Duration (e.g. 24h, 7d)",
+          plan_price_ph: "Price (KZT)",
+          save_plan: "Save Plan",
+          delete_plan: "Delete",
+          cancel: "Cancel",
+          confirm: "Confirm",
+          open_in_tg: "Open this Mini App inside Telegram to load your account.",
+          invalid_amount: "Enter a valid amount greater than 0.",
+          empty_promo: "Enter a promo code first.",
+          empty_support: "Write a message before sending.",
+          topup_instant_tab: "Instant (Stars)",
+          topup_manual_tab: "Manual Transfer",
+          stars_section: "Instant Telegram Stars",
+          stars_rate_label: "Rate",
+          stars_you_pay: "Total in Stars",
+          stars_pay_btn: "Pay {stars} Stars Instantly",
+          stars_instant_footer: "Balance updates immediately after Telegram confirms payment — no waiting for admin approval.",
+          stars_min_err: "Minimum Stars top-up is {min} KZT.",
+          stars_paid_toast: "Payment completed! Refreshing balance...",
+          stars_cancelled: "Payment cancelled",
+          admin_stars_section: "Telegram Stars",
+          admin_stars_enabled: "Stars Payments",
+          admin_stars_alerts: "Admin Payment Alerts",
+          opt_enabled: "Enabled",
+          opt_disabled: "Disabled",
+          opt_notify: "Notify",
+          opt_silent: "Silent",
+          admin_kzt_per_star: "KZT per 1 Star",
+          admin_min_kzt: "Min Top-Up (KZT)",
+          admin_plan_overrides: "Optional Per-Plan Star Overrides (blank = auto)",
+          save_stars: "Save Stars Settings",
+          recent_stars: "Recent Star Payments",
+          no_star_payments: "No Star payments yet.",
+          status_refunded: "Refunded",
+          admin_bot_stars_bal: "Bot Star Balance",
+          admin_open_fragment: "Fragment",
+          admin_withdraw_hint: "Withdraw earned Stars via the bot's Telegram profile → Balance / Fragment (1,000 ⭐ min after Telegram's 21-day hold)."
+        },
+        ru: {
+          brand: "Cheating Mommy",
+          nav_home: "Обзор",
+          nav_plans: "Тарифы",
+          nav_topup: "Баланс",
+          nav_settings: "Настройки",
+          nav_admin: "Админ",
+          active: "Активен",
+          disabled: "Отключён",
+          balance: "Баланс",
+          unlimited_active: "Безлимитный доступ",
+          until: "До",
+          per_req: "за запрос",
+          approx_reqs: "примерно запросов",
+          account_section: "Аккаунт",
+          access_key: "Ключ доступа",
+          manage_in_settings: "Просмотр, копирование и смена в Настройках",
+          device: "Привязанный ПК",
+          not_bound: "Пока не привязан",
+          quick_topup: "Пополнить",
+          quick_plans: "Тарифы",
+          promo_section: "Промокод",
+          promo_placeholder: "Введите промокод",
+          redeem: "Активировать",
+          support_section: "Поддержка",
+          support_placeholder: "Опишите проблему или вопрос...",
+          support_hint: "Ответ придёт прямо в чат с ботом в Telegram.",
+          send: "Отправить",
+          plans_section: "Безлимитные тарифы",
+          plans_footer: "Пока действует безлимит, плата за каждый запрос не списывается.",
+          no_plans: "Тарифы пока не настроены.",
+          buy: "Подключить",
+          buy_confirm_title: "Подключение тарифа",
+          buy_confirm: "Подключить",
+          payment_section: "Реквизиты оплаты",
+          copy: "Копировать",
+          copied_details: "Реквизиты скопированы",
+          copied_device: "ID устройства скопирован",
+          topup_section: "Заявка на пополнение",
+          amount_placeholder: "Сумма в KZT (например, 1000)",
+          note_placeholder: "Комментарий к переводу (необязательно)",
+          receipt_pick: "Прикрепить чек (необязательно)",
+          receipt_attached: "Чек прикреплён",
+          submit_topup: "Отправить заявку",
+          key_section: "Ключ доступа и устройство",
+          key_footer: "Храните ключ в секрете. Вставьте его в лаунчер Cheating Mommy на ПК.",
+          show_key: "Показать",
+          hide_key: "Скрыть",
+          copy_key: "Скопировать",
+          copied: "Ключ скопирован",
+          rotate_key: "Сменить ключ доступа",
+          rotate_sub: "Сразу выпускает новый ключ",
+          rotate_confirm_title: "Сменить ключ доступа?",
+          rotate_confirm_body: "Старый ключ сразу перестанет работать, его нужно будет обновить в лаунчере.",
+          reset_pc: "Сбросить привязку ПК",
+          reset_pc_sub: "Разрешить вход с другого компьютера",
+          reset_confirm_title: "Сбросить привязку ПК?",
+          reset_confirm_body: "Ключ привяжется к следующему компьютеру при входе.",
+          prefs_section: "Параметры",
+          language: "Язык",
+          admin_stats: "Сводка системы",
+          stat_users: "Пользователей",
+          stat_active: "Активных ключей",
+          stat_unlim: "С безлимитом",
+          stat_pending: "Ожидают оплаты",
+          pending_topups: "Ожидающие пополнения",
+          no_pending: "Нет активных заявок.",
+          approve: "Одобрить",
+          reject: "Отклонить",
+          manage_plans: "Управление тарифами",
+          plan_key_ph: "Срок (напр. 24h, 7d)",
+          plan_price_ph: "Цена (KZT)",
+          save_plan: "Сохранить",
+          delete_plan: "Удалить",
+          cancel: "Отмена",
+          confirm: "Подтвердить",
+          open_in_tg: "Откройте это приложение внутри Telegram.",
+          invalid_amount: "Введите корректную сумму больше 0.",
+          empty_promo: "Сначала введите промокод.",
+          empty_support: "Напишите сообщение перед отправкой.",
+          topup_instant_tab: "Мгновенно (Stars)",
+          topup_manual_tab: "Перевод по чеку",
+          stars_section: "Мгновенная оплата Telegram Stars",
+          stars_rate_label: "Курс",
+          stars_you_pay: "К оплате в Stars",
+          stars_pay_btn: "Оплатить {stars} Stars мгновенно",
+          stars_instant_footer: "Баланс начислится сразу после подтверждения оплаты в Telegram без ожидания админа.",
+          stars_min_err: "Минимум для мгновенного пополнения: {min} KZT.",
+          stars_paid_toast: "Оплата прошла! Обновляем баланс...",
+          stars_cancelled: "Оплата отменена",
+          admin_stars_section: "Telegram Stars",
+          admin_stars_enabled: "Оплата Stars",
+          admin_stars_alerts: "Уведомления админам",
+          opt_enabled: "Включена",
+          opt_disabled: "Отключена",
+          opt_notify: "Уведомлять",
+          opt_silent: "Без звука",
+          admin_kzt_per_star: "KZT за 1 Star",
+          admin_min_kzt: "Минимум (KZT)",
+          admin_plan_overrides: "Фикс. цена тарифа в Stars (пусто = авто)",
+          save_stars: "Сохранить настройки Stars",
+          recent_stars: "Последние оплаты Stars",
+          no_star_payments: "Оплат через Stars пока нет.",
+          status_refunded: "Возврат",
+          admin_bot_stars_bal: "Баланс Stars бота",
+          admin_open_fragment: "Fragment",
+          admin_withdraw_hint: "Вывод Stars выполняется через профиль бота в Telegram → Баланс / Fragment (от 1 000 ⭐ после 21-дневного холда)."
+        }
+      };
+
+      const VALID_TABS = new Set(["home", "plans", "topup", "settings", "admin"]);
+
+      function resolveInitialTab() {
+        const params = new URLSearchParams(window.location.search);
+        let raw = (params.get("tab") || "").trim().toLowerCase();
+        if (!raw && tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) {
+          raw = String(tg.initDataUnsafe.start_param).trim().toLowerCase();
+        }
+        if (raw === "key") raw = "settings";
+        return VALID_TABS.has(raw) ? raw : "home";
+      }
+
+      const appState = {
+        tab: resolveInitialTab(),
+        data: null,
+        admin: null,
+        keyRevealed: false,
+        topupMethod: "stars",
+        starsKzt: 1000,
+        adminStarsDraft: null,
+        photoB64: "",
+        photoName: "",
+        busy: false
+      };
+
+      const contentEl = document.getElementById("content");
+      const navEl = document.getElementById("bottomNav");
+      const titleEl = document.getElementById("pageTitle");
+      const subEl = document.getElementById("userSubtitle");
+      const refreshBtn = document.getElementById("refreshBtn");
+      const toastEl = document.getElementById("toast");
+
+      let toastTimer = null;
+
+      function tr(key) {
+        const lang = appState.data && appState.data.summary && appState.data.summary.lang === "ru" ? "ru" : "en";
+        return (T[lang] && T[lang][key]) || T.en[key] || key;
+      }
+
+      function esc(val) {
+        return String(val == null ? "" : val)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function shortId(val) {
+        const s = String(val || "").trim();
+        if (!s) return "";
+        if (s.length <= 14) return s;
+        return s.slice(0, 6) + "…" + s.slice(-4);
+      }
+
+      function maskKey(key) {
+        const raw = String(key || "").trim();
+        if (!raw) return "—";
+        if (raw.length <= 6) return "•".repeat(raw.length);
+        return "•••• •••• •••• " + raw.slice(-4);
+      }
+
+      function haptic(kind) {
+        try {
+          if (!tg || !tg.HapticFeedback) return;
+          if (kind === "error" || kind === "success" || kind === "warning") {
+            tg.HapticFeedback.notificationOccurred(kind);
+          } else {
+            tg.HapticFeedback.impactOccurred("light");
+          }
+        } catch (_) {}
+      }
+
+      function showToast(msg) {
+        if (!msg) return;
+        toastEl.textContent = String(msg);
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+      }
+
+      async function copyText(text, okMsg) {
+        if (!text) return false;
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+            await navigator.clipboard.writeText(text);
+          } else {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            ta.remove();
+          }
+          haptic("success");
+          if (okMsg) showToast(okMsg);
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function confirmDialog({ title, body, confirmLabel, danger }) {
+        return new Promise((resolve) => {
+          const backdrop = document.getElementById("confirmModal");
+          const titleNode = document.getElementById("modalTitle");
+          const bodyNode = document.getElementById("modalBody");
+          const cancelNode = document.getElementById("modalCancel");
+          const okNode = document.getElementById("modalConfirm");
+
+          titleNode.textContent = title;
+          bodyNode.textContent = body;
+          cancelNode.textContent = tr("cancel");
+          okNode.textContent = confirmLabel || tr("confirm");
+          okNode.className = "btn " + (danger ? "btn-danger" : "btn-primary");
+
+          const cleanup = (result) => {
+            backdrop.classList.remove("open");
+            cancelNode.onclick = null;
+            okNode.onclick = null;
+            backdrop.onclick = null;
+            resolve(result);
+          };
+
+          cancelNode.onclick = () => cleanup(false);
+          okNode.onclick = () => cleanup(true);
+          backdrop.onclick = (ev) => {
+            if (ev.target === backdrop) cleanup(false);
+          };
+          backdrop.classList.add("open");
+        });
+      }
+
+      async function api(path, options) {
+        const initData = tg ? tg.initData : "";
+        const res = await fetch(path, {
+          method: (options && options.method) || "GET",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Telegram-Init-Data": initData || ""
+          },
+          body: options && options.body ? JSON.stringify(options.body) : undefined
+        });
+        let payload = {};
+        try {
+          payload = await res.json();
+        } catch (_) {}
+        if (!res.ok) {
+          throw new Error(payload.detail || payload.message || ("HTTP " + res.status));
+        }
+        return payload;
+      }
+
+      function renderNav() {
+        const tabs = [
+          { id: "home", label: tr("nav_home"), icon: ICONS.home },
+          { id: "plans", label: tr("nav_plans"), icon: ICONS.plans },
+          { id: "topup", label: tr("nav_topup"), icon: ICONS.topup },
+          { id: "settings", label: tr("nav_settings"), icon: ICONS.settings }
+        ];
+        if (appState.data && appState.data.is_admin) {
+          tabs.push({ id: "admin", label: tr("nav_admin"), icon: ICONS.admin });
+        }
+        if (!tabs.some((t) => t.id === appState.tab)) {
+          appState.tab = "home";
+        }
+        navEl.innerHTML = tabs.map((t) =>
+          `<button class="nav-btn ${t.id === appState.tab ? "active" : ""}" type="button" data-tab="${t.id}">` +
+          `${t.icon}<span>${esc(t.label)}</span></button>`
+        ).join("");
+        navEl.classList.remove("hidden");
+        navEl.querySelectorAll("[data-tab]").forEach((btn) => {
+          btn.onclick = () => switchTab(btn.getAttribute("data-tab"));
+        });
+      }
+
+      async function switchTab(tab) {
+        if (!tab) return;
+        if (tab === "key") tab = "settings";
+        appState.tab = tab;
+        haptic("light");
+        render();
+        window.scrollTo(0, 0);
+        if (tab === "admin" && appState.data && appState.data.is_admin && !appState.admin) {
+          await loadAdmin();
+        }
+      }
+
+      function renderHeader() {
+        const summary = appState.data && appState.data.summary;
+        if (!summary) return;
+        const tabTitles = {
+          home: tr("brand"),
+          plans: tr("nav_plans"),
+          topup: tr("nav_topup"),
+          settings: tr("nav_settings"),
+          admin: tr("nav_admin")
+        };
+        titleEl.textContent = tabTitles[appState.tab] || tr("brand");
+        const handle = summary.tg_username ? "@" + summary.tg_username : "ID " + summary.tg_user_id;
+        subEl.textContent = handle;
+      }
+
+      function renderHome(s, prices) {
+        const perReq = Number(prices["per request"] || 0);
+        const approx = perReq > 0 ? Math.floor(Number(s.balance || 0) / perReq) : null;
+        const statusBadge = s.enabled
+          ? `<span class="badge badge-ok"><span class="badge-dot"></span>${esc(tr("active"))}</span>`
+          : `<span class="badge badge-warn"><span class="badge-dot"></span>${esc(tr("disabled"))}</span>`;
+
+        const heroSub = s.is_unlimited && s.unlimited_until
+          ? `${esc(tr("unlimited_active"))} · ${esc(tr("until"))} ${esc(s.unlimited_until)}`
+          : (perReq > 0
+              ? `${perReq} KZT ${esc(tr("per_req"))}${approx !== null ? " · " + approx + " " + esc(tr("approx_reqs")) : ""}`
+              : "");
+
+        const compactDevice = s.device_id ? shortId(s.device_id) : tr("not_bound");
+
+        return `
+          <div class="hero-card">
+            <img src="/app/icon.png" alt="" class="hero-watermark" aria-hidden="true" />
+            <div class="hero-top">
+              <div class="hero-left">
+                <div class="hero-caption">${esc(tr("balance"))}</div>
+                <div class="hero-value">${Number(s.balance || 0).toLocaleString()} KZT</div>
+                ${heroSub ? `<div class="hero-sub">${heroSub}</div>` : ""}
+              </div>
+              ${statusBadge}
+            </div>
+            <div class="hero-actions">
+              <button class="btn btn-primary" type="button" data-go="topup">${esc(tr("quick_topup"))}</button>
+              <button class="btn btn-secondary" type="button" data-go="plans">${esc(tr("quick_plans"))}</button>
+            </div>
+          </div>
+
+          <div class="section-label">${esc(tr("account_section"))}</div>
+          <div class="group">
+            <div class="row clickable" data-go="settings">
+              <div class="row-main">
+                <div class="row-icon">${ICONS.key}</div>
+                <div class="row-text">
+                  <div class="row-title">${esc(tr("access_key"))}</div>
+                  <div class="row-sub">${esc(tr("manage_in_settings"))}</div>
+                </div>
+              </div>
+              <div class="row-value mono">${esc(maskKey(s.access_key))}</div>
+              ${ICONS.chevron}
+            </div>
+            <div class="row clickable" data-go="settings">
+              <div class="row-main">
+                <div class="row-icon neutral">${ICONS.monitor}</div>
+                <div class="row-text">
+                  <div class="row-title">${esc(tr("device"))}</div>
+                </div>
+              </div>
+              <div class="row-value mono">${esc(compactDevice)}</div>
+              ${ICONS.chevron}
+            </div>
+          </div>
+
+          <div class="section-label">${esc(tr("promo_section"))}</div>
+          <div class="group">
+            <div class="block">
+              <div class="input-row">
+                <input class="field" id="promoInput" type="text" placeholder="${esc(tr("promo_placeholder"))}" autocomplete="off" />
+                <button class="btn btn-brand" id="redeemBtn" type="button">${esc(tr("redeem"))}</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-label">${esc(tr("support_section"))}</div>
+          <div class="group">
+            <div class="block field-stack">
+              <textarea class="field" id="supportInput" placeholder="${esc(tr("support_placeholder"))}"></textarea>
+              <button class="btn btn-secondary btn-block" id="supportBtn" type="button">${esc(tr("send"))}</button>
+            </div>
+          </div>
+          <div class="section-footer">${esc(tr("support_hint"))}</div>
+        `;
+      }
+
+      function calcStars(kzt, rate) {
+        const amt = Number(kzt || 0);
+        const r = Number(rate || 5.5);
+        if (!amt || amt <= 0 || !r || r <= 0) return 0;
+        return Math.max(1, Math.ceil(amt / r));
+      }
+
+      function renderPlans(s, prices, planOrder) {
+        const perReq = Number(prices["per request"] || 0);
+        const starsMeta = (appState.data && appState.data.stars) || {};
+        const starsEnabled = Boolean(starsMeta.enabled);
+        const planStars = starsMeta.plan_stars || {};
+
+        const rows = (planOrder || []).filter((k) => k !== "per request").map((key) => {
+          const price = Number(prices[key] || 0);
+          const canAfford = Number(s.balance || 0) >= price;
+          const starCost = starsEnabled && price > 0 ? Number(planStars[key] || 0) : 0;
+          return `
+            <div class="row">
+              <div class="row-main">
+                <div class="row-icon">${ICONS.plans}</div>
+                <div class="row-text">
+                  <div class="row-title">${esc(key)}</div>
+                  <div class="row-sub">${price.toLocaleString()} KZT</div>
+                </div>
+              </div>
+              <div class="plan-actions">
+                <button class="btn ${canAfford ? "btn-primary" : "btn-secondary"} btn-sm" type="button" data-buy="${esc(key)}">${esc(tr("buy"))}</button>
+                ${starCost > 0 ? `<button class="btn btn-secondary btn-sm inline-star" type="button" data-buy-stars="${esc(key)}">${ICONS.star}<span>${starCost}</span></button>` : ""}
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        return `
+          ${s.is_unlimited && s.unlimited_until ? `
+            <div class="hero-card" style="margin-bottom: 14px;">
+              <img src="/app/icon.png" alt="" class="hero-watermark" aria-hidden="true" />
+              <div class="hero-top">
+                <div class="hero-left">
+                  <div class="hero-caption">${esc(tr("unlimited_active"))}</div>
+                  <div class="row-title" style="margin-top:4px;font-size:16px;">${esc(tr("until"))} ${esc(s.unlimited_until)}</div>
+                </div>
+                <span class="badge badge-ok"><span class="badge-dot"></span>${esc(tr("active"))}</span>
+              </div>
+            </div>
+          ` : ""}
+          <div class="section-label">${esc(tr("plans_section"))}</div>
+          <div class="group">
+            ${rows || `<div class="empty">${esc(tr("no_plans"))}</div>`}
+          </div>
+          <div class="section-footer">${esc(tr("plans_footer"))}${perReq > 0 ? ` (${perReq} KZT ${esc(tr("per_req"))})` : ""}</div>
+        `;
+      }
+
+      function renderTopup(instructions) {
+        const starsMeta = (appState.data && appState.data.stars) || {};
+        const starsEnabled = Boolean(starsMeta.enabled);
+        const rate = Number(starsMeta.kzt_per_star || 5.5);
+        const minKzt = Number(starsMeta.min_kzt || 100);
+        const method = starsEnabled ? (appState.topupMethod || "stars") : "manual";
+        const presets = [500, 1000, 2000, 5000];
+        const curStarsKzt = Math.max(0, Number(appState.starsKzt || 0));
+        const liveStars = curStarsKzt >= minKzt ? calcStars(curStarsKzt, rate) : 0;
+
+        const switcher = starsEnabled ? `
+          <div class="segmented" style="margin-bottom: 14px;">
+            <button class="seg-btn ${method === "stars" ? "active" : ""}" type="button" data-topup-method="stars">${esc(tr("topup_instant_tab"))}</button>
+            <button class="seg-btn ${method === "manual" ? "active" : ""}" type="button" data-topup-method="manual">${esc(tr("topup_manual_tab"))}</button>
+          </div>
+        ` : "";
+
+        if (method === "stars" && starsEnabled) {
+          return `
+            ${switcher}
+            <div class="section-label">${esc(tr("stars_section"))}</div>
+            <div class="group">
+              <div class="block field-stack">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <span class="key-panel-label">${esc(tr("stars_rate_label"))}</span>
+                  <span class="badge badge-brand inline-star">${ICONS.star}<span>1 = ${rate} KZT</span></span>
+                </div>
+                <div class="star-preset-grid">
+                  ${presets.filter((p) => p >= minKzt).map((amt) => {
+                    const st = calcStars(amt, rate);
+                    const isAct = curStarsKzt === amt;
+                    return `<button class="star-preset ${isAct ? "active" : ""}" type="button" data-star-amt="${amt}">` +
+                      `<span class="star-preset-kzt">+${amt.toLocaleString()} KZT</span>` +
+                      `<span class="star-preset-stars">${ICONS.star}<span>${st}</span></span>` +
+                      `</button>`;
+                  }).join("")}
+                </div>
+                <input class="field" id="starsCustomAmount" type="number" inputmode="numeric" min="${minKzt}" value="${curStarsKzt > 0 ? curStarsKzt : ""}" placeholder="${esc(tr("amount_placeholder"))}" />
+                <div class="stars-summary">
+                  <span style="color:var(--hint);">${esc(tr("stars_you_pay"))}</span>
+                  <strong class="inline-star" id="starsLiveTotal">${ICONS.star}<span>${liveStars > 0 ? liveStars : "—"}</span></strong>
+                </div>
+                <button class="btn btn-primary btn-block inline-star" id="starsPayBtn" type="button">${ICONS.star}<span id="starsPayBtnLabel">${esc(tr("stars_pay_btn").replace("{stars}", String(liveStars || "—")))}</span></button>
+              </div>
+            </div>
+            <div class="section-footer">${esc(tr("stars_instant_footer"))}</div>
+          `;
+        }
+
+        return `
+          ${switcher}
+          <div class="section-label">${esc(tr("payment_section"))}</div>
+          <div class="group">
+            <div class="block">
+              <div class="instructions-head">
+                <span class="key-panel-label">${esc(tr("payment_section"))}</span>
+                <button class="mini-copy-btn" type="button" id="copyPayBtn">
+                  ${ICONS.copy}<span>${esc(tr("copy"))}</span>
+                </button>
+              </div>
+              <div class="instructions-text">${esc(instructions || "—")}</div>
+            </div>
+          </div>
+
+          <div class="section-label">${esc(tr("topup_section"))}</div>
+          <div class="group">
+            <div class="block field-stack">
+              <div class="chips">
+                ${presets.map((amt) => `<button class="chip" type="button" data-amt="${amt}">${amt.toLocaleString()} KZT</button>`).join("")}
+              </div>
+              <input class="field" id="topupAmount" type="number" inputmode="numeric" min="1" placeholder="${esc(tr("amount_placeholder"))}" />
+              <input class="field" id="topupNote" type="text" placeholder="${esc(tr("note_placeholder"))}" />
+              <div class="upload-wrap">
+                <label class="upload-box ${appState.photoB64 ? "has-file" : ""}" id="receiptLabel">
+                  <span style="display:flex;align-items:center;gap:10px;min-width:0;">
+                    ${appState.photoB64 ? `<img class="upload-preview" src="${esc(appState.photoB64)}" alt="" />` : ICONS.upload}
+                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(appState.photoB64 ? (appState.photoName || tr("receipt_attached")) : tr("receipt_pick"))}</span>
+                  </span>
+                  <input id="receiptFile" type="file" accept="image/*" class="hidden" />
+                </label>
+                ${appState.photoB64 ? `<button class="icon-btn" type="button" id="clearReceiptBtn" aria-label="Remove">${ICONS.close}</button>` : ""}
+              </div>
+              <button class="btn btn-primary btn-block" id="topupSubmitBtn" type="button">${esc(tr("submit_topup"))}</button>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderSettings(s) {
+        const keyDisplay = appState.keyRevealed ? (s.access_key || "—") : maskKey(s.access_key);
+        const statusBadge = s.enabled
+          ? `<span class="badge badge-ok"><span class="badge-dot"></span>${esc(tr("active"))}</span>`
+          : `<span class="badge badge-warn"><span class="badge-dot"></span>${esc(tr("disabled"))}</span>`;
+
+        return `
+          <div class="section-label">${esc(tr("key_section"))}</div>
+          <div class="group">
+            <div class="block">
+              <div class="key-panel">
+                <div class="key-panel-head">
+                  <span class="key-panel-label">${esc(tr("access_key"))}</span>
+                  ${statusBadge}
+                </div>
+                <span class="key-code ${appState.keyRevealed ? "" : "masked"}" id="keyValueText">${esc(keyDisplay)}</span>
+              </div>
+              <div class="key-actions-split">
+                <button class="btn btn-secondary btn-sm" id="toggleKeyBtn" type="button">
+                  ${appState.keyRevealed ? ICONS.eyeOff : ICONS.eye}
+                  <span>${esc(appState.keyRevealed ? tr("hide_key") : tr("show_key"))}</span>
+                </button>
+                <button class="btn btn-primary btn-sm" id="copyKeyBtn" type="button">
+                  ${ICONS.copy}
+                  <span>${esc(tr("copy_key"))}</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="block">
+              <div class="device-block-head">
+                <span class="key-panel-label">${esc(tr("device"))}</span>
+                ${s.device_id ? `
+                  <button class="mini-copy-btn" type="button" id="copyDeviceBtn">
+                    ${ICONS.copy}<span>${esc(tr("copy"))}</span>
+                  </button>
+                ` : ""}
+              </div>
+              <div class="device-id-value ${s.device_id ? "" : "empty-val"}">${esc(s.device_id || tr("not_bound"))}</div>
+            </div>
+
+            <div class="row clickable" id="rotateKeyRow">
+              <div class="row-main">
+                <div class="row-icon danger">${ICONS.rotate}</div>
+                <div class="row-text">
+                  <div class="row-title danger">${esc(tr("rotate_key"))}</div>
+                  <div class="row-sub">${esc(tr("rotate_sub"))}</div>
+                </div>
+              </div>
+              ${ICONS.chevron}
+            </div>
+            <div class="row clickable" id="resetPcRow">
+              <div class="row-main">
+                <div class="row-icon">${ICONS.monitor}</div>
+                <div class="row-text">
+                  <div class="row-title">${esc(tr("reset_pc"))}</div>
+                  <div class="row-sub">${esc(tr("reset_pc_sub"))}</div>
+                </div>
+              </div>
+              ${ICONS.chevron}
+            </div>
+          </div>
+          <div class="section-footer">${esc(tr("key_footer"))}</div>
+
+          <div class="section-label">${esc(tr("prefs_section"))}</div>
+          <div class="group">
+            <div class="block field-stack">
+              <div class="key-panel-label">${esc(tr("language"))}</div>
+              <div class="segmented">
+                <button class="seg-btn ${s.lang === "en" ? "active" : ""}" type="button" data-lang="en">English</button>
+                <button class="seg-btn ${s.lang === "ru" ? "active" : ""}" type="button" data-lang="ru">Русский</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderAdmin() {
+        const a = appState.admin;
+        if (!a) {
+          return `<div class="skeleton"></div><div class="skeleton"></div>`;
+        }
+        const st = a.stats || {};
+        const pending = a.pending_topups || [];
+        const prices = a.prices || {};
+        const order = a.plan_order || [];
+        const starsCfg = a.stars_config || {};
+        const recentStars = a.recent_star_payments || [];
+        const hasBotBal = typeof a.bot_star_balance === "number";
+        const botStarBal = hasBotBal ? Number(a.bot_star_balance) : null;
+        const botBalDisplay = hasBotBal
+          ? `${botStarBal.toLocaleString()} · ~$${(botStarBal * 0.013).toFixed(2)}`
+          : "—";
+        if (!appState.adminStarsDraft) {
+          appState.adminStarsDraft = {
+            enabled: Boolean(starsCfg.enabled !== false),
+            notify_admins: Boolean(starsCfg.notify_admins !== false)
+          };
+        }
+        const draftStars = appState.adminStarsDraft;
+        const rateVal = Number(starsCfg.kzt_per_star || 5.5);
+        const minVal = Number(starsCfg.min_kzt || 100);
+        const overrides = starsCfg.plan_star_overrides || {};
+
+        const pendingHtml = pending.length
+          ? pending.map((req) => `
+              <div class="block field-stack">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <strong>${Number(req.amount || 0).toLocaleString()} KZT</strong>
+                  <span class="badge badge-neutral">${esc(req.tg_username ? "@" + req.tg_username : req.tg_user_id)}</span>
+                </div>
+                ${req.note ? `<div class="row-sub" style="white-space:normal;">${esc(req.note)}</div>` : ""}
+                <div class="hero-actions" style="margin-top:4px;">
+                  <button class="btn btn-primary btn-sm" type="button" data-resolve="${esc(req.id)}" data-approve="1">${esc(tr("approve"))}</button>
+                  <button class="btn btn-danger btn-sm" type="button" data-resolve="${esc(req.id)}" data-approve="0">${esc(tr("reject"))}</button>
+                </div>
+              </div>
+            `).join("")
+          : `<div class="empty">${esc(tr("no_pending"))}</div>`;
+
+        const planRows = order.filter((k) => k !== "per request").map((k) => `
+          <div class="row">
+            <div class="row-main">
+              <div class="row-text">
+                <div class="row-title">${esc(k)}</div>
+                <div class="row-sub">${Number(prices[k] || 0).toLocaleString()} KZT</div>
+              </div>
+            </div>
+            <button class="btn btn-danger btn-sm" type="button" data-del-plan="${esc(k)}">${esc(tr("delete_plan"))}</button>
+          </div>
+        `).join("");
+
+        const overrideRows = order.filter((k) => k !== "per request").map((k) => {
+          const autoStars = calcStars(Number(prices[k] || 0), rateVal);
+          const ov = overrides[k] || "";
+          return `
+            <div class="admin-override-row">
+              <span style="font-size:13.5px;color:var(--text-body);">${esc(k)}</span>
+              <input class="field" type="number" inputmode="numeric" min="1" data-star-ov="${esc(k)}" value="${esc(ov)}" placeholder="Auto: ${autoStars}" style="padding:8px 10px;font-size:14px;" />
+            </div>
+          `;
+        }).join("");
+
+        const recentStarsHtml = recentStars.length
+          ? recentStars.map((p) => {
+              const who = p.tg_username ? "@" + p.tg_username : p.tg_user_id;
+              const detail = p.kind === "topup"
+                ? `+${Number(p.kzt_amount || 0).toLocaleString()} KZT`
+                : esc(p.plan_key || "plan");
+              const stBadge = p.status === "refunded"
+                ? `<span class="badge badge-warn">${esc(tr("status_refunded"))}</span>`
+                : `<span class="badge badge-ok inline-star">${ICONS.star}<span>${Number(p.stars_amount || 0)}</span></span>`;
+              return `
+                <div class="row">
+                  <div class="row-main">
+                    <div class="row-text">
+                      <div class="row-title">${detail} · ${esc(who)}</div>
+                      <div class="row-sub">${esc(p.created_at || p.charge_id)}</div>
+                    </div>
+                  </div>
+                  ${stBadge}
+                </div>
+              `;
+            }).join("")
+          : `<div class="empty">${esc(tr("no_star_payments"))}</div>`;
+
+        return `
+          <div class="section-label">${esc(tr("admin_stats"))}</div>
+          <div class="stats-grid">
+            <div class="stat-card"><div class="stat-val">${Number(st.total_users || 0)}</div><div class="stat-lbl">${esc(tr("stat_users"))}</div></div>
+            <div class="stat-card"><div class="stat-val">${Number(st.active_keys || 0)}</div><div class="stat-lbl">${esc(tr("stat_active"))}</div></div>
+            <div class="stat-card"><div class="stat-val">${Number(st.active_unlimited || 0)}</div><div class="stat-lbl">${esc(tr("stat_unlim"))}</div></div>
+            <div class="stat-card"><div class="stat-val">${Number(st.pending_topups || 0)}</div><div class="stat-lbl">${esc(tr("stat_pending"))}</div></div>
+          </div>
+
+          <div class="section-label">${esc(tr("admin_stars_section"))}</div>
+          <div class="group">
+            <div class="row">
+              <div class="row-main">
+                <div class="row-icon">${ICONS.star}</div>
+                <div class="row-text">
+                  <div class="row-title">${esc(tr("admin_bot_stars_bal"))}</div>
+                  <div class="row-sub">${esc(botBalDisplay)}</div>
+                </div>
+              </div>
+              <button class="btn btn-secondary btn-sm" type="button" id="openFragmentBtn">${esc(tr("admin_open_fragment"))}</button>
+            </div>
+            <div class="block field-stack">
+              <div class="key-panel-label">${esc(tr("admin_stars_enabled"))}</div>
+              <div class="segmented">
+                <button class="seg-btn ${draftStars.enabled ? "active" : ""}" type="button" data-adm-stars-en="1">${esc(tr("opt_enabled"))}</button>
+                <button class="seg-btn ${!draftStars.enabled ? "active" : ""}" type="button" data-adm-stars-en="0">${esc(tr("opt_disabled"))}</button>
+              </div>
+              <div class="key-panel-label" style="margin-top:4px;">${esc(tr("admin_stars_alerts"))}</div>
+              <div class="segmented">
+                <button class="seg-btn ${draftStars.notify_admins ? "active" : ""}" type="button" data-adm-stars-alert="1">${esc(tr("opt_notify"))}</button>
+                <button class="seg-btn ${!draftStars.notify_admins ? "active" : ""}" type="button" data-adm-stars-alert="0">${esc(tr("opt_silent"))}</button>
+              </div>
+              <div class="input-row" style="margin-top:4px;">
+                <div style="flex:1;min-width:0;">
+                  <div class="key-panel-label" style="margin-bottom:5px;">${esc(tr("admin_kzt_per_star"))}</div>
+                  <input class="field" id="adminKztPerStar" type="number" step="0.1" min="0.1" inputmode="decimal" value="${esc(rateVal)}" />
+                </div>
+                <div style="flex:1;min-width:0;">
+                  <div class="key-panel-label" style="margin-bottom:5px;">${esc(tr("admin_min_kzt"))}</div>
+                  <input class="field" id="adminMinKzt" type="number" min="1" inputmode="numeric" value="${esc(minVal)}" />
+                </div>
+              </div>
+              ${overrideRows ? `<div class="key-panel-label" style="margin-top:4px;">${esc(tr("admin_plan_overrides"))}</div>${overrideRows}` : ""}
+              <button class="btn btn-primary btn-block" id="adminSaveStarsBtn" type="button">${esc(tr("save_stars"))}</button>
+            </div>
+          </div>
+          <div class="section-footer">${esc(tr("admin_withdraw_hint"))}</div>
+
+          <div class="section-label">${esc(tr("pending_topups"))}</div>
+          <div class="group">${pendingHtml}</div>
+
+          <div class="section-label">${esc(tr("recent_stars"))}</div>
+          <div class="group">${recentStarsHtml}</div>
+
+          <div class="section-label">${esc(tr("manage_plans"))}</div>
+          <div class="group">
+            ${planRows}
+            <div class="block field-stack">
+              <div class="input-row">
+                <input class="field" id="adminPlanKey" type="text" placeholder="${esc(tr("plan_key_ph"))}" />
+                <input class="field" id="adminPlanPrice" type="number" min="1" placeholder="${esc(tr("plan_price_ph"))}" />
+              </div>
+              <button class="btn btn-secondary btn-block" id="adminSavePlanBtn" type="button">${esc(tr("save_plan"))}</button>
+            </div>
+          </div>
+        `;
+      }
+
+      function bindHandlers() {
+        contentEl.querySelectorAll("[data-go]").forEach((el) => {
+          el.onclick = () => switchTab(el.getAttribute("data-go"));
+        });
+
+        const redeemBtn = document.getElementById("redeemBtn");
+        if (redeemBtn) {
+          redeemBtn.onclick = async () => {
+            const input = document.getElementById("promoInput");
+            const code = (input.value || "").trim();
+            if (!code) return showToast(tr("empty_promo"));
+            await runAction(async () => {
+              const out = await api("/api/app/promo/redeem", { method: "POST", body: { code } });
+              if (out.state) appState.data = out.state;
+              input.value = "";
+              showToast(out.message);
+            });
+          };
+        }
+
+        const supportBtn = document.getElementById("supportBtn");
+        if (supportBtn) {
+          supportBtn.onclick = async () => {
+            const input = document.getElementById("supportInput");
+            const text = (input.value || "").trim();
+            if (!text) return showToast(tr("empty_support"));
+            await runAction(async () => {
+              const out = await api("/api/app/support/send", { method: "POST", body: { text } });
+              input.value = "";
+              showToast(out.message);
+            });
+          };
+        }
+
+        contentEl.querySelectorAll("[data-buy]").forEach((btn) => {
+          btn.onclick = async () => {
+            const planKey = btn.getAttribute("data-buy");
+            const price = appState.data && appState.data.prices ? appState.data.prices[planKey] : "";
+            const ok = await confirmDialog({
+              title: tr("buy_confirm_title"),
+              body: `${planKey} — ${Number(price || 0).toLocaleString()} KZT`,
+              confirmLabel: tr("buy_confirm"),
+              danger: false
+            });
+            if (!ok) return;
+            await runAction(async () => {
+              const out = await api("/api/app/plan/buy", { method: "POST", body: { plan_key: planKey } });
+              if (out.state) appState.data = out.state;
+              showToast(out.message);
+            });
+          };
+        });
+
+        contentEl.querySelectorAll("[data-buy-stars]").forEach((btn) => {
+          btn.onclick = async () => {
+            const planKey = btn.getAttribute("data-buy-stars");
+            await startStarsCheckout({ kind: "plan", plan_key: planKey });
+          };
+        });
+
+        contentEl.querySelectorAll("[data-topup-method]").forEach((btn) => {
+          btn.onclick = () => {
+            appState.topupMethod = btn.getAttribute("data-topup-method");
+            haptic("light");
+            render();
+          };
+        });
+
+        contentEl.querySelectorAll("[data-star-amt]").forEach((btn) => {
+          btn.onclick = () => {
+            appState.starsKzt = Number(btn.getAttribute("data-star-amt") || 500);
+            haptic("light");
+            render();
+          };
+        });
+
+        const starsCustomInput = document.getElementById("starsCustomAmount");
+        if (starsCustomInput) {
+          starsCustomInput.oninput = () => {
+            const val = parseInt((starsCustomInput.value || "").trim(), 10) || 0;
+            appState.starsKzt = val;
+            const starsMeta = (appState.data && appState.data.stars) || {};
+            const rate = Number(starsMeta.kzt_per_star || 5.5);
+            const minKzt = Number(starsMeta.min_kzt || 100);
+            const stars = val >= minKzt ? calcStars(val, rate) : 0;
+            const totalEl = document.getElementById("starsLiveTotal");
+            const btnLabelEl = document.getElementById("starsPayBtnLabel");
+            if (totalEl) totalEl.innerHTML = `${ICONS.star}<span>${stars > 0 ? stars : "—"}</span>`;
+            if (btnLabelEl) btnLabelEl.textContent = tr("stars_pay_btn").replace("{stars}", String(stars || "—"));
+            contentEl.querySelectorAll("[data-star-amt]").forEach((b) => {
+              b.classList.toggle("active", Number(b.getAttribute("data-star-amt")) === val);
+            });
+          };
+        }
+
+        const starsPayBtn = document.getElementById("starsPayBtn");
+        if (starsPayBtn) {
+          starsPayBtn.onclick = async () => {
+            const starsMeta = (appState.data && appState.data.stars) || {};
+            const minKzt = Number(starsMeta.min_kzt || 100);
+            const amt = Number(appState.starsKzt || 0);
+            if (!amt || amt < minKzt) {
+              return showToast(tr("stars_min_err").replace("{min}", String(minKzt)));
+            }
+            await startStarsCheckout({ kind: "topup", kzt_amount: amt });
+          };
+        }
+
+        const copyPayBtn = document.getElementById("copyPayBtn");
+        if (copyPayBtn) {
+          copyPayBtn.onclick = () => {
+            const txt = appState.data && appState.data.payment_instructions ? appState.data.payment_instructions : "";
+            copyText(txt, tr("copied_details"));
+          };
+        }
+
+        contentEl.querySelectorAll("[data-amt]").forEach((chip) => {
+          chip.onclick = () => {
+            const amt = chip.getAttribute("data-amt");
+            const input = document.getElementById("topupAmount");
+            if (input) input.value = amt;
+            contentEl.querySelectorAll("[data-amt]").forEach((c) => c.classList.remove("active"));
+            chip.classList.add("active");
+            haptic("light");
+          };
+        });
+
+        const receiptInput = document.getElementById("receiptFile");
+        if (receiptInput) {
+          receiptInput.onchange = async () => {
+            const file = receiptInput.files && receiptInput.files[0];
+            if (!file) return;
+            try {
+              const b64 = await compressImage(file);
+              appState.photoB64 = b64;
+              appState.photoName = file.name;
+              render();
+            } catch (err) {
+              showToast(err.message);
+            }
+          };
+        }
+
+        const clearReceiptBtn = document.getElementById("clearReceiptBtn");
+        if (clearReceiptBtn) {
+          clearReceiptBtn.onclick = () => {
+            appState.photoB64 = "";
+            appState.photoName = "";
+            render();
+          };
+        }
+
+        const topupSubmit = document.getElementById("topupSubmitBtn");
+        if (topupSubmit) {
+          topupSubmit.onclick = async () => {
+            const amount = parseInt((document.getElementById("topupAmount").value || "").trim(), 10);
+            const note = (document.getElementById("topupNote").value || "").trim();
+            if (!amount || amount <= 0) return showToast(tr("invalid_amount"));
+            await runAction(async () => {
+              const out = await api("/api/app/topup/submit", {
+                method: "POST",
+                body: { amount, note, photo_b64: appState.photoB64 }
+              });
+              appState.photoB64 = "";
+              appState.photoName = "";
+              if (out.state) appState.data = out.state;
+              showToast(out.message);
+            });
+          };
+        }
+
+        const toggleKeyBtn = document.getElementById("toggleKeyBtn");
+        if (toggleKeyBtn) {
+          toggleKeyBtn.onclick = () => {
+            appState.keyRevealed = !appState.keyRevealed;
+            haptic("light");
+            render();
+          };
+        }
+
+        const copyKeyBtn = document.getElementById("copyKeyBtn");
+        if (copyKeyBtn) {
+          copyKeyBtn.onclick = async () => {
+            const key = appState.data && appState.data.summary && appState.data.summary.access_key;
+            if (!key) return;
+            const ok = await copyText(key, tr("copied"));
+            if (!ok) {
+              appState.keyRevealed = true;
+              render();
+            }
+          };
+        }
+
+        const copyDeviceBtn = document.getElementById("copyDeviceBtn");
+        if (copyDeviceBtn) {
+          copyDeviceBtn.onclick = () => {
+            const dev = appState.data && appState.data.summary && appState.data.summary.device_id;
+            if (dev) copyText(dev, tr("copied_device"));
+          };
+        }
+
+        const rotateRow = document.getElementById("rotateKeyRow");
+        if (rotateRow) {
+          rotateRow.onclick = async () => {
+            const ok = await confirmDialog({
+              title: tr("rotate_confirm_title"),
+              body: tr("rotate_confirm_body"),
+              confirmLabel: tr("rotate_key"),
+              danger: true
+            });
+            if (!ok) return;
+            await runAction(async () => {
+              const out = await api("/api/app/key/rotate", { method: "POST", body: {} });
+              if (out.state) appState.data = out.state;
+              appState.keyRevealed = true;
+              showToast(out.message);
+            });
+          };
+        }
+
+        const resetRow = document.getElementById("resetPcRow");
+        if (resetRow) {
+          resetRow.onclick = async () => {
+            const ok = await confirmDialog({
+              title: tr("reset_confirm_title"),
+              body: tr("reset_confirm_body"),
+              confirmLabel: tr("reset_pc"),
+              danger: false
+            });
+            if (!ok) return;
+            await runAction(async () => {
+              const out = await api("/api/app/device/reset", { method: "POST", body: {} });
+              if (out.state) appState.data = out.state;
+              showToast(out.message);
+            });
+          };
+        }
+
+        contentEl.querySelectorAll("[data-lang]").forEach((btn) => {
+          btn.onclick = async () => {
+            const lang = btn.getAttribute("data-lang");
+            await runAction(async () => {
+              const out = await api("/api/app/settings", { method: "POST", body: { lang } });
+              if (out.state) appState.data = out.state;
+              showToast(out.message);
+            });
+          };
+        });
+
+        contentEl.querySelectorAll("[data-resolve]").forEach((btn) => {
+          btn.onclick = async () => {
+            const req_id = btn.getAttribute("data-resolve");
+            const approve = btn.getAttribute("data-approve") === "1";
+            await runAction(async () => {
+              const out = await api("/api/app/admin/topup/resolve", { method: "POST", body: { req_id, approve } });
+              if (out.overview) appState.admin = out.overview;
+              showToast(out.message);
+            });
+          };
+        });
+
+        contentEl.querySelectorAll("[data-del-plan]").forEach((btn) => {
+          btn.onclick = async () => {
+            const plan_key = btn.getAttribute("data-del-plan");
+            await runAction(async () => {
+              const out = await api("/api/app/admin/plans/delete", { method: "POST", body: { plan_key } });
+              if (out.overview) appState.admin = out.overview;
+              await loadState(true);
+              showToast(out.message);
+            });
+          };
+        });
+
+        contentEl.querySelectorAll("[data-adm-stars-en]").forEach((btn) => {
+          btn.onclick = () => {
+            appState.adminStarsDraft = appState.adminStarsDraft || {};
+            appState.adminStarsDraft.enabled = btn.getAttribute("data-adm-stars-en") === "1";
+            haptic("light");
+            render();
+          };
+        });
+
+        contentEl.querySelectorAll("[data-adm-stars-alert]").forEach((btn) => {
+          btn.onclick = () => {
+            appState.adminStarsDraft = appState.adminStarsDraft || {};
+            appState.adminStarsDraft.notify_admins = btn.getAttribute("data-adm-stars-alert") === "1";
+            haptic("light");
+            render();
+          };
+        });
+
+        const openFragmentBtn = document.getElementById("openFragmentBtn");
+        if (openFragmentBtn) {
+          openFragmentBtn.onclick = () => {
+            if (tg && typeof tg.openLink === "function") {
+              tg.openLink("https://fragment.com");
+            } else {
+              window.open("https://fragment.com", "_blank");
+            }
+          };
+        }
+
+        const saveStarsBtn = document.getElementById("adminSaveStarsBtn");
+        if (saveStarsBtn) {
+          saveStarsBtn.onclick = async () => {
+            const kztPerStar = parseFloat((document.getElementById("adminKztPerStar").value || "").trim());
+            const minKzt = parseInt((document.getElementById("adminMinKzt").value || "").trim(), 10);
+            if (!kztPerStar || kztPerStar <= 0 || !minKzt || minKzt < 1) {
+              return showToast(tr("invalid_amount"));
+            }
+            const overrides = {};
+            contentEl.querySelectorAll("[data-star-ov]").forEach((inp) => {
+              const pk = inp.getAttribute("data-star-ov");
+              const rawVal = (inp.value || "").trim();
+              if (rawVal) overrides[pk] = parseInt(rawVal, 10) || 0;
+            });
+            const draft = appState.adminStarsDraft || {};
+            await runAction(async () => {
+              const out = await api("/api/app/admin/stars/config", {
+                method: "POST",
+                body: {
+                  enabled: draft.enabled,
+                  notify_admins: draft.notify_admins,
+                  kzt_per_star: kztPerStar,
+                  min_kzt: minKzt,
+                  plan_star_overrides: overrides
+                }
+              });
+              if (out.overview) appState.admin = out.overview;
+              if (out.state) appState.data = out.state;
+              appState.adminStarsDraft = null;
+              showToast(out.message);
+            });
+          };
+        }
+
+        const savePlanBtn = document.getElementById("adminSavePlanBtn");
+        if (savePlanBtn) {
+          savePlanBtn.onclick = async () => {
+            const plan_key = (document.getElementById("adminPlanKey").value || "").trim();
+            const price = parseInt((document.getElementById("adminPlanPrice").value || "").trim(), 10);
+            if (!plan_key || !price || price <= 0) return showToast(tr("invalid_amount"));
+            await runAction(async () => {
+              const out = await api("/api/app/admin/plans/save", { method: "POST", body: { plan_key, price } });
+              if (out.overview) appState.admin = out.overview;
+              await loadState(true);
+              showToast(out.message);
+            });
+          };
+        }
+      }
+
+      async function startStarsCheckout(payload) {
+        await runAction(async () => {
+          const out = await api("/api/app/stars/invoice", { method: "POST", body: payload });
+          if (!out || !out.invoice_url) throw new Error("Missing invoice URL");
+          if (tg && typeof tg.openInvoice === "function") {
+            tg.openInvoice(out.invoice_url, async (status) => {
+              if (status === "paid") {
+                haptic("success");
+                showToast(tr("stars_paid_toast"));
+                await loadState(true);
+                setTimeout(() => loadState(true), 1200);
+                if (appState.tab === "admin") loadAdmin();
+              } else if (status === "cancelled") {
+                showToast(tr("stars_cancelled"));
+              } else if (status === "failed") {
+                haptic("error");
+                showToast("Payment failed");
+              }
+            });
+          } else if (tg && typeof tg.openTelegramLink === "function") {
+            tg.openTelegramLink(out.invoice_url);
+          } else {
+            window.open(out.invoice_url, "_blank");
+          }
+        });
+      }
+
+      async function compressImage(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error("Failed to read file"));
+          reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => resolve(String(reader.result || ""));
+            img.onload = () => {
+              const maxSide = 1280;
+              let w = img.width;
+              let h = img.height;
+              if (w > maxSide || h > maxSide) {
+                const ratio = Math.min(maxSide / w, maxSide / h);
+                w = Math.round(w * ratio);
+                h = Math.round(h * ratio);
+              }
+              const canvas = document.createElement("canvas");
+              canvas.width = w;
+              canvas.height = h;
+              canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+              resolve(canvas.toDataURL("image/jpeg", 0.82));
+            };
+            img.src = String(reader.result || "");
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      async function runAction(fn) {
+        if (appState.busy) return;
+        appState.busy = true;
+        refreshBtn.classList.add("spinning");
+        try {
+          await fn();
+          haptic("success");
+        } catch (err) {
+          haptic("error");
+          showToast(err && err.message ? err.message : "Error");
+        } finally {
+          appState.busy = false;
+          refreshBtn.classList.remove("spinning");
+          render();
+        }
+      }
+
+      function render() {
+        if (!appState.data || !appState.data.summary) return;
+        renderHeader();
+        renderNav();
+        const s = appState.data.summary;
+        const prices = appState.data.prices || {};
+        const order = appState.data.plan_order || [];
+        let html = "";
+        if (appState.tab === "home") html = renderHome(s, prices);
+        else if (appState.tab === "plans") html = renderPlans(s, prices, order);
+        else if (appState.tab === "topup") html = renderTopup(appState.data.payment_instructions);
+        else if (appState.tab === "settings") html = renderSettings(s);
+        else if (appState.tab === "admin") html = renderAdmin();
+        contentEl.innerHTML = `<div class="view-enter">${html}</div>`;
+        bindHandlers();
+      }
+
+      async function loadAdmin() {
+        try {
+          appState.admin = await api("/api/app/admin/overview");
+          render();
+        } catch (err) {
+          showToast(err.message);
+        }
+      }
+
+      async function loadState(silent) {
+        if (!silent) refreshBtn.classList.add("spinning");
+        try {
+          appState.data = await api("/api/app/state");
+          if (appState.tab === "admin" && appState.data.is_admin) {
+            appState.admin = await api("/api/app/admin/overview");
+          }
+          render();
+        } catch (err) {
+          subEl.textContent = "Telegram";
+          contentEl.innerHTML = `<div class="group"><div class="empty">${esc(tg && tg.initData ? err.message : tr("open_in_tg"))}</div></div>`;
+        } finally {
+          refreshBtn.classList.remove("spinning");
+        }
+      }
+
+      refreshBtn.onclick = () => {
+        haptic("light");
+        loadState(false);
+      };
+
+      loadState(false);
+    })();
+  </script>
+</body>
+</html>

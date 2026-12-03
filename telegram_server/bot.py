@@ -2,6 +2,8 @@
 import asyncio
 import hmac
 import html
+import io
+import json
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -12,7 +14,11 @@ from telegram import (
     BotCommand,
     BotCommandScopeChat,
     BotCommandScopeDefault,
+    LabeledPrice,
+    MenuButtonCommands,
+    MenuButtonWebApp,
     Update,
+    WebAppInfo,
 )
 from telegram.constants import ParseMode
 from telegram.ext import (
@@ -21,12 +27,14 @@ from telegram.ext import (
     CommandHandler,
     ContextTypes,
     MessageHandler,
+    PreCheckoutQueryHandler,
     filters,
 )
 
 import db
 import i18n
 import keyboards as kb
+import webapp
 
 load_dotenv()
 
@@ -95,6 +103,19 @@ async def _get_lang(update: Update) -> str:
     return await asyncio.to_thread(db.get_user_lang, user.id, fallback)
 
 
+async def _get_ui_mode(update: Update) -> str:
+    user = update.effective_user
+    if not user:
+        return "app"
+    return await asyncio.to_thread(db.get_user_ui_mode, user.id, "app")
+
+
+def get_webapp_url() -> str:
+    if WEBHOOK_URL and WEBHOOK_URL.startswith("https://"):
+        return f"{WEBHOOK_URL}/app"
+    return ""
+
+
 def _commands_for_lang(lang: str, include_admin: bool = False) -> list[BotCommand]:
     cmds = [
         BotCommand("start", i18n.t(lang, "cmd_start")),
@@ -105,6 +126,8 @@ def _commands_for_lang(lang: str, include_admin: bool = False) -> list[BotComman
         BotCommand("rotate", i18n.t(lang, "cmd_rotate")),
         BotCommand("reset_device", i18n.t(lang, "cmd_reset_device")),
         BotCommand("support", i18n.t(lang, "cmd_support")),
+        BotCommand("settings", i18n.t(lang, "cmd_settings")),
+        BotCommand("mode", i18n.t(lang, "cmd_mode")),
         BotCommand("lang", i18n.t(lang, "cmd_lang")),
         BotCommand("cancel", i18n.t(lang, "cmd_cancel")),
     ]
@@ -128,6 +151,39 @@ async def _sync_user_command_menu(bot: Any, user_id: int, lang: str, user_is_adm
         )
     except Exception:
         pass
+
+
+async def _sync_chat_menu_button(bot: Any, user_id: int, lang: str, ui_mode: str) -> None:
+    try:
+        app_url = get_webapp_url()
+        if db.normalize_ui_mode(ui_mode) == "app" and app_url:
+            await bot.set_chat_menu_button(
+                chat_id=user_id,
+                menu_button=MenuButtonWebApp(
+                    text=i18n.t(lang, "menu_btn_app"),
+                    web_app=WebAppInfo(url=app_url),
+                ),
+            )
+        else:
+            await bot.set_chat_menu_button(
+                chat_id=user_id,
+                menu_button=MenuButtonCommands(),
+            )
+    except Exception as exc:
+        logger.debug("set_chat_menu_button skipped for %s: %s", user_id, exc)
+
+
+async def _sync_user_preferences(
+    bot: Any,
+    user_id: int,
+    lang: str,
+    ui_mode: str,
+    user_is_admin: bool,
+) -> None:
+    await asyncio.gather(
+        _sync_user_command_menu(bot, user_id, lang, user_is_admin),
+        _sync_chat_menu_button(bot, user_id, lang, ui_mode),
+    )
 
 
 async def _reply_or_edit(update: Update, text: str, reply_markup: Any = None) -> None:
@@ -186,6 +242,70 @@ def _format_device_status(device_id: str, lang: str = "en") -> str:
     if not clean:
         return i18n.t(lang, "device_unbound")
     return i18n.t(lang, "device_bound_fmt", prefix=esc(clean[:12]))
+
+
+async def _settings_payload(
+    tg_user_id: int,
+    lang: str = "en",
+    ui_mode: str | None = None,
+) -> tuple[str, Any]:
+    mode = db.normalize_ui_mode(ui_mode) if ui_mode else await asyncio.to_thread(db.get_user_ui_mode, tg_user_id, "app")
+    mode_label = i18n.t(lang, "mode_app" if mode == "app" else "mode_buttons")
+    return i18n.t(lang, "settings_title", mode_label=mode_label), kb.settings_keyboard(lang, mode)
+
+
+async def _app_launcher_payload(
+    tg_user_id: int,
+    tg_username: str,
+    lang: str = "en",
+    *,
+    tab: str = "home",
+) -> tuple[str, Any]:
+    app_url = get_webapp_url()
+    if not app_url:
+        if tab == "plans":
+            return await _plans_payload(tg_user_id, lang)
+        if tab == "key":
+            return await _balance_payload(tg_user_id, lang)
+        return await _dashboard_payload(tg_user_id, tg_username, lang)
+
+    summary = await asyncio.to_thread(db.get_user_summary, tg_user_id)
+    if not summary:
+        return i18n.t(lang, "not_registered"), kb.back_home_keyboard(lang)
+
+    eff_lang = summary.get("lang") or lang
+    status_text = i18n.t(eff_lang, "status_active") if summary["enabled"] else i18n.t(eff_lang, "status_disabled")
+    unl_line = (
+        i18n.t(eff_lang, "unlimited_until_line", until=_format_until(summary["unlimited_until"]))
+        if summary["is_unlimited"]
+        else ""
+    )
+    text = i18n.t(
+        eff_lang,
+        "dashboard",
+        status=status_text,
+        balance=summary["balance"],
+        unl_line=unl_line,
+        username=esc(tg_username or summary["tg_username"] or "user"),
+        uid=tg_user_id,
+    )
+    return text, kb.app_launcher_keyboard(app_url, eff_lang, tab=tab)
+
+
+async def _send_classic_dashboard(
+    bot: Any,
+    tg_user_id: int,
+    tg_username: str,
+    lang: str = "en",
+    prefix: str = "",
+) -> None:
+    text, markup = await _dashboard_payload(tg_user_id, tg_username, lang)
+    await bot.send_message(
+        chat_id=tg_user_id,
+        text=prefix + text,
+        parse_mode=ParseMode.HTML,
+        reply_markup=markup,
+    )
 
 
 async def _balance_payload(tg_user_id: int, lang: str = "en") -> tuple[str, Any]:
@@ -251,14 +371,15 @@ async def _admin_prices_payload(lang: str = "en") -> tuple[str, Any]:
 
 
 async def _topup_payload(tg_user_id: int, lang: str = "en") -> tuple[str, Any]:
-    pay_info, summary = await asyncio.gather(
+    pay_info, summary, stars_cfg = await asyncio.gather(
         asyncio.to_thread(db.get_payment_instructions),
         asyncio.to_thread(db.get_user_summary, tg_user_id),
+        asyncio.to_thread(db.get_stars_config),
     )
     eff_lang = (summary.get("lang") if summary else None) or lang
     bal_line = i18n.t(eff_lang, "topup_cur_bal", balance=summary["balance"]) if summary else ""
     text = i18n.t(eff_lang, "topup_menu", bal_line=bal_line, pay_info=esc(pay_info))
-    return text, kb.topup_amounts_keyboard(eff_lang)
+    return text, kb.topup_amounts_keyboard(eff_lang, stars_enabled=bool(stars_cfg.get("enabled", True)))
 
 
 def _help_text(user_is_admin: bool, lang: str = "en") -> str:
@@ -377,7 +498,12 @@ async def _submit_topup_draft(
     await _notify_admins_topup(context.bot, pending, photo_file_id=photo_file_id)
 
 
-async def _notify_admins_topup(bot: Any, pending: dict[str, Any], photo_file_id: str = "") -> None:
+async def _notify_admins_topup(
+    bot: Any,
+    pending: dict[str, Any],
+    photo_file_id: str = "",
+    photo_bytes: bytes | None = None,
+) -> None:
     req_id = pending["id"]
     uname = pending.get("tg_username") or "no_username"
     text = (
@@ -397,6 +523,14 @@ async def _notify_admins_topup(bot: Any, pending: dict[str, Any], photo_file_id:
                 await bot.send_photo(
                     chat_id=admin_id,
                     photo=photo_file_id,
+                    caption=text,
+                    parse_mode=ParseMode.HTML,
+                    reply_markup=markup,
+                )
+            elif photo_bytes:
+                await bot.send_photo(
+                    chat_id=admin_id,
+                    photo=io.BytesIO(photo_bytes),
                     caption=text,
                     parse_mode=ParseMode.HTML,
                     reply_markup=markup,
@@ -491,10 +625,16 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     initial_lang = i18n.normalize_lang(getattr(user, "language_code", None))
 
     existing = await asyncio.to_thread(db.get_user_summary, user.id)
+    is_priv = bool(update.effective_chat and update.effective_chat.type == "private")
+    app_url = get_webapp_url()
     if existing:
         eff_lang = existing.get("lang") or initial_lang
-        await _sync_user_command_menu(context.bot, user.id, eff_lang, is_admin(update))
-        text, markup = await _dashboard_payload(user.id, uname, eff_lang)
+        eff_mode = db.normalize_ui_mode(existing.get("ui_mode"))
+        await _sync_user_preferences(context.bot, user.id, eff_lang, eff_mode, is_admin(update))
+        if is_priv and eff_mode == "app" and app_url:
+            text, markup = await _app_launcher_payload(user.id, uname, eff_lang, tab="home")
+        else:
+            text, markup = await _dashboard_payload(user.id, uname, eff_lang)
         await update.message.reply_text(text, parse_mode=ParseMode.HTML, reply_markup=markup)
         return
 
@@ -507,22 +647,27 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             note,
             initial_lang,
         )
-        await _sync_user_command_menu(context.bot, user.id, reg["lang"], is_admin(update))
+        await _sync_user_preferences(context.bot, user.id, reg["lang"], "app", is_admin(update))
         msg = i18n.t(
             reg["lang"],
             "welcome_registered",
             balance=reg["balance"],
             access_key=esc(reg["access_key"]),
         )
-        await update.message.reply_text(
-            msg,
-            parse_mode=ParseMode.HTML,
-            reply_markup=kb.balance_key_keyboard(reg["access_key"], reg["lang"]),
+        markup = (
+            kb.app_launcher_keyboard(app_url, reg["lang"], tab="settings")
+            if (is_priv and app_url)
+            else kb.balance_key_keyboard(reg["access_key"], reg["lang"])
         )
+        await update.message.reply_text(msg, parse_mode=ParseMode.HTML, reply_markup=markup)
     except db.BotDbError as exc:
         if exc.code == "already_registered":
             eff_lang = await _get_lang(update)
-            text, markup = await _dashboard_payload(user.id, uname, eff_lang)
+            eff_mode = await _get_ui_mode(update)
+            if is_priv and eff_mode == "app" and app_url:
+                text, markup = await _app_launcher_payload(user.id, uname, eff_lang, tab="home")
+            else:
+                text, markup = await _dashboard_payload(user.id, uname, eff_lang)
             await update.message.reply_text(text, parse_mode=ParseMode.HTML, reply_markup=markup)
         else:
             await update.message.reply_text(
@@ -537,8 +682,57 @@ async def cmd_menu(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         return
     await asyncio.to_thread(db.clear_session, user.id)
     lang = await _get_lang(update)
-    text, markup = await _dashboard_payload(user.id, user.username or "", lang)
+    is_priv = bool(update.effective_chat and update.effective_chat.type == "private")
+    if is_priv and await _get_ui_mode(update) == "app" and get_webapp_url():
+        text, markup = await _app_launcher_payload(user.id, user.username or "", lang, tab="home")
+    else:
+        text, markup = await _dashboard_payload(user.id, user.username or "", lang)
     await _reply_or_edit(update, text, markup)
+
+
+async def cmd_settings(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    user = update.effective_user
+    if not user:
+        return
+    await asyncio.to_thread(db.clear_session, user.id)
+    lang = await _get_lang(update)
+    text, markup = await _settings_payload(user.id, lang)
+    await _reply_or_edit(update, text, markup)
+
+
+async def cmd_mode(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    user = update.effective_user
+    if not user:
+        return
+    await asyncio.to_thread(db.clear_session, user.id)
+    lang = await _get_lang(update)
+    args = context.args or []
+    if not args:
+        text, markup = await _settings_payload(user.id, lang)
+        await _reply_or_edit(update, text, markup)
+        return
+
+    raw = args[0].strip().lower()
+    if raw in ("a", "app", "miniapp", "webapp", "w", "widget", "widgets"):
+        chosen = "app"
+    elif raw in ("b", "btn", "button", "buttons", "classic"):
+        chosen = "buttons"
+    else:
+        text, markup = await _settings_payload(user.id, lang)
+        await _reply_or_edit(update, text, markup)
+        return
+
+    await asyncio.to_thread(db.set_user_ui_mode, user.id, chosen)
+    await _sync_user_preferences(context.bot, user.id, lang, chosen, is_admin(update))
+    is_priv = bool(update.effective_chat and update.effective_chat.type == "private")
+    if chosen == "app" and is_priv and get_webapp_url():
+        text, markup = await _app_launcher_payload(user.id, user.username or "", lang, tab="home")
+        await _reply_or_edit(update, i18n.t(lang, "mode_switched_app") + text, markup)
+        return
+
+    text, markup = await _dashboard_payload(user.id, user.username or "", lang)
+    prefix = i18n.t(lang, "mode_switched_app" if chosen == "app" else "mode_switched_buttons")
+    await _reply_or_edit(update, prefix + text, markup)
 
 
 async def cmd_lang(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -546,8 +740,18 @@ async def cmd_lang(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not user:
         return
     await asyncio.to_thread(db.clear_session, user.id)
+    args = context.args or []
+    if args and args[0].strip().lower() in ("en", "eng", "ru", "rus"):
+        chosen = i18n.normalize_lang(args[0])
+        await asyncio.to_thread(db.set_user_lang, user.id, chosen)
+        ui_mode = await _get_ui_mode(update)
+        await _sync_user_preferences(context.bot, user.id, chosen, ui_mode, is_admin(update))
+        text, markup = await _settings_payload(user.id, chosen, ui_mode=ui_mode)
+        await _reply_or_edit(update, i18n.t(chosen, "lang_updated") + text, markup)
+        return
     lang = await _get_lang(update)
-    await _reply_or_edit(update, i18n.t(lang, "lang_title"), kb.language_keyboard(lang))
+    text, markup = await _settings_payload(user.id, lang)
+    await _reply_or_edit(update, text, markup)
 
 
 async def cmd_balance(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -556,7 +760,11 @@ async def cmd_balance(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         return
     await asyncio.to_thread(db.clear_session, user.id)
     lang = await _get_lang(update)
-    text, markup = await _balance_payload(user.id, lang)
+    is_priv = bool(update.effective_chat and update.effective_chat.type == "private")
+    if is_priv and await _get_ui_mode(update) == "app" and get_webapp_url():
+        text, markup = await _app_launcher_payload(user.id, user.username or "", lang, tab="settings")
+    else:
+        text, markup = await _balance_payload(user.id, lang)
     await _reply_or_edit(update, text, markup)
 
 
@@ -571,7 +779,11 @@ async def cmd_plans(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         return
     await asyncio.to_thread(db.clear_session, user.id)
     lang = await _get_lang(update)
-    text, markup = await _plans_payload(user.id, lang)
+    is_priv = bool(update.effective_chat and update.effective_chat.type == "private")
+    if is_priv and await _get_ui_mode(update) == "app" and get_webapp_url():
+        text, markup = await _app_launcher_payload(user.id, user.username or "", lang, tab="plans")
+    else:
+        text, markup = await _plans_payload(user.id, lang)
     await _reply_or_edit(update, text, markup)
 
 
@@ -990,18 +1202,34 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     uname = update.effective_user.username or ""
     lang = await _get_lang(update)
 
-    # Language picker
-    if data == "menu:lang":
+    # Unified Settings (Language + UI Mode)
+    if data in ("menu:settings", "menu:lang"):
         await asyncio.to_thread(db.clear_session, uid)
-        await _reply_or_edit(update, i18n.t(lang, "lang_title"), kb.language_keyboard(lang))
+        text, markup = await _settings_payload(uid, lang)
+        await _reply_or_edit(update, text, markup)
         return
 
     if data.startswith("lang:set:"):
         chosen = i18n.normalize_lang(data.split(":", 2)[2])
         await asyncio.to_thread(db.set_user_lang, uid, chosen)
-        await _sync_user_command_menu(context.bot, uid, chosen, is_admin(update))
-        text, markup = await _dashboard_payload(uid, uname, chosen)
+        ui_mode = await _get_ui_mode(update)
+        await _sync_user_preferences(context.bot, uid, chosen, ui_mode, is_admin(update))
+        text, markup = await _settings_payload(uid, chosen, ui_mode=ui_mode)
         await _reply_or_edit(update, i18n.t(chosen, "lang_updated") + text, markup)
+        return
+
+    if data.startswith("mode:set:"):
+        chosen = db.normalize_ui_mode(data.split(":", 2)[2])
+        await asyncio.to_thread(db.set_user_ui_mode, uid, chosen)
+        await _sync_user_preferences(context.bot, uid, lang, chosen, is_admin(update))
+        is_priv = bool(update.effective_chat and update.effective_chat.type == "private")
+        if chosen == "app" and is_priv and get_webapp_url():
+            text, markup = await _app_launcher_payload(uid, uname, lang, tab="home")
+            await _reply_or_edit(update, i18n.t(lang, "mode_switched_app") + text, markup)
+            return
+        text, markup = await _dashboard_payload(uid, uname, lang)
+        prefix = i18n.t(lang, "mode_switched_app" if chosen == "app" else "mode_switched_buttons")
+        await _reply_or_edit(update, prefix + text, markup)
         return
 
     # User navigation
@@ -1081,9 +1309,10 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     # Plans
     if data.startswith("plan:ask:"):
         plan_key = data.split(":", 2)[2]
-        prices, summary = await asyncio.gather(
+        prices, summary, stars_cfg = await asyncio.gather(
             asyncio.to_thread(db.get_prices),
             asyncio.to_thread(db.get_user_summary, uid),
+            asyncio.to_thread(db.get_stars_config),
         )
         if plan_key not in prices:
             await _reply_or_edit(update, i18n.t(lang, "plan_not_found"), kb.back_home_keyboard(lang))
@@ -1098,10 +1327,15 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
                 bal_lines += i18n.t(lang, "plan_confirm_after", after=bal - cost)
             else:
                 bal_lines += i18n.t(lang, "plan_confirm_short", diff=cost - bal)
+        stars_cost = (
+            db.calc_plan_stars(plan_key, prices, stars_cfg)
+            if stars_cfg.get("enabled", True) and int(cost or 0) > 0
+            else None
+        )
         await _reply_or_edit(
             update,
             i18n.t(lang, "plan_confirm_head", label=esc(label), cost=cost) + bal_lines,
-            kb.plan_confirm_keyboard(plan_key, lang),
+            kb.plan_confirm_keyboard(plan_key, lang, stars_cost=stars_cost),
         )
         return
 
@@ -1209,6 +1443,55 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
             )
         else:
             await _reply_or_edit(update, draft_txt, kb.topup_confirm_keyboard(has_photo=False, lang=lang))
+        return
+
+    # Telegram Stars instant top-up / plan callbacks
+    if data == "stars:menu":
+        stars_cfg = await asyncio.to_thread(db.get_stars_config)
+        if not stars_cfg.get("enabled", True):
+            await _reply_or_edit(update, i18n.t(lang, "stars_disabled"), kb.topup_amounts_keyboard(lang, stars_enabled=False))
+            return
+        await _reply_or_edit(
+            update,
+            i18n.t(lang, "stars_menu", rate=stars_cfg["kzt_per_star"]),
+            kb.stars_topup_keyboard(stars_cfg, lang),
+        )
+        return
+
+    if data.startswith("stars:topup:"):
+        try:
+            kzt_amt = int(data.split(":", 2)[2])
+        except ValueError:
+            await _reply_or_edit(update, i18n.t(lang, "err_invalid_amount"), kb.back_home_keyboard(lang))
+            return
+        chat_id = update.effective_chat.id if update.effective_chat else uid
+        try:
+            await _send_star_invoice(
+                context.bot,
+                chat_id,
+                uid=uid,
+                kind="topup",
+                lang=lang,
+                kzt_amount=kzt_amt,
+            )
+        except db.BotDbError as exc:
+            await _reply_or_edit(update, f"❌ {esc(i18n.err_text(lang, exc))}", kb.back_home_keyboard(lang))
+        return
+
+    if data.startswith("stars:plan:"):
+        plan_key = data.split(":", 2)[2]
+        chat_id = update.effective_chat.id if update.effective_chat else uid
+        try:
+            await _send_star_invoice(
+                context.bot,
+                chat_id,
+                uid=uid,
+                kind="plan",
+                lang=lang,
+                plan_key=plan_key,
+            )
+        except db.BotDbError as exc:
+            await _reply_or_edit(update, f"❌ {esc(i18n.err_text(lang, exc))}", kb.back_home_keyboard(lang))
         return
 
     # Admin-only callbacks
@@ -1823,6 +2106,353 @@ async def handle_text_session(update: Update, context: ContextTypes.DEFAULT_TYPE
         )
 
 
+# ==================== Telegram Stars Payments ====================
+
+
+def _parse_star_payload(payload: str) -> dict[str, Any] | None:
+    parts = str(payload or "").strip().split(":")
+    if len(parts) != 5 or parts[0] != "cm":
+        return None
+    kind = parts[1]
+    uid = parts[2]
+    target = parts[3]
+    try:
+        stars_amount = int(parts[4])
+    except ValueError:
+        return None
+    if not uid.isdigit() or stars_amount <= 0:
+        return None
+    if kind == "topup":
+        try:
+            kzt_amount = int(target)
+        except ValueError:
+            return None
+        if kzt_amount <= 0:
+            return None
+        return {"kind": "topup", "uid": uid, "kzt_amount": kzt_amount, "stars_amount": stars_amount}
+    if kind == "plan" and target:
+        return {"kind": "plan", "uid": uid, "plan_key": target, "stars_amount": stars_amount}
+    return None
+
+
+async def _prepare_star_invoice(
+    *,
+    uid: int,
+    kind: str,
+    lang: str,
+    kzt_amount: int = 0,
+    plan_key: str = "",
+) -> dict[str, Any]:
+    stars_cfg, summary, prices = await asyncio.gather(
+        asyncio.to_thread(db.get_stars_config),
+        asyncio.to_thread(db.get_user_summary, uid),
+        asyncio.to_thread(db.get_prices),
+    )
+    if not stars_cfg.get("enabled", True):
+        raise db.BotDbError("stars_disabled", i18n.t(lang, "stars_disabled"))
+    if not summary:
+        raise db.BotDbError("not_registered", "Please run /start first to register.")
+    if not summary.get("enabled", True):
+        raise db.BotDbError("disabled", "Your key is disabled. Contact support.")
+
+    clean_kind = str(kind or "").strip().lower()
+    if clean_kind == "topup":
+        amt = int(kzt_amount or 0)
+        min_kzt = int(stars_cfg.get("min_kzt", 100) or 100)
+        if amt < min_kzt:
+            raise db.BotDbError("invalid_amount", f"Minimum instant Stars top-up is {min_kzt} KZT.")
+        stars_amount = db.calc_stars_for_kzt(amt, float(stars_cfg["kzt_per_star"]))
+        payload = f"cm:topup:{uid}:{amt}:{stars_amount}"
+        title = i18n.t(lang, "stars_invoice_topup_title", amount=amt)[:32]
+        description = i18n.t(lang, "stars_invoice_topup_desc", amount=amt)[:255]
+        price_label = f"+{amt} KZT"
+        return {
+            "kind": "topup",
+            "kzt_amount": amt,
+            "plan_key": "",
+            "stars_amount": stars_amount,
+            "payload": payload,
+            "title": title,
+            "description": description,
+            "price_label": price_label,
+        }
+
+    if clean_kind == "plan":
+        canonical = db.canonical_plan_key(plan_key)
+        if canonical not in prices or db.parse_plan_delta(canonical) is None:
+            raise db.BotDbError("unknown_plan", f"Unknown plan '{plan_key}'.")
+        stars_amount = db.calc_plan_stars(canonical, prices, stars_cfg)
+        label = kb.format_plan_label(canonical, lang)
+        payload = f"cm:plan:{uid}:{canonical}:{stars_amount}"
+        title = i18n.t(lang, "stars_invoice_plan_title", label=label)[:32]
+        description = i18n.t(lang, "stars_invoice_plan_desc", label=label)[:255]
+        price_label = f"{label}"
+        return {
+            "kind": "plan",
+            "kzt_amount": 0,
+            "plan_key": canonical,
+            "stars_amount": stars_amount,
+            "payload": payload,
+            "title": title,
+            "description": description,
+            "price_label": price_label,
+        }
+
+    raise db.BotDbError("invalid_input", "Invalid invoice kind.")
+
+
+async def _create_star_invoice_link(
+    bot: Any,
+    *,
+    uid: int,
+    kind: str,
+    lang: str,
+    kzt_amount: int = 0,
+    plan_key: str = "",
+) -> dict[str, Any]:
+    spec = await _prepare_star_invoice(
+        uid=uid,
+        kind=kind,
+        lang=lang,
+        kzt_amount=kzt_amount,
+        plan_key=plan_key,
+    )
+    url = await bot.create_invoice_link(
+        title=spec["title"],
+        description=spec["description"],
+        payload=spec["payload"],
+        provider_token="",
+        currency="XTR",
+        prices=[LabeledPrice(spec["price_label"], spec["stars_amount"])],
+    )
+    return {
+        "invoice_url": url,
+        "stars_amount": spec["stars_amount"],
+        "kzt_amount": spec["kzt_amount"],
+        "plan_key": spec["plan_key"],
+    }
+
+
+async def _send_star_invoice(
+    bot: Any,
+    chat_id: int,
+    *,
+    uid: int,
+    kind: str,
+    lang: str,
+    kzt_amount: int = 0,
+    plan_key: str = "",
+) -> dict[str, Any]:
+    spec = await _prepare_star_invoice(
+        uid=uid,
+        kind=kind,
+        lang=lang,
+        kzt_amount=kzt_amount,
+        plan_key=plan_key,
+    )
+    await bot.send_invoice(
+        chat_id=chat_id,
+        title=spec["title"],
+        description=spec["description"],
+        payload=spec["payload"],
+        provider_token="",
+        currency="XTR",
+        prices=[LabeledPrice(spec["price_label"], spec["stars_amount"])],
+    )
+    return spec
+
+
+async def handle_pre_checkout(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    query = update.pre_checkout_query
+    if not query:
+        return
+    user = query.from_user
+    fallback_lang = i18n.normalize_lang(getattr(user, "language_code", None))
+    lang = await asyncio.to_thread(db.get_user_lang, user.id, fallback_lang)
+
+    if str(query.currency or "").upper() != "XTR":
+        await query.answer(ok=False, error_message="Unsupported currency.")
+        return
+
+    parsed = _parse_star_payload(query.invoice_payload)
+    if not parsed or parsed["uid"] != str(user.id) or int(query.total_amount) != parsed["stars_amount"]:
+        await query.answer(ok=False, error_message="Invalid payment payload.")
+        return
+
+    stars_cfg, summary, prices = await asyncio.gather(
+        asyncio.to_thread(db.get_stars_config),
+        asyncio.to_thread(db.get_user_summary, user.id),
+        asyncio.to_thread(db.get_prices),
+    )
+    if not stars_cfg.get("enabled", True):
+        await query.answer(ok=False, error_message=i18n.t(lang, "stars_disabled"))
+        return
+    if not summary or not summary.get("enabled", True):
+        await query.answer(ok=False, error_message=i18n.t(lang, "err_disabled"))
+        return
+
+    try:
+        if parsed["kind"] == "topup":
+            if parsed["kzt_amount"] < int(stars_cfg.get("min_kzt", 100) or 100):
+                await query.answer(ok=False, error_message=i18n.t(lang, "err_invalid_amount"))
+                return
+            expected = db.calc_stars_for_kzt(parsed["kzt_amount"], float(stars_cfg["kzt_per_star"]))
+        else:
+            expected = db.calc_plan_stars(parsed["plan_key"], prices, stars_cfg)
+    except db.BotDbError as exc:
+        await query.answer(ok=False, error_message=i18n.err_text(lang, exc))
+        return
+
+    if expected != parsed["stars_amount"]:
+        await query.answer(ok=False, error_message=i18n.t(lang, "stars_rate_changed"))
+        return
+
+    await query.answer(ok=True)
+
+
+async def handle_successful_payment(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    msg = update.message
+    user = update.effective_user
+    if not msg or not user or not msg.successful_payment:
+        return
+
+    sp = msg.successful_payment
+    if str(sp.currency or "").upper() != "XTR":
+        return
+
+    parsed = _parse_star_payload(sp.invoice_payload)
+    if not parsed or parsed["uid"] != str(user.id):
+        logger.warning("Invalid successful_payment payload for user %s: %r", user.id, sp.invoice_payload)
+        return
+
+    lang = await asyncio.to_thread(db.get_user_lang, user.id, i18n.normalize_lang(user.language_code))
+    uname = user.username or ""
+    charge_id = sp.telegram_payment_charge_id
+
+    try:
+        if parsed["kind"] == "topup":
+            res = await asyncio.to_thread(
+                db.fulfill_star_topup,
+                tg_user_id=user.id,
+                tg_username=uname,
+                charge_id=charge_id,
+                stars_amount=int(sp.total_amount),
+                kzt_amount=parsed["kzt_amount"],
+                payload=sp.invoice_payload,
+            )
+            if not res.get("already_processed"):
+                await msg.reply_text(
+                    i18n.t(
+                        lang,
+                        "stars_topup_paid_user",
+                        stars=res["stars_amount"],
+                        amount=res["kzt_amount"],
+                        new_balance=res["new_balance"],
+                    ),
+                    parse_mode=ParseMode.HTML,
+                    reply_markup=kb.back_home_keyboard(lang),
+                )
+        else:
+            res = await asyncio.to_thread(
+                db.fulfill_star_plan,
+                tg_user_id=user.id,
+                tg_username=uname,
+                charge_id=charge_id,
+                stars_amount=int(sp.total_amount),
+                plan_key=parsed["plan_key"],
+                payload=sp.invoice_payload,
+            )
+            if not res.get("already_processed"):
+                action_word = i18n.t(lang, "plan_extended" if res.get("extended") else "plan_activated")
+                label = kb.format_plan_label(res["plan_key"], lang)
+                until_str = _format_until(res["unlimited_until"])
+                await msg.reply_text(
+                    i18n.t(
+                        lang,
+                        "stars_plan_paid_user",
+                        action=action_word,
+                        label=esc(label),
+                        stars=res["stars_amount"],
+                        until=until_str,
+                    ),
+                    parse_mode=ParseMode.HTML,
+                    reply_markup=kb.back_home_keyboard(lang),
+                )
+    except Exception as exc:
+        logger.exception("Failed fulfilling Telegram Stars payment %s: %s", charge_id, exc)
+        return
+
+    if res.get("already_processed"):
+        return
+
+    stars_cfg = await asyncio.to_thread(db.get_stars_config)
+    if not stars_cfg.get("notify_admins", True):
+        return
+
+    user_tag = f"@{esc(uname)}" if uname else "<code>no_username</code>"
+    for admin_id in ADMIN_USER_IDS:
+        try:
+            adm_lang = await asyncio.to_thread(db.get_user_lang, admin_id, "en")
+            if res["kind"] == "topup":
+                note_txt = i18n.t(
+                    adm_lang,
+                    "stars_admin_topup_notif",
+                    user_tag=user_tag,
+                    uid=user.id,
+                    stars=res["stars_amount"],
+                    amount=res["kzt_amount"],
+                    new_balance=res["new_balance"],
+                    charge_id=esc(charge_id),
+                )
+            else:
+                label = kb.format_plan_label(res["plan_key"], adm_lang)
+                note_txt = i18n.t(
+                    adm_lang,
+                    "stars_admin_plan_notif",
+                    user_tag=user_tag,
+                    uid=user.id,
+                    label=esc(label),
+                    stars=res["stars_amount"],
+                    until=_format_until(res["unlimited_until"]),
+                    charge_id=esc(charge_id),
+                )
+            await context.bot.send_message(chat_id=admin_id, text=note_txt, parse_mode=ParseMode.HTML)
+        except Exception as exc:
+            logger.warning("Failed sending Stars payment notification to admin %s: %s", admin_id, exc)
+
+
+async def cmd_refund_stars(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    lang = await _get_lang(update)
+    if not is_admin(update) or not update.message:
+        await _reply_or_edit(update, i18n.t(lang, "unauthorized"))
+        return
+    args = context.args or []
+    if not args:
+        await update.message.reply_text(i18n.t(lang, "stars_refund_usage"))
+        return
+    charge_id = args[0].strip()
+    rec = await asyncio.to_thread(db.get_star_payment, charge_id)
+    if not rec:
+        await update.message.reply_text(f"❌ Star payment '{charge_id}' not found.")
+        return
+    try:
+        await context.bot.refund_star_payment(
+            user_id=int(rec["tg_user_id"]),
+            telegram_payment_charge_id=charge_id,
+        )
+        res = await asyncio.to_thread(
+            db.mark_star_payment_refunded,
+            charge_id,
+            admin_id=update.effective_user.id,
+        )
+        await update.message.reply_text(
+            i18n.t(lang, "stars_refund_done", stars=res["stars_amount"], charge_id=esc(charge_id)),
+            parse_mode=ParseMode.HTML,
+        )
+    except Exception as exc:
+        await update.message.reply_text(f"❌ Refund failed: {esc(str(exc))}", parse_mode=ParseMode.HTML)
+
+
 # ==================== App Wiring & Entrypoint ====================
 
 async def configure_commands(app: Application) -> None:
@@ -1833,9 +2463,14 @@ async def configure_commands(app: Application) -> None:
             scope=BotCommandScopeDefault(),
             language_code="ru",
         )
+        if app_url := get_webapp_url():
+            await app.bot.set_chat_menu_button(
+                menu_button=MenuButtonWebApp(text=i18n.t("en", "menu_btn_app"), web_app=WebAppInfo(url=app_url))
+            )
         for admin_id in ADMIN_USER_IDS:
             adm_lang = await asyncio.to_thread(db.get_user_lang, admin_id, "en")
-            await _sync_user_command_menu(app.bot, admin_id, adm_lang, user_is_admin=True)
+            adm_mode = await asyncio.to_thread(db.get_user_ui_mode, admin_id, "app")
+            await _sync_user_preferences(app.bot, admin_id, adm_lang, adm_mode, user_is_admin=True)
     except Exception as exc:
         logger.warning("Could not set bot command menu: %s", exc)
 
@@ -1848,6 +2483,8 @@ def build_application() -> Application:
 
     app.add_handler(CommandHandler("start", cmd_start))
     app.add_handler(CommandHandler("menu", cmd_menu))
+    app.add_handler(CommandHandler("settings", cmd_settings))
+    app.add_handler(CommandHandler("mode", cmd_mode))
     app.add_handler(CommandHandler("lang", cmd_lang))
     app.add_handler(CommandHandler("balance", cmd_balance))
     app.add_handler(CommandHandler("help", cmd_help))
@@ -1867,7 +2504,10 @@ def build_application() -> Application:
     app.add_handler(CommandHandler("toggle", cmd_toggle))
     app.add_handler(CommandHandler("promo_gen", cmd_promo_gen))
     app.add_handler(CommandHandler("topup_control", cmd_topup_control))
+    app.add_handler(CommandHandler("refund_stars", cmd_refund_stars))
 
+    app.add_handler(PreCheckoutQueryHandler(handle_pre_checkout))
+    app.add_handler(MessageHandler(filters.SUCCESSFUL_PAYMENT, handle_successful_payment))
     app.add_handler(CallbackQueryHandler(handle_callback))
     app.add_handler(MessageHandler(filters.PHOTO, handle_photo_caption))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text_session))
@@ -1901,6 +2541,19 @@ def run_webhook_server() -> None:
             await tg_app.shutdown()
 
     web_app = FastAPI(title="Cheating Mommy Telegram Bot", lifespan=lifespan)
+
+    webapp.register_webapp_routes(
+        web_app,
+        bot_token=BOT_TOKEN,
+        get_bot=lambda: tg_app.bot,
+        admin_user_ids=ADMIN_USER_IDS,
+        default_balance=REGISTER_DEFAULT_BALANCE,
+        notify_admins_topup=_notify_admins_topup,
+        notify_user_topup_resolution=_notify_user_topup_resolution,
+        sync_user_preferences=_sync_user_preferences,
+        send_classic_dashboard=_send_classic_dashboard,
+        create_star_invoice_link=_create_star_invoice_link,
+    )
 
     @web_app.get("/")
     @web_app.get("/health")

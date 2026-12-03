@@ -15,3 +15,5 @@ device/logs/
 dist/device/
 scratch/
 launcher/web_backup/
+deploy/
+telegram_server/.env

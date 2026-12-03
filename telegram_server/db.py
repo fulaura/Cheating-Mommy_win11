@@ -78,11 +78,15 @@ def hash_key(raw_key: str) -> str:
     return hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
 
 
+def canonical_plan_key(plan_key: str) -> str:
+    return PLAN_ALIASES.get(plan_key.strip().lower(), plan_key.strip().lower())
+
+
 def parse_plan_delta(plan_key: str) -> timedelta | None:
-    canonical = PLAN_ALIASES.get(plan_key.strip().lower(), plan_key.strip().lower())
+    canonical = canonical_plan_key(plan_key)
     if canonical == "trimester":
         return timedelta(weeks=10)
-    match = re.fullmatch(r"(\d+)([hdw])", canonical)
+    match = re.fullmatch(r"(\d+)(mo|[hdwm])", canonical)
     if not match:
         return None
     val = int(match.group(1))
@@ -93,11 +97,21 @@ def parse_plan_delta(plan_key: str) -> timedelta | None:
         return timedelta(hours=val)
     if unit == "d":
         return timedelta(days=val)
-    return timedelta(weeks=val)
+    if unit == "w":
+        return timedelta(weeks=val)
+    return timedelta(days=30 * val)
 
 
-def canonical_plan_key(plan_key: str) -> str:
-    return PLAN_ALIASES.get(plan_key.strip().lower(), plan_key.strip().lower())
+def sorted_plan_keys(prices: dict[str, int]) -> list[str]:
+    """Returns configured unlimited plan keys ordered by ascending duration."""
+    plans = [k for k in prices.keys() if k != "per request"]
+    return sorted(
+        plans,
+        key=lambda k: (
+            (parse_plan_delta(k) or timedelta(days=99999)).total_seconds(),
+            k,
+        ),
+    )
 
 
 def _run_txn(db_client: Any, fn: Callable[[Any], Any]) -> Any:
@@ -119,6 +133,7 @@ def _format_user_view(tg_user_id: str, user_data: dict[str, Any], key_data: dict
     return {
         "tg_user_id": tg_user_id,
         "tg_username": user_data.get("tg_username") or key_data.get("tg_username") or "",
+        "lang": str(user_data.get("lang") or "en").lower(),
         "access_key": key_data.get("rk", ""),
         "key_hash": user_data.get("key_hash", ""),
         "balance": int(key_data.get("balance", 0) or 0),
@@ -134,12 +149,14 @@ def register_user(
     tg_username: str,
     default_balance: int = 50,
     note: str = "",
+    lang: str = "en",
     db_client: Any = None,
 ) -> dict[str, Any]:
     """Registers a Telegram user atomically, or raises `already_registered`."""
     db = get_db(db_client)
     uid = str(tg_user_id)
     user_ref = db.collection(COLLECTION_USERS).document(uid)
+    clean_lang = "ru" if str(lang).strip().lower().startswith("ru") else "en"
 
     def _op(txn: Any) -> dict[str, Any]:
         snap = user_ref.get(transaction=txn)
@@ -169,6 +186,7 @@ def register_user(
             {
                 "tg_user_id": uid,
                 "tg_username": tg_username,
+                "lang": clean_lang,
                 "key_hash": doc_id,
                 "created_at": now,
                 "updated_at": now,
@@ -177,6 +195,7 @@ def register_user(
         return {
             "tg_user_id": uid,
             "tg_username": tg_username,
+            "lang": clean_lang,
             "access_key": raw_key,
             "key_hash": doc_id,
             "balance": int(default_balance),
@@ -186,6 +205,35 @@ def register_user(
         }
 
     return _run_txn(db, _op)
+
+
+def get_user_lang(
+    tg_user_id: int | str,
+    fallback: str = "en",
+    db_client: Any = None,
+) -> str:
+    """Returns persisted language (`en` or `ru`) from `user_list`, falling back if unset."""
+    db = get_db(db_client)
+    snap = db.collection(COLLECTION_USERS).document(str(tg_user_id)).get()
+    if snap.exists:
+        raw = str((snap.to_dict() or {}).get("lang") or "").strip().lower()
+        if raw in ("en", "ru"):
+            return raw
+    return "ru" if str(fallback).strip().lower().startswith("ru") else "en"
+
+
+def set_user_lang(
+    tg_user_id: int | str,
+    lang: str,
+    db_client: Any = None,
+) -> str:
+    """Persists language preference on an existing `user_list` document."""
+    clean_lang = "ru" if str(lang).strip().lower().startswith("ru") else "en"
+    db = get_db(db_client)
+    ref = db.collection(COLLECTION_USERS).document(str(tg_user_id))
+    if ref.get().exists:
+        ref.update({"lang": clean_lang, "updated_at": _now()})
+    return clean_lang
 
 
 def get_user_summary(tg_user_id: int | str, db_client: Any = None) -> dict[str, Any] | None:
@@ -271,12 +319,43 @@ def get_prices(db_client: Any = None) -> dict[str, int]:
 
 def set_price(price_key: str, value: int, db_client: Any = None) -> dict[str, int]:
     """Updates a single price entry in `config/prices` and returns the full map."""
-    if value < 0:
+    return add_or_update_plan(price_key, value, db_client=db_client)
+
+
+def add_or_update_plan(plan_key: str, price: int, db_client: Any = None) -> dict[str, int]:
+    """Adds or updates `per request` or a duration plan (`12h`, `7d`, `2w`, `1m`, `trimester`)."""
+    if price < 0:
         raise BotDbError("invalid_amount", "Price cannot be negative.")
+    raw_clean = plan_key.strip().lower()
+    if raw_clean == "per request":
+        target_key = "per request"
+    else:
+        target_key = canonical_plan_key(raw_clean)
+        if parse_plan_delta(target_key) is None:
+            raise BotDbError(
+                "invalid_plan_key",
+                "Invalid plan duration. Use formats like 12h, 24h, 7d, 2w, 1m, or trimester.",
+            )
     db = get_db(db_client)
     ref = db.collection(COLLECTION_CONFIG).document("prices")
     current = get_prices(db)
-    current[price_key] = int(value)
+    current[target_key] = int(price)
+    ref.set(current)
+    return current
+
+
+def delete_plan(plan_key: str, db_client: Any = None) -> dict[str, int]:
+    """Removes a plan from `config/prices` (protects `per request`)."""
+    raw_clean = plan_key.strip().lower()
+    if raw_clean == "per request":
+        raise BotDbError("protected_key", "'per request' cannot be removed (you can set it to 0 or edit it).")
+    target_key = canonical_plan_key(raw_clean)
+    db = get_db(db_client)
+    ref = db.collection(COLLECTION_CONFIG).document("prices")
+    current = get_prices(db)
+    if target_key not in current:
+        raise BotDbError("unknown_plan", f"Plan '{plan_key}' does not exist.")
+    current.pop(target_key, None)
     ref.set(current)
     return current
 

@@ -5,105 +5,117 @@ from typing import Any
 import telegram
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
+import db
+import i18n
+
 CopyTextButton = getattr(telegram, "CopyTextButton", None)
 
-PLAN_LABELS: dict[str, str] = {
-    "24h": "24 Hours",
-    "48h": "48 Hours",
-    "trimester": "10 Weeks (Trimester)",
-}
+
+def format_plan_label(plan_key: str, lang: str = "en") -> str:
+    return i18n.format_plan_label(plan_key, lang)
 
 
-def format_plan_label(plan_key: str) -> str:
-    return PLAN_LABELS.get(plan_key, plan_key)
-
-
-def main_menu_keyboard(is_admin: bool = False) -> InlineKeyboardMarkup:
+def main_menu_keyboard(is_admin: bool = False, lang: str = "en") -> InlineKeyboardMarkup:
     rows = [
         [
-            InlineKeyboardButton("💰 Balance & Key", callback_data="menu:balance"),
-            InlineKeyboardButton("⚡ Plans", callback_data="menu:plans"),
+            InlineKeyboardButton(i18n.t(lang, "btn_balance"), callback_data="menu:balance"),
+            InlineKeyboardButton(i18n.t(lang, "btn_plans"), callback_data="menu:plans"),
         ],
         [
-            InlineKeyboardButton("💳 Top Up", callback_data="menu:topup"),
-            InlineKeyboardButton("🎁 Promo Code", callback_data="menu:promo"),
+            InlineKeyboardButton(i18n.t(lang, "btn_topup"), callback_data="menu:topup"),
+            InlineKeyboardButton(i18n.t(lang, "btn_promo"), callback_data="menu:promo"),
         ],
         [
-            InlineKeyboardButton("💬 Support", callback_data="menu:support"),
-            InlineKeyboardButton("❓ Help", callback_data="menu:help"),
+            InlineKeyboardButton(i18n.t(lang, "btn_support"), callback_data="menu:support"),
+            InlineKeyboardButton(i18n.t(lang, "btn_help"), callback_data="menu:help"),
         ],
+        [InlineKeyboardButton(i18n.t(lang, "btn_lang"), callback_data="menu:lang")],
     ]
     if is_admin:
-        rows.append([InlineKeyboardButton("🛠 Admin Panel", callback_data="adm:home")])
+        rows.append([InlineKeyboardButton(i18n.t(lang, "btn_admin"), callback_data="adm:home")])
     return InlineKeyboardMarkup(rows)
 
 
-def balance_key_keyboard(access_key: str) -> InlineKeyboardMarkup:
+def language_keyboard(lang: str = "en") -> InlineKeyboardMarkup:
+    en_mark = " ✅" if i18n.normalize_lang(lang) == "en" else ""
+    ru_mark = " ✅" if i18n.normalize_lang(lang) == "ru" else ""
+    return InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton(f"🇬🇧 English{en_mark}", callback_data="lang:set:en"),
+                InlineKeyboardButton(f"🇷🇺 Русский{ru_mark}", callback_data="lang:set:ru"),
+            ],
+            [InlineKeyboardButton(i18n.t(lang, "btn_main_menu"), callback_data="menu:home")],
+        ]
+    )
+
+
+def balance_key_keyboard(access_key: str, lang: str = "en") -> InlineKeyboardMarkup:
     rows: list[list[InlineKeyboardButton]] = []
     if access_key and CopyTextButton is not None:
         rows.append(
-            [InlineKeyboardButton("📋 Copy Access Key", copy_text=CopyTextButton(text=access_key))]
+            [InlineKeyboardButton(i18n.t(lang, "btn_copy_key"), copy_text=CopyTextButton(text=access_key))]
         )
     rows.extend(
         [
             [
-                InlineKeyboardButton("🔄 Rotate Key", callback_data="rotate:ask"),
-                InlineKeyboardButton("⚡ Plans", callback_data="menu:plans"),
+                InlineKeyboardButton(i18n.t(lang, "btn_rotate_key"), callback_data="rotate:ask"),
+                InlineKeyboardButton(i18n.t(lang, "btn_plans"), callback_data="menu:plans"),
             ],
             [
-                InlineKeyboardButton("💳 Top Up", callback_data="menu:topup"),
-                InlineKeyboardButton("⬅️ Main Menu", callback_data="menu:home"),
+                InlineKeyboardButton(i18n.t(lang, "btn_topup"), callback_data="menu:topup"),
+                InlineKeyboardButton(i18n.t(lang, "btn_main_menu"), callback_data="menu:home"),
             ],
         ]
     )
     return InlineKeyboardMarkup(rows)
 
 
-def rotate_confirm_keyboard() -> InlineKeyboardMarkup:
+def rotate_confirm_keyboard(lang: str = "en") -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         [
             [
-                InlineKeyboardButton("✅ Confirm Rotate", callback_data="rotate:confirm"),
-                InlineKeyboardButton("❌ Cancel", callback_data="menu:balance"),
+                InlineKeyboardButton(i18n.t(lang, "btn_confirm_rotate"), callback_data="rotate:confirm"),
+                InlineKeyboardButton(i18n.t(lang, "btn_cancel"), callback_data="menu:balance"),
             ]
         ]
     )
 
 
-def plans_keyboard(prices: dict[str, int]) -> InlineKeyboardMarkup:
+def plans_keyboard(prices: dict[str, int], lang: str = "en") -> InlineKeyboardMarkup:
     rows: list[list[InlineKeyboardButton]] = []
-    ordered_keys = [k for k in ("24h", "48h", "trimester") if k in prices]
-    extra_keys = [
-        k for k in sorted(prices.keys())
-        if k not in ("per request", "24h", "48h", "trimester")
-    ]
-    for plan_key in ordered_keys + extra_keys:
+    for plan_key in db.sorted_plan_keys(prices):
         cost = prices[plan_key]
-        label = format_plan_label(plan_key)
+        label = format_plan_label(plan_key, lang)
         rows.append(
-            [InlineKeyboardButton(f"⚡ {label} — {cost} credits", callback_data=f"plan:ask:{plan_key}")]
+            [
+                InlineKeyboardButton(
+                    i18n.t(lang, "btn_plan_row", label=label, cost=cost),
+                    callback_data=f"plan:ask:{plan_key}",
+                )
+            ]
         )
     rows.append(
         [
-            InlineKeyboardButton("💳 Top Up", callback_data="menu:topup"),
-            InlineKeyboardButton("⬅️ Main Menu", callback_data="menu:home"),
+            InlineKeyboardButton(i18n.t(lang, "btn_topup"), callback_data="menu:topup"),
+            InlineKeyboardButton(i18n.t(lang, "btn_main_menu"), callback_data="menu:home"),
         ]
     )
     return InlineKeyboardMarkup(rows)
 
 
-def plan_confirm_keyboard(plan_key: str) -> InlineKeyboardMarkup:
+def plan_confirm_keyboard(plan_key: str, lang: str = "en") -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         [
             [
-                InlineKeyboardButton("✅ Confirm Purchase", callback_data=f"plan:buy:{plan_key}"),
-                InlineKeyboardButton("⬅️ Back to Plans", callback_data="menu:plans"),
+                InlineKeyboardButton(i18n.t(lang, "btn_confirm_purchase"), callback_data=f"plan:buy:{plan_key}"),
+                InlineKeyboardButton(i18n.t(lang, "btn_back_plans"), callback_data="menu:plans"),
             ]
         ]
     )
 
 
-def topup_amounts_keyboard() -> InlineKeyboardMarkup:
+def topup_amounts_keyboard(lang: str = "en") -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         [
             [
@@ -114,56 +126,66 @@ def topup_amounts_keyboard() -> InlineKeyboardMarkup:
                 InlineKeyboardButton("2000", callback_data="topup:amt:2000"),
                 InlineKeyboardButton("5500", callback_data="topup:amt:5500"),
             ],
-            [InlineKeyboardButton("✏️ Custom Amount", callback_data="topup:custom")],
-            [InlineKeyboardButton("⬅️ Main Menu", callback_data="menu:home")],
+            [InlineKeyboardButton(i18n.t(lang, "btn_custom_amount"), callback_data="topup:custom")],
+            [InlineKeyboardButton(i18n.t(lang, "btn_main_menu"), callback_data="menu:home")],
         ]
     )
 
 
-def topup_admin_review_keyboard(req_id: str) -> InlineKeyboardMarkup:
+def topup_confirm_keyboard(has_photo: bool = False, lang: str = "en") -> InlineKeyboardMarkup:
+    rows: list[list[InlineKeyboardButton]] = [
+        [InlineKeyboardButton(i18n.t(lang, "btn_submit_request"), callback_data="topup:submit")]
+    ]
+    if has_photo:
+        rows.append([InlineKeyboardButton(i18n.t(lang, "btn_remove_photo"), callback_data="topup:rm_photo")])
+    rows.append([InlineKeyboardButton(i18n.t(lang, "btn_cancel"), callback_data="menu:topup")])
+    return InlineKeyboardMarkup(rows)
+
+
+def topup_admin_review_keyboard(req_id: str, lang: str = "en") -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         [
             [
-                InlineKeyboardButton("✅ Approve", callback_data=f"topup_adm:app:{req_id}"),
-                InlineKeyboardButton("❌ Reject", callback_data=f"topup_adm:rej:{req_id}"),
+                InlineKeyboardButton(i18n.t(lang, "btn_approve"), callback_data=f"topup_adm:app:{req_id}"),
+                InlineKeyboardButton(i18n.t(lang, "btn_reject"), callback_data=f"topup_adm:rej:{req_id}"),
             ]
         ]
     )
 
 
-def cancel_keyboard(back_cb: str = "menu:home") -> InlineKeyboardMarkup:
+def cancel_keyboard(back_cb: str = "menu:home", lang: str = "en") -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
-        [[InlineKeyboardButton("❌ Cancel", callback_data=back_cb)]]
+        [[InlineKeyboardButton(i18n.t(lang, "btn_cancel"), callback_data=back_cb)]]
     )
 
 
-def back_home_keyboard() -> InlineKeyboardMarkup:
+def back_home_keyboard(lang: str = "en") -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
-        [[InlineKeyboardButton("⬅️ Main Menu", callback_data="menu:home")]]
+        [[InlineKeyboardButton(i18n.t(lang, "btn_main_menu"), callback_data="menu:home")]]
     )
 
 
-def admin_menu_keyboard() -> InlineKeyboardMarkup:
+def admin_menu_keyboard(lang: str = "en") -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         [
             [
-                InlineKeyboardButton("📋 Pending Topups", callback_data="adm:pending"),
-                InlineKeyboardButton("👥 User Lookup", callback_data="adm:lookup"),
+                InlineKeyboardButton(i18n.t(lang, "btn_pending_topups"), callback_data="adm:pending"),
+                InlineKeyboardButton(i18n.t(lang, "btn_user_lookup"), callback_data="adm:lookup"),
             ],
             [
-                InlineKeyboardButton("🎟 Promos", callback_data="adm:promos"),
-                InlineKeyboardButton("💵 Prices & Pay", callback_data="adm:prices"),
+                InlineKeyboardButton(i18n.t(lang, "btn_promos"), callback_data="adm:promos"),
+                InlineKeyboardButton(i18n.t(lang, "btn_prices_pay"), callback_data="adm:prices"),
             ],
             [
-                InlineKeyboardButton("📢 Broadcast", callback_data="adm:broadcast"),
-                InlineKeyboardButton("📊 Stats", callback_data="adm:stats"),
+                InlineKeyboardButton(i18n.t(lang, "btn_broadcast"), callback_data="adm:broadcast"),
+                InlineKeyboardButton(i18n.t(lang, "btn_stats"), callback_data="adm:stats"),
             ],
-            [InlineKeyboardButton("⬅️ Main Menu", callback_data="menu:home")],
+            [InlineKeyboardButton(i18n.t(lang, "btn_main_menu"), callback_data="menu:home")],
         ]
     )
 
 
-def admin_pending_list_keyboard(items: list[dict[str, Any]]) -> InlineKeyboardMarkup:
+def admin_pending_list_keyboard(items: list[dict[str, Any]], lang: str = "en") -> InlineKeyboardMarkup:
     rows: list[list[InlineKeyboardButton]] = []
     for item in items[:10]:
         req_id = item["id"]
@@ -173,43 +195,43 @@ def admin_pending_list_keyboard(items: list[dict[str, Any]]) -> InlineKeyboardMa
         rows.append(
             [
                 InlineKeyboardButton(f"✅ {amt} ({tag})", callback_data=f"topup_adm:app:{req_id}"),
-                InlineKeyboardButton(f"❌ Reject", callback_data=f"topup_adm:rej:{req_id}"),
+                InlineKeyboardButton(i18n.t(lang, "btn_reject"), callback_data=f"topup_adm:rej:{req_id}"),
             ]
         )
     rows.append(
         [
-            InlineKeyboardButton("🔄 Refresh", callback_data="adm:pending"),
-            InlineKeyboardButton("⬅️ Admin Panel", callback_data="adm:home"),
+            InlineKeyboardButton(i18n.t(lang, "btn_refresh"), callback_data="adm:pending"),
+            InlineKeyboardButton(i18n.t(lang, "btn_back_admin"), callback_data="adm:home"),
         ]
     )
     return InlineKeyboardMarkup(rows)
 
 
-def admin_user_actions_keyboard(tg_user_id: str, enabled: bool) -> InlineKeyboardMarkup:
-    toggle_label = "🚫 Disable Key" if enabled else "✅ Enable Key"
+def admin_user_actions_keyboard(tg_user_id: str, enabled: bool, lang: str = "en") -> InlineKeyboardMarkup:
+    toggle_label = i18n.t(lang, "btn_disable_key") if enabled else i18n.t(lang, "btn_enable_key")
     return InlineKeyboardMarkup(
         [
             [
-                InlineKeyboardButton("➕ Add Balance", callback_data=f"adm_u:add:{tg_user_id}"),
-                InlineKeyboardButton("➖ Deduct", callback_data=f"adm_u:sub:{tg_user_id}"),
+                InlineKeyboardButton(i18n.t(lang, "btn_add_balance"), callback_data=f"adm_u:add:{tg_user_id}"),
+                InlineKeyboardButton(i18n.t(lang, "btn_deduct"), callback_data=f"adm_u:sub:{tg_user_id}"),
             ],
             [
                 InlineKeyboardButton(toggle_label, callback_data=f"adm_u:tog:{tg_user_id}"),
-                InlineKeyboardButton("✉️ Message", callback_data=f"adm_u:msg:{tg_user_id}"),
+                InlineKeyboardButton(i18n.t(lang, "btn_message"), callback_data=f"adm_u:msg:{tg_user_id}"),
             ],
             [
                 InlineKeyboardButton("⏳ +24h", callback_data=f"adm_u:unl:{tg_user_id}:24h"),
                 InlineKeyboardButton("⏳ +48h", callback_data=f"adm_u:unl:{tg_user_id}:48h"),
                 InlineKeyboardButton("⏳ +10w", callback_data=f"adm_u:unl:{tg_user_id}:trimester"),
             ],
-            [InlineKeyboardButton("⬅️ Admin Panel", callback_data="adm:home")],
+            [InlineKeyboardButton(i18n.t(lang, "btn_back_admin"), callback_data="adm:home")],
         ]
     )
 
 
-def admin_promos_keyboard(promos: list[dict[str, Any]]) -> InlineKeyboardMarkup:
+def admin_promos_keyboard(promos: list[dict[str, Any]], lang: str = "en") -> InlineKeyboardMarkup:
     rows: list[list[InlineKeyboardButton]] = [
-        [InlineKeyboardButton("➕ Create Promo", callback_data="adm_p:new")]
+        [InlineKeyboardButton(i18n.t(lang, "btn_create_promo"), callback_data="adm_p:new")]
     ]
     for p in promos[:8]:
         code = p["code"]
@@ -225,27 +247,61 @@ def admin_promos_keyboard(promos: list[dict[str, Any]]) -> InlineKeyboardMarkup:
                 )
             ]
         )
-    rows.append([InlineKeyboardButton("⬅️ Admin Panel", callback_data="adm:home")])
+    rows.append([InlineKeyboardButton(i18n.t(lang, "btn_back_admin"), callback_data="adm:home")])
     return InlineKeyboardMarkup(rows)
 
 
-def admin_prices_keyboard(prices: dict[str, int]) -> InlineKeyboardMarkup:
+def admin_prices_keyboard(prices: dict[str, int], lang: str = "en") -> InlineKeyboardMarkup:
     rows: list[list[InlineKeyboardButton]] = []
-    for key in sorted(prices.keys()):
+    if "per request" in prices:
         rows.append(
-            [InlineKeyboardButton(f"✏️ {key}: {prices[key]}", callback_data=f"adm_pr:edit:{key}")]
+            [
+                InlineKeyboardButton(
+                    i18n.t(lang, "btn_per_req_row", cost=prices["per request"]),
+                    callback_data="adm_pr:edit:per request",
+                )
+            ]
         )
-    rows.append([InlineKeyboardButton("💳 Edit Payment Info", callback_data="adm:payment")])
-    rows.append([InlineKeyboardButton("⬅️ Admin Panel", callback_data="adm:home")])
+    for key in db.sorted_plan_keys(prices):
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    f"✏️ {key}: {prices[key]}",
+                    callback_data=f"adm_pr:edit:{key}",
+                ),
+                InlineKeyboardButton(
+                    i18n.t(lang, "btn_remove"),
+                    callback_data=f"adm_pr:del_ask:{key}",
+                ),
+            ]
+        )
+    rows.append(
+        [
+            InlineKeyboardButton(i18n.t(lang, "btn_add_plan"), callback_data="adm_pr:add"),
+            InlineKeyboardButton(i18n.t(lang, "btn_payment_info"), callback_data="adm:payment"),
+        ]
+    )
+    rows.append([InlineKeyboardButton(i18n.t(lang, "btn_back_admin"), callback_data="adm:home")])
     return InlineKeyboardMarkup(rows)
 
 
-def broadcast_confirm_keyboard() -> InlineKeyboardMarkup:
+def admin_plan_delete_confirm_keyboard(plan_key: str, lang: str = "en") -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         [
             [
-                InlineKeyboardButton("📢 Send Broadcast", callback_data="adm_bc:send"),
-                InlineKeyboardButton("❌ Cancel", callback_data="adm:home"),
+                InlineKeyboardButton(i18n.t(lang, "btn_confirm_remove"), callback_data=f"adm_pr:del_ok:{plan_key}"),
+                InlineKeyboardButton(i18n.t(lang, "btn_cancel"), callback_data="adm:prices"),
+            ]
+        ]
+    )
+
+
+def broadcast_confirm_keyboard(lang: str = "en") -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton(i18n.t(lang, "btn_send_broadcast"), callback_data="adm_bc:send"),
+                InlineKeyboardButton(i18n.t(lang, "btn_cancel"), callback_data="adm:home"),
             ]
         ]
     )

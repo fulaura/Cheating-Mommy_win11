@@ -159,14 +159,25 @@ async def _balance_payload(tg_user_id: int) -> tuple[str, Any]:
     return text, kb.balance_key_keyboard(summary["access_key"])
 
 
-async def _plans_payload() -> tuple[str, Any]:
-    prices = await asyncio.to_thread(db.get_prices)
+async def _plans_payload(tg_user_id: int | None = None) -> tuple[str, Any]:
+    if tg_user_id is not None:
+        prices, summary = await asyncio.gather(
+            asyncio.to_thread(db.get_prices),
+            asyncio.to_thread(db.get_user_summary, tg_user_id),
+        )
+    else:
+        prices = await asyncio.to_thread(db.get_prices)
+        summary = None
+
     per_req = prices.get("per request", 15)
-    lines = [
-        "⚡ <b>Unlimited Plans &amp; Pricing</b>\n",
-        f"• <b>Pay-as-you-go:</b> <code>{per_req}</code> credits / request\n",
-        "<b>Unlimited Passes</b> <i>(extends remaining time if already active)</i>:",
-    ]
+    lines = ["⚡ <b>Unlimited Plans &amp; Pricing</b>\n"]
+    if summary:
+        lines.append(f"💰 <b>Your Balance:</b> <code>{summary['balance']}</code> credits")
+        if summary["is_unlimited"]:
+            lines.append(f"♾️ <b>Unlimited until:</b> <code>{_format_until(summary['unlimited_until'])}</code>")
+        lines.append("")
+    lines.append(f"• <b>Pay-as-you-go:</b> <code>{per_req}</code> credits / request\n")
+    lines.append("<b>Unlimited Passes</b> <i>(extends remaining time if already active)</i>:")
     for key in ("24h", "48h", "trimester"):
         if key in prices:
             lines.append(f"• <b>{esc(kb.format_plan_label(key))}:</b> <code>{prices[key]}</code> credits")
@@ -175,6 +186,21 @@ async def _plans_payload() -> tuple[str, Any]:
             lines.append(f"• <b>{esc(key)}:</b> <code>{prices[key]}</code> credits")
     lines.append("\nTap a plan below to purchase using your credit balance:")
     return "\n".join(lines), kb.plans_keyboard(prices)
+
+
+async def _topup_payload(tg_user_id: int) -> tuple[str, Any]:
+    pay_info, summary = await asyncio.gather(
+        asyncio.to_thread(db.get_payment_instructions),
+        asyncio.to_thread(db.get_user_summary, tg_user_id),
+    )
+    bal_line = f"💰 <b>Current Balance:</b> <code>{summary['balance']}</code> credits\n\n" if summary else ""
+    text = (
+        "💳 <b>Request Credit Top-Up</b>\n\n"
+        f"{bal_line}"
+        f"<i>{esc(pay_info)}</i>\n\n"
+        "Select a credit amount below (or tap Custom Amount):"
+    )
+    return text, kb.topup_amounts_keyboard()
 
 
 def _help_text(user_is_admin: bool) -> str:
@@ -378,7 +404,7 @@ async def cmd_plans(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not user:
         return
     await asyncio.to_thread(db.clear_session, user.id)
-    text, markup = await _plans_payload()
+    text, markup = await _plans_payload(user.id)
     await _reply_or_edit(update, text, markup)
 
 
@@ -452,16 +478,11 @@ async def cmd_topup(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await _notify_admins_topup(context.bot, pending)
         return
 
-    pay_info = await asyncio.to_thread(db.get_payment_instructions)
-    text = (
-        "💳 <b>Request Credit Top-Up</b>\n\n"
-        f"<i>{esc(pay_info)}</i>\n\n"
-        "Select a credit amount below (or tap Custom Amount):"
-    )
+    text, markup = await _topup_payload(user.id)
     await update.message.reply_text(
         text,
         parse_mode=ParseMode.HTML,
-        reply_markup=kb.topup_amounts_keyboard(),
+        reply_markup=markup,
     )
 
 
@@ -750,18 +771,14 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 
     if data == "menu:plans":
         await asyncio.to_thread(db.clear_session, uid)
-        text, markup = await _plans_payload()
+        text, markup = await _plans_payload(uid)
         await _reply_or_edit(update, text, markup)
         return
 
     if data == "menu:topup":
         await asyncio.to_thread(db.clear_session, uid)
-        pay_info = await asyncio.to_thread(db.get_payment_instructions)
-        await _reply_or_edit(
-            update,
-            f"💳 <b>Request Credit Top-Up</b>\n\n<i>{esc(pay_info)}</i>\n\nSelect an amount:",
-            kb.topup_amounts_keyboard(),
-        )
+        text, markup = await _topup_payload(uid)
+        await _reply_or_edit(update, text, markup)
         return
 
     if data == "menu:promo":
@@ -812,17 +829,29 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     # Plans
     if data.startswith("plan:ask:"):
         plan_key = data.split(":", 2)[2]
-        prices = await asyncio.to_thread(db.get_prices)
+        prices, summary = await asyncio.gather(
+            asyncio.to_thread(db.get_prices),
+            asyncio.to_thread(db.get_user_summary, uid),
+        )
         if plan_key not in prices:
             await _reply_or_edit(update, "❌ Plan not found.", kb.back_home_keyboard())
             return
         cost = prices[plan_key]
         label = kb.format_plan_label(plan_key)
+        bal_lines = ""
+        if summary:
+            bal = summary["balance"]
+            bal_lines = f"<b>Your Balance:</b> <code>{bal}</code> credits\n"
+            if bal >= cost:
+                bal_lines += f"<b>After Purchase:</b> <code>{bal - cost}</code> credits\n"
+            else:
+                bal_lines += f"⚠️ <i>Need {cost - bal} more credits (tap Back or Top Up).</i>\n"
         await _reply_or_edit(
             update,
             f"⚡ <b>Confirm Plan Purchase</b>\n\n"
             f"<b>Plan:</b> {esc(label)}\n"
-            f"<b>Cost:</b> <code>{cost}</code> credits",
+            f"<b>Cost:</b> <code>{cost}</code> credits\n"
+            f"{bal_lines}",
             kb.plan_confirm_keyboard(plan_key),
         )
         return

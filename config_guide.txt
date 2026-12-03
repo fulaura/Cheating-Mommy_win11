@@ -2,24 +2,21 @@ AI & Credentials Reference (%APPDATA%\Cheating Mommy\credentials.mommyfile):
   (You can edit this file directly or run update_credentials.exe to modify settings interactively)
 
 SERVER_URL (string)
-  Server endpoint URL (e.g. "https://server-784947522852.europe-west1.run.app").
-  If set to "local" or left empty (""), it automatically switches to local AI mode!
+  Server endpoint URL (leave empty to use the built-in default cloud server).
+  Developers with a valid dev ACCESS_KEY can set SERVER_URL="local" for local AI mode.
 
-LLM (string)
-  "deepseek" or "gemini". Used when running locally.
+ACCESS_KEY (string)
+  Your personal access key from the Telegram bot (or dev key when SERVER_URL="local").
 
-MODEL (string)
-  Optional model name override.
-  Defaults:
-  - DeepSeek: "deepseek-flash" (or custom like "deepseek-v4-pro")
-  - Gemini: "gemini-2.5-flash" (or "gemini-3-flash-preview")
+API_KEY (string, optional)
+  Custom server password header (x-api-key) used only when connecting to a custom remote SERVER_URL.
+  Leave empty when using the built-in default server.
 
-API (string)
-  API key for the chosen LLM (Gemini or DeepSeek) when running locally.
-  (DEEPSEEK_API_KEY and GEMINI_API_KEY are also supported).
-
-ACCESS_KEY / API_KEY (string)
-  Client keys used for authentication when connecting to the remote server.
+LLM / MODEL / DEEPSEEK_API_KEY / GEMINI_API_KEY (local dev mode only)
+  Used only when SERVER_URL="local":
+  - LLM: "deepseek" or "gemini"
+  - MODEL: optional override (e.g. "deepseek-flash", "gemini-2.5-flash")
+  - DEEPSEEK_API_KEY / GEMINI_API_KEY: upstream provider API key for the chosen LLM
 
 --------------------------------------------------------------------------------
 config.json reference (Application UI, Mouse, Hotkeys, OCR settings):

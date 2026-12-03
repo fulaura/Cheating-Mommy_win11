@@ -24,6 +24,7 @@ import zlib
 from pathlib import Path
 
 CYTHON_TARGETS: tuple[str, ...] = (
+    "defaults.py",
     "core/config.py",
     "core/credentials.py",
     "core/context.py",
@@ -95,6 +96,7 @@ COPY_PACKAGES: tuple[str, ...] = (
 )
 
 COPY_ROOT_FILES: tuple[str, ...] = (
+    "defaults.py",
     "main.py",
     "mommy_tool.py",
     "app.txt",

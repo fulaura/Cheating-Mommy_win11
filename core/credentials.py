@@ -5,7 +5,6 @@ import getpass
 import os
 import sys
 from core.config import (
-    DEFAULT_API_KEY,
     DATA_DIR_HINT_PATH,
     load_app_metadata,
 )
@@ -149,7 +148,7 @@ def load_credentials() -> dict[str, str]:
     """Loads credentials from credentials.mommyfile (with automatic migration from credentials.txt)."""
     creds = {
         "SERVER_URL": "",
-        "API_KEY": DEFAULT_API_KEY,
+        "API_KEY": "",
         "ACCESS_KEY": "",
     }
     creds_path = get_credentials_path()

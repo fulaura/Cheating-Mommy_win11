@@ -7,6 +7,12 @@ from server.client_deepseek import image_to_jpeg_bytes
 from server.prompts import AI_SYS_INSTRUCTION, DEFAULT_USER_PROMPT
 from server.schemas import parse_json_response
 
+try:
+    from defaults import DEFAULT_GEMINI_MODEL, DEFAULT_GEMINI_SEARCH_MODEL
+except ImportError:
+    DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+    DEFAULT_GEMINI_SEARCH_MODEL = "gemini-3-flash-preview"
+
 _GENAI_CLIENTS: dict[str, Any] = {}
 
 
@@ -37,11 +43,11 @@ def call_local_gemini(
 
     if not api_key:
         raise ValueError(
-            "Missing Gemini API key. Set 'api' in config.json, or GEMINI_API_KEY in credentials.mommyfile / environment variable."
+            "Missing Gemini API key. Set GEMINI_API_KEY in credentials.mommyfile or environment variable."
         )
 
     if not model:
-        model = "gemini-3-flash-preview" if enable_google_search else "gemini-2.5-flash"
+        model = DEFAULT_GEMINI_SEARCH_MODEL if enable_google_search else DEFAULT_GEMINI_MODEL
 
     client = _get_local_gemini_client(api_key)
 

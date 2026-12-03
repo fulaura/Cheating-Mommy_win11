@@ -8,9 +8,27 @@ import re
 import sys
 from typing import Any
 
-DEFAULT_SERVER_URL = "https://server-784947522852.europe-west1.run.app"
-DEFAULT_API_KEY = "nbp_92fKxA7qQp1Z"
-DEFAULT_APP_VERSION = "1.3.1"
+try:
+    from defaults import (
+        DEFAULT_API_KEY,
+        DEFAULT_APP_NAME,
+        DEFAULT_APP_VERSION,
+        DEFAULT_DEEPSEEK_MODEL,
+        DEFAULT_GEMINI_MODEL,
+        DEFAULT_GEMINI_SEARCH_MODEL,
+        DEFAULT_LLM,
+        DEFAULT_SERVER_URL,
+    )
+except ImportError:
+    DEFAULT_SERVER_URL = ""
+    DEFAULT_API_KEY = ""
+    DEFAULT_APP_NAME = "Cheating Mommy"
+    DEFAULT_APP_VERSION = "2.1.0"
+    DEFAULT_LLM = ""
+    DEFAULT_DEEPSEEK_MODEL = ""
+    DEFAULT_GEMINI_MODEL = ""
+    DEFAULT_GEMINI_SEARCH_MODEL = ""
+
 BAKED_DEV_KEY_HASH: str = ""
 
 
@@ -123,7 +141,7 @@ def load_config() -> dict[str, Any]:
 
 
 def load_app_metadata() -> tuple[str, str]:
-    app_name = "Cheating Mommy"
+    app_name = DEFAULT_APP_NAME
     app_version = DEFAULT_APP_VERSION
     candidates = [APP_META_PATH]
     if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):

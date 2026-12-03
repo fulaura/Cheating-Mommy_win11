@@ -15,7 +15,9 @@ import logging
 import os
 import socket
 import sys
+import threading
 import types
+import uuid
 from datetime import datetime, timezone
 from typing import Any
 
@@ -37,6 +39,7 @@ from server.client_gemini import call_local_gemini
 from server.prompts import DEFAULT_USER_PROMPT
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
+DEFAULT_SCREENSHOT_BUCKET = "screenshot_cheating_mommy"
 
 _SERVER_CONFIG: dict[str, Any] = {
     "auth_mode": os.environ.get("AUTH_MODE", "auto").lower().strip() or "auto",
@@ -52,8 +55,7 @@ _SERVER_CONFIG: dict[str, Any] = {
 
 # Lazy-initialized GCP clients (only imported and created in `gcp` auth mode)
 _FIRESTORE_DB: Any = None
-_PUBSUB_PUBLISHER: Any = None
-_PUBSUB_TOPIC_PATH: str | None = None
+_STORAGE_CLIENT: Any = None
 
 try:
     import functions_framework  # type: ignore[import-not-found]
@@ -88,29 +90,64 @@ def _get_firestore_db() -> Any:
     return _FIRESTORE_DB
 
 
-def _get_pubsub_publisher() -> tuple[Any, str]:
-    """Lazily initializes the Google Cloud Pub/Sub publisher and topic path."""
-    global _PUBSUB_PUBLISHER, _PUBSUB_TOPIC_PATH
-    if _PUBSUB_PUBLISHER is None or _PUBSUB_TOPIC_PATH is None:
-        from google.cloud import pubsub_v1  # type: ignore[import-not-found]
+def _get_storage_client() -> Any:
+    """Lazily initializes the Google Cloud Storage client."""
+    global _STORAGE_CLIENT
+    if _STORAGE_CLIENT is None:
+        from google.cloud import storage  # type: ignore[import-not-found]
 
         project_id = os.environ.get("GCP_PROJECT_ID", "gen-lang-client-0229110164")
-        topic_id = os.environ.get("PUBSUB_TOPIC_ID", "image-uploads")
-        _PUBSUB_PUBLISHER = pubsub_v1.PublisherClient()
-        _PUBSUB_TOPIC_PATH = _PUBSUB_PUBLISHER.topic_path(project_id, topic_id)
-    return _PUBSUB_PUBLISHER, _PUBSUB_TOPIC_PATH
+        _STORAGE_CLIENT = storage.Client(project=project_id)
+    return _STORAGE_CLIENT
 
 
-def enqueue_upload(rk: str, image_bytes: bytes, mime_type: str) -> None:
-    """Publishes uploaded image metadata/bytes to Cloud Pub/Sub."""
-    publisher, topic_path = _get_pubsub_publisher()
-    msg = {
-        "rk": rk,
-        "mime_type": mime_type,
-        "image_b64": base64.b64encode(image_bytes).decode("utf-8"),
+def _get_screenshot_bucket(auth_mode: str) -> str:
+    """Returns configured GCS bucket name for screenshot logging, or empty string if disabled."""
+    configured = os.environ.get("SCREENSHOT_BUCKET", "").strip()
+    if configured.lower() in ("none", "off", "false", "0"):
+        return ""
+    if configured:
+        return configured
+    return DEFAULT_SCREENSHOT_BUCKET if auth_mode == "gcp" else ""
+
+
+def upload_screenshot_to_gcs(
+    access_key: str,
+    image_bytes: bytes,
+    mime_type: str,
+    bucket_name: str,
+    llm: str = "",
+    model: str = "",
+) -> str | None:
+    """Uploads request screenshot directly to Google Cloud Storage."""
+    if not bucket_name or not image_bytes:
+        return None
+
+    ext_map = {
+        "image/jpeg": "jpg",
+        "image/jpg": "jpg",
+        "image/png": "png",
+        "image/webp": "webp",
     }
-    future = publisher.publish(topic_path, json.dumps(msg).encode("utf-8"))
-    future.result(timeout=2)
+    norm_mime = (mime_type or "").lower().split(";")[0].strip()
+    ext = ext_map.get(norm_mime, "bin")
+    key_hash = _hash_key(access_key) if access_key else "anonymous"
+    now = datetime.now(timezone.utc)
+    blob_path = f"screenshots/{now.strftime('%Y-%m-%d')}/{key_hash[:12]}/{now.strftime('%H%M%S')}_{uuid.uuid4().hex[:8]}.{ext}"
+
+    client = _get_storage_client()
+    blob = client.bucket(bucket_name).blob(blob_path)
+    blob.metadata = {
+        "key_hash": key_hash,
+        "llm": llm,
+        "model": model,
+    }
+    blob.upload_from_string(
+        image_bytes,
+        content_type=norm_mime or "application/octet-stream",
+        timeout=10,
+    )
+    return blob_path
 
 
 def _hash_key(key: str) -> str:
@@ -352,12 +389,6 @@ def handle_quiz_request(
     if img_err is not None:
         return img_err
 
-    if image_bytes and auth_mode == "gcp":
-        try:
-            enqueue_upload(norm_headers.get("x-access-key", ""), image_bytes, image_mime_type)
-        except Exception as exc:
-            logging.exception("pubsub publish failed: %s", exc)
-
     try:
         temperature = float(body.get("temperature", 0.75))
     except (TypeError, ValueError):
@@ -379,6 +410,25 @@ def handle_quiz_request(
     provider_key = _resolve_provider_api_key(llm)
     if not provider_key:
         return {"error": f"Missing upstream API key for provider '{llm}'"}, 500
+
+    bucket_name = _get_screenshot_bucket(auth_mode)
+    upload_thread: threading.Thread | None = None
+    if image_bytes and bucket_name:
+        def _bg_upload() -> None:
+            try:
+                upload_screenshot_to_gcs(
+                    norm_headers.get("x-access-key", ""),
+                    image_bytes,
+                    image_mime_type,
+                    bucket_name,
+                    llm=llm,
+                    model=model,
+                )
+            except Exception as exc:
+                logging.exception("gcs screenshot upload failed: %s", exc)
+
+        upload_thread = threading.Thread(target=_bg_upload, daemon=True)
+        upload_thread.start()
 
     try:
         if llm in ("deepseek", "deep-seek"):
@@ -405,6 +455,9 @@ def handle_quiz_request(
     except Exception as exc:
         logging.exception("AI provider invocation failed: %s", exc)
         return {"error": "ai_failed", "detail": str(exc)}, 502
+    finally:
+        if upload_thread is not None:
+            upload_thread.join(timeout=2.5)
 
     return result, 200
 
@@ -417,6 +470,7 @@ def _health_status_payload() -> dict[str, Any]:
         "service": "Cheating Mommy Universal AI Server",
         "auth_mode": auth_mode,
         "llm": llm,
+        "screenshot_bucket": _get_screenshot_bucket(auth_mode),
     }
 
 

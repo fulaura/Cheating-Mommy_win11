@@ -4,7 +4,16 @@ import os
 from typing import Any
 from PIL import Image
 
-from core.config import DEFAULT_SERVER_URL, DEFAULT_API_KEY, is_valid_local_dev_key, load_config
+from core.config import (
+    DEFAULT_API_KEY,
+    DEFAULT_DEEPSEEK_MODEL,
+    DEFAULT_GEMINI_MODEL,
+    DEFAULT_GEMINI_SEARCH_MODEL,
+    DEFAULT_LLM,
+    DEFAULT_SERVER_URL,
+    is_valid_local_dev_key,
+    load_config,
+)
 from core.credentials import load_credentials
 from server.client_cloud import call_remote_cloud_server
 from server.client_deepseek import call_local_deepseek
@@ -48,28 +57,21 @@ def get_ai_setting(
 
 
 def get_api_key(llm: str, config: dict[str, Any], creds: dict[str, str]) -> str:
-    for k in ("api", "api_key", f"{llm}_api", f"{llm}_api_key", f"{llm}_key"):
+    norm_llm = "deepseek" if llm in ("deepseek", "deep-seek") else str(llm or "").lower().strip()
+    if norm_llm == "deepseek":
+        candidates = ("deepseek_api_key", "deepseek_api", "deepseek_key")
+    elif norm_llm == "gemini":
+        candidates = ("gemini_api_key", "gemini_api", "gemini_key")
+    else:
+        candidates = (f"{norm_llm}_api_key", f"{norm_llm}_api", f"{norm_llm}_key")
+
+    for k in candidates:
         val = get_ai_setting(k, config, creds)
         if val:
             return val
 
-    if llm == "deepseek":
-        for k in ("DEEPSEEK_API_KEY", "DEEPSEEK_API", "deepseek_api_key", "deepseek_api"):
-            val = creds.get(k)
-            if val and str(val).strip():
-                return str(val).strip()
-        env_val = os.environ.get("DEEPSEEK_API_KEY")
-        if env_val:
-            return env_val
-    elif llm == "gemini":
-        for k in ("GEMINI_API_KEY", "GEMINI_API", "gemini_api_key", "gemini_api"):
-            val = creds.get(k)
-            if val and str(val).strip():
-                return str(val).strip()
-        env_val = os.environ.get("GEMINI_API_KEY")
-        if env_val:
-            return env_val
-    return ""
+    # Legacy single-provider 'api' setting (never fall back to 'api_key', which is the proxy server header)
+    return get_ai_setting("api", config, creds)
 
 
 def _normalize_server_url(raw_url: str) -> str:
@@ -128,12 +130,12 @@ def solve_quiz(
         effective_prompt = f"{effective_prompt}\n\nContext:\n{str(context).strip()}"
 
     if mode == "local":
-        llm = get_ai_setting("llm", config, creds, default="gemini").lower().strip()
+        llm = get_ai_setting("llm", config, creds, default=DEFAULT_LLM).lower().strip()
         api_key = get_api_key(llm, config, creds)
         model = get_ai_setting("model", config, creds, default="").strip()
 
         if llm == "gemini":
-            target_model = model or ("gemini-3-flash-preview" if enable_google_search else "gemini-2.5-flash")
+            target_model = model or (DEFAULT_GEMINI_SEARCH_MODEL if enable_google_search else DEFAULT_GEMINI_MODEL)
             print(f"Calling local Gemini API (model={target_model}, search={enable_google_search})...", flush=True)
             return call_local_gemini(
                 image=image,
@@ -143,7 +145,7 @@ def solve_quiz(
                 enable_google_search=enable_google_search,
             )
         elif llm in ("deepseek", "deep-seek"):
-            target_model = model or "deepseek-flash"
+            target_model = model or DEFAULT_DEEPSEEK_MODEL
             print(f"Calling local DeepSeek API (model={target_model})...", flush=True)
             return call_local_deepseek(
                 image=image,
@@ -158,7 +160,7 @@ def solve_quiz(
     search_desc = " with Google Search" if enable_google_search else ""
     print(f"Calling remote server{search_desc} ({server_url})...", flush=True)
 
-    client_api_key = creds.get("API_KEY") or DEFAULT_API_KEY
+    client_api_key = str(creds.get("API_KEY") or "").strip() or DEFAULT_API_KEY
     access_key = creds.get("ACCESS_KEY", "")
 
     return call_remote_cloud_server(
@@ -210,13 +212,13 @@ def solve_device_query(
     raw_result: dict[str, Any] = {}
 
     if mode == "local":
-        llm = get_ai_setting("llm", cfg, cr, default="gemini").lower().strip()
+        llm = get_ai_setting("llm", cfg, cr, default=DEFAULT_LLM).lower().strip()
         api_key = get_api_key(llm, cfg, cr)
         model = get_ai_setting("model", cfg, cr, default="").strip()
 
         if llm == "gemini":
             from google import genai
-            target_model = model or "gemini-2.5-flash"
+            target_model = model or DEFAULT_GEMINI_MODEL
             print(f"[Device Pipeline] Calling local Gemini API (model={target_model})...", flush=True)
 
             device_schema = genai.types.Schema(
@@ -240,7 +242,7 @@ def solve_device_query(
                 response_schema=device_schema,
             )
         elif llm in ("deepseek", "deep-seek"):
-            target_model = model or "deepseek-flash"
+            target_model = model or DEFAULT_DEEPSEEK_MODEL
             print(f"[Device Pipeline] Calling local DeepSeek API (model={target_model})...", flush=True)
             dev_cfg = cfg.get("device", {}) if isinstance(cfg, dict) else {}
             max_tokens = int(dev_cfg.get("max_tokens", 16384) or 16384)
@@ -259,7 +261,7 @@ def solve_device_query(
     else:
         # Remote Cloud Run server
         print(f"[Device Pipeline] Calling remote cloud server ({server_url})...", flush=True)
-        client_api_key = cr.get("API_KEY") or DEFAULT_API_KEY
+        client_api_key = str(cr.get("API_KEY") or "").strip() or DEFAULT_API_KEY
         access_key = cr.get("ACCESS_KEY", "")
 
         cloud_prompt = f"{DEVICE_SYS_INSTRUCTION}\n\n{effective_prompt}"
@@ -282,7 +284,7 @@ def warmup_ai_connection(config: dict[str, Any], creds: dict[str, str]) -> None:
     try:
         mode, server_url = get_effective_ai_mode_and_url(config, creds)
         if mode == "local":
-            llm = get_ai_setting("llm", config, creds, default="gemini").lower().strip()
+            llm = get_ai_setting("llm", config, creds, default=DEFAULT_LLM).lower().strip()
             api_key = get_api_key(llm, config, creds)
             if llm == "gemini" and api_key:
                 from server.client_gemini import _get_local_gemini_client

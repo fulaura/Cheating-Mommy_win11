@@ -161,7 +161,6 @@ void save_kv(const std::string& path, const std::unordered_map<std::string, std:
         "SERVER_URL",
         "LLM",
         "MODEL",
-        "API",
         "ACCESS_KEY",
         "API_KEY",
         "DEEPSEEK_API_KEY",
@@ -288,6 +287,15 @@ std::string sha256_hex(const std::string& input) {
     return hex_out;
 }
 
+bool is_custom_remote_server(const std::unordered_map<std::string, std::string>& kv) {
+    auto it_url = kv.find("SERVER_URL");
+    if (it_url == kv.end()) {
+        return false;
+    }
+    std::string cleaned = to_lower_copy(trim_copy(it_url->second));
+    return !cleaned.empty() && cleaned != "local";
+}
+
 bool is_local_unlocked(const std::unordered_map<std::string, std::string>& kv) {
     const std::string baked = to_lower_copy(trim_copy(EFFECTIVE_BAKED_HASH));
     if (baked.empty()) {
@@ -326,18 +334,29 @@ int main() {
 
     const std::vector<std::string> all_keys = {
         "SERVER_URL",
+        "ACCESS_KEY",
         "LLM",
         "MODEL",
-        "API",
+        "DEEPSEEK_API_KEY",
+        "GEMINI_API_KEY",
+        "API_KEY"
+    };
+    const std::vector<std::string> local_keys = {
+        "SERVER_URL",
         "ACCESS_KEY",
-        "API_KEY",
+        "LLM",
+        "MODEL",
         "DEEPSEEK_API_KEY",
         "GEMINI_API_KEY"
     };
-    const std::vector<std::string> public_keys = {
+    const std::vector<std::string> custom_remote_keys = {
         "SERVER_URL",
         "ACCESS_KEY",
         "API_KEY"
+    };
+    const std::vector<std::string> public_keys = {
+        "SERVER_URL",
+        "ACCESS_KEY"
     };
 
     for (const auto& k : all_keys) {
@@ -347,7 +366,9 @@ int main() {
     }
 
     while (true) {
-        const auto& keys = is_local_unlocked(kv) ? all_keys : public_keys;
+        const auto& keys = is_local_unlocked(kv)
+            ? local_keys
+            : (is_custom_remote_server(kv) ? custom_remote_keys : public_keys);
 
         std::cout << "\n============================================\n";
         std::cout << "          Update Credentials\n";

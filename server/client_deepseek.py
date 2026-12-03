@@ -8,6 +8,11 @@ from PIL import Image
 from server.prompts import AI_SYS_INSTRUCTION, DEFAULT_USER_PROMPT
 from server.schemas import parse_json_response
 
+try:
+    from defaults import DEFAULT_DEEPSEEK_MODEL
+except ImportError:
+    DEFAULT_DEEPSEEK_MODEL = "deepseek-flash"
+
 _DEEPSEEK_SESSION: requests.Session | None = None
 
 
@@ -63,11 +68,11 @@ def call_local_deepseek(
 ) -> dict:
     if not api_key:
         raise ValueError(
-            "Missing DeepSeek API key. Set 'api' in config.json, or DEEPSEEK_API_KEY in credentials.mommyfile / environment variable."
+            "Missing DeepSeek API key. Set DEEPSEEK_API_KEY in credentials.mommyfile or environment variable."
         )
 
     if not model:
-        model = "deepseek-flash"
+        model = DEFAULT_DEEPSEEK_MODEL
 
     headers = {
         "Authorization": f"Bearer {api_key}",

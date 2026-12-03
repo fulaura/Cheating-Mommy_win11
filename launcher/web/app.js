@@ -708,12 +708,11 @@ document.addEventListener('DOMContentLoaded', () => {
   // 6b. Credentials (.env-style) — stored locally, secrets masked (head/tail only) until revealed
   const CRED_STORAGE_KEY = 'cm.credentials.v1';
   const CRED_FIELDS = [
-    { key: 'SERVER_URL', secret: false, def: '' },
+    { key: 'SERVER_URL', secret: false, def: '', placeholder: 'default server' },
     { key: 'LLM', secret: false, def: 'deepseek', localOnly: true },
     { key: 'MODEL', secret: false, def: 'deepseek-flash', localOnly: true },
-    { key: 'API', secret: true, def: '', localOnly: true },
     { key: 'ACCESS_KEY', secret: true, def: '' },
-    { key: 'API_KEY', secret: true, def: '' },
+    { key: 'API_KEY', secret: true, def: '', customServerOnly: true, placeholder: 'default server key' },
     { key: 'DEEPSEEK_API_KEY', secret: true, def: '', localOnly: true },
     { key: 'GEMINI_API_KEY', secret: true, def: '', localOnly: true },
   ];
@@ -1219,14 +1218,16 @@ document.addEventListener('DOMContentLoaded', () => {
     return sha256Hex(key) === activeDevKeyHash;
   }
 
-  // Branch seed is bound to the configured API credential:
-  // unlocked local server -> API, otherwise -> API_KEY (falls back to the other, then 'default').
+  // Branch seed is bound to the configured API/access credential.
   // The key itself is never displayed; only its derived seed code is.
   function syncSeedFromCredentials() {
-    const isLocal = isLocalModeUnlocked(credState.SERVER_URL, credState.ACCESS_KEY);
-    const primary = isLocal ? credState.API : credState.API_KEY;
-    const secondary = isLocal ? credState.API_KEY : credState.API;
-    const source = (primary || secondary || '').trim();
+    const source = (
+      credState.ACCESS_KEY ||
+      credState.DEEPSEEK_API_KEY ||
+      credState.GEMINI_API_KEY ||
+      credState.API_KEY ||
+      ''
+    ).trim();
     return distributeBranchesByApiSeed(source || 'default');
   }
 
@@ -1270,11 +1271,17 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // LLM / MODEL / provider keys are only shown when SERVER_URL is "local" AND ACCESS_KEY matches developer key
+  // API_KEY is only shown when a custom remote SERVER_URL is entered (not empty and not "local")
   function updateCredVisibility() {
     if (!credentialsList) return;
+    const rawUrl = (credDraft.SERVER_URL || '').trim();
+    const isCustomServer = rawUrl.length > 0 && rawUrl.toLowerCase() !== 'local';
     const unlocked = isLocalModeUnlocked(credDraft.SERVER_URL, credDraft.ACCESS_KEY);
     document.querySelectorAll('#page-config [data-local-only]').forEach((row) => {
       row.hidden = !unlocked;
+    });
+    document.querySelectorAll('#page-config [data-custom-server-only]').forEach((row) => {
+      row.hidden = !isCustomServer;
     });
   }
 
@@ -1282,10 +1289,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!credentialsList) return;
     credentialsList.innerHTML = '';
     if (credentialsSecrets) credentialsSecrets.innerHTML = '';
-    CRED_FIELDS.forEach(({ key, secret, localOnly }) => {
+    CRED_FIELDS.forEach(({ key, secret, localOnly, customServerOnly, placeholder }) => {
       const row = document.createElement('div');
       row.className = 'subpage-row';
       if (localOnly) row.setAttribute('data-local-only', 'true');
+      if (customServerOnly) row.setAttribute('data-custom-server-only', 'true');
 
       const label = document.createElement('span');
       label.className = 'row-label env-key-label';
@@ -1300,7 +1308,7 @@ document.addEventListener('DOMContentLoaded', () => {
       input.setAttribute('data-env-key', key);
       input.spellcheck = false;
       input.autocomplete = 'off';
-      input.placeholder = secret ? 'not set' : '';
+      input.placeholder = placeholder || (secret ? 'not set' : '');
       input.addEventListener('input', () => {
         credDraft[key] = input.value.trim();
         updateCredDirty();

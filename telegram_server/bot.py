@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-from __future__ import annotations
-
 import asyncio
+import hmac
 import html
 import logging
 import os
@@ -308,6 +307,14 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not user or not update.message:
         return
     await asyncio.to_thread(db.clear_session, user.id)
+    if is_admin(update):
+        try:
+            await context.bot.set_my_commands(
+                USER_COMMANDS + ADMIN_EXTRA_COMMANDS,
+                scope=BotCommandScopeChat(chat_id=user.id),
+            )
+        except Exception:
+            pass
     uname = user.username or ""
     note = " ".join(context.args).strip() if context.args else ""
 
@@ -1411,28 +1418,30 @@ async def handle_text_session(update: Update, context: ContextTypes.DEFAULT_TYPE
 
 # ==================== App Wiring & Entrypoint ====================
 
+USER_COMMANDS = [
+    BotCommand("start", "Register or open dashboard"),
+    BotCommand("menu", "Open interactive menu"),
+    BotCommand("plans", "View prices & buy unlimited pass"),
+    BotCommand("topup", "Request credit top-up"),
+    BotCommand("promo", "Redeem a promo code"),
+    BotCommand("rotate", "Rotate your access key"),
+    BotCommand("support", "Contact admin support"),
+    BotCommand("cancel", "Cancel current action"),
+]
+ADMIN_EXTRA_COMMANDS = [
+    BotCommand("admin", "Open Admin Panel"),
+    BotCommand("user", "Look up and manage a user"),
+    BotCommand("promo_gen", "Generate a promo code"),
+]
+
+
 async def configure_commands(app: Application) -> None:
-    user_cmds = [
-        BotCommand("start", "Register or open dashboard"),
-        BotCommand("menu", "Open interactive menu"),
-        BotCommand("plans", "View prices & buy unlimited pass"),
-        BotCommand("topup", "Request credit top-up"),
-        BotCommand("promo", "Redeem a promo code"),
-        BotCommand("rotate", "Rotate your access key"),
-        BotCommand("support", "Contact admin support"),
-        BotCommand("cancel", "Cancel current action"),
-    ]
-    admin_extra = [
-        BotCommand("admin", "Open Admin Panel"),
-        BotCommand("user", "Look up and manage a user"),
-        BotCommand("promo_gen", "Generate a promo code"),
-    ]
     try:
-        await app.bot.set_my_commands(user_cmds, scope=BotCommandScopeDefault())
+        await app.bot.set_my_commands(USER_COMMANDS, scope=BotCommandScopeDefault())
         for admin_id in ADMIN_USER_IDS:
             try:
                 await app.bot.set_my_commands(
-                    user_cmds + admin_extra,
+                    USER_COMMANDS + ADMIN_EXTRA_COMMANDS,
                     scope=BotCommandScopeChat(chat_id=admin_id),
                 )
             except Exception:
@@ -1506,12 +1515,11 @@ def run_webhook_server() -> None:
         return {"status": "online", "service": "telegram-bot", "mode": "webhook"}
 
     @web_app.post(f"/{WEBHOOK_PATH}")
-    async def telegram_webhook(
-        request: Request,
-        x_telegram_bot_api_secret_token: str | None = Header(default=None),
-    ):
-        if WEBHOOK_SECRET_TOKEN and x_telegram_bot_api_secret_token != WEBHOOK_SECRET_TOKEN:
-            raise HTTPException(status_code=403, detail="Invalid webhook secret")
+    async def telegram_webhook(request: Request):
+        if WEBHOOK_SECRET_TOKEN:
+            secret_hdr = request.headers.get("x-telegram-bot-api-secret-token", "")
+            if not hmac.compare_digest(secret_hdr, WEBHOOK_SECRET_TOKEN):
+                raise HTTPException(status_code=403, detail="Invalid webhook secret")
         payload = await request.json()
         update = Update.de_json(payload, tg_app.bot)
         if update is not None:

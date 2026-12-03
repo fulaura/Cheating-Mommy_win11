@@ -1,16 +1,72 @@
 from __future__ import annotations
 
+import hashlib
 import os
+import platform
 import sys
 import threading
 import time
+import uuid
+from typing import Any
 
 if os.name == "nt":
     import ctypes
     import ctypes.wintypes
+    import winreg
 
 _WATCHDOG_STARTED = False
 _WATCHDOG_LOCK = threading.Lock()
+_DEVICE_ID_CACHE: str | None = None
+
+
+def _read_win_reg_str(hive: Any, subkey: str, value_name: str) -> str:
+    if os.name != "nt":
+        return ""
+    try:
+        access = winreg.KEY_READ | getattr(winreg, "KEY_WOW64_64KEY", 0)
+        with winreg.OpenKey(hive, subkey, 0, access) as key:
+            val, _ = winreg.QueryValueEx(key, value_name)
+            return str(val or "").strip()
+    except OSError:
+        return ""
+
+
+def get_device_id() -> str:
+    """Returns a stable SHA-256 hardware identifier for the current machine."""
+    global _DEVICE_ID_CACHE
+    if _DEVICE_ID_CACHE:
+        return _DEVICE_ID_CACHE
+
+    parts: list[str] = []
+    if os.name == "nt":
+        machine_guid = _read_win_reg_str(
+            winreg.HKEY_LOCAL_MACHINE,
+            r"SOFTWARE\Microsoft\Cryptography",
+            "MachineGuid",
+        )
+        if machine_guid:
+            parts.append(machine_guid)
+        for name in ("SystemProductName", "BaseBoardProduct"):
+            bios_val = _read_win_reg_str(
+                winreg.HKEY_LOCAL_MACHINE,
+                r"HARDWARE\DESCRIPTION\System\BIOS",
+                name,
+            )
+            if bios_val:
+                parts.append(bios_val)
+        proc = os.environ.get("PROCESSOR_IDENTIFIER", "").strip()
+        if proc:
+            parts.append(proc)
+        arch = platform.machine().strip()
+        if arch:
+            parts.append(arch)
+
+    if not parts:
+        parts = [str(uuid.getnode()), platform.node().strip() or "unknown", platform.machine().strip() or "unknown"]
+
+    raw_fp = "CheatingMommy::HWID::v1:" + "|".join(parts)
+    _DEVICE_ID_CACHE = hashlib.sha256(raw_fp.encode("utf-8")).hexdigest()
+    return _DEVICE_ID_CACHE
 
 
 def is_debugger_detected() -> bool:

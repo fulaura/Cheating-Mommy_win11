@@ -12,6 +12,7 @@ from core.config import (
     DEFAULT_LLM,
     DEFAULT_SERVER_URL,
     is_valid_local_dev_key,
+    load_app_metadata,
     load_config,
 )
 from core.credentials import load_credentials
@@ -120,7 +121,7 @@ def solve_quiz(
     prompt: str = "",
     config: dict[str, Any],
     creds: dict[str, str],
-    app_version: str = "1.3.1",
+    app_version: str = "",
     enable_google_search: bool = False,
     context: str = "",
 ) -> dict:
@@ -162,12 +163,13 @@ def solve_quiz(
 
     client_api_key = str(creds.get("API_KEY") or "").strip() or DEFAULT_API_KEY
     access_key = creds.get("ACCESS_KEY", "")
+    eff_version = str(app_version or "").strip() or load_app_metadata()[1]
 
     return call_remote_cloud_server(
         server_url,
         api_key=client_api_key,
         access_key=access_key,
-        app_version=app_version,
+        app_version=eff_version,
         image=image,
         prompt=effective_prompt,
         enable_google_search=enable_google_search,
@@ -180,7 +182,7 @@ def solve_device_query(
     prompt: str = "",
     config: dict[str, Any] | None = None,
     creds: dict[str, str] | None = None,
-    app_version: str = "1.3.1",
+    app_version: str = "",
     device_context: str = "",
 ) -> dict[str, Any]:
     """
@@ -263,13 +265,14 @@ def solve_device_query(
         print(f"[Device Pipeline] Calling remote cloud server ({server_url})...", flush=True)
         client_api_key = str(cr.get("API_KEY") or "").strip() or DEFAULT_API_KEY
         access_key = cr.get("ACCESS_KEY", "")
+        eff_version = str(app_version or "").strip() or load_app_metadata()[1]
 
         cloud_prompt = f"{DEVICE_SYS_INSTRUCTION}\n\n{effective_prompt}"
         raw_result = call_remote_cloud_server(
             server_url,
             api_key=client_api_key,
             access_key=access_key,
-            app_version=app_version,
+            app_version=eff_version,
             image=image,
             prompt=cloud_prompt,
             enable_google_search=False,

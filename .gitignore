@@ -18,3 +18,4 @@ launcher/web_backup/
 deploy/
 telegram_server/.env
 defaults.py
+dev_keys.json

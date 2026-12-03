@@ -28,6 +28,7 @@ COLLECTION_SESSIONS = "bot_sessions"
 COLLECTION_SUPPORT_LINKS = "support_links"
 
 SESSION_TTL_MINUTES = 30
+DEVICE_RESET_COOLDOWN_HOURS = 24
 PLAN_ALIASES = {"24": "24h", "48": "48h", "trim": "trimester"}
 
 _DB_CLIENT: Any = None
@@ -138,6 +139,8 @@ def _format_user_view(tg_user_id: str, user_data: dict[str, Any], key_data: dict
         "key_hash": user_data.get("key_hash", ""),
         "balance": int(key_data.get("balance", 0) or 0),
         "enabled": bool(key_data.get("enabled", True)),
+        "device_id": str(key_data.get("device_id") or ""),
+        "device_reset_at": _ensure_utc(key_data.get("device_reset_at")),
         "unlimited_until": until,
         "is_unlimited": is_unl,
         "created_at": _ensure_utc(key_data.get("created_at")),
@@ -844,8 +847,64 @@ def admin_grant_unlimited(tg_user_id: int | str, plan_key: str, db_client: Any =
         current_until = _ensure_utc(k_data.get("unlimited_until"))
         base = current_until if (current_until and current_until > now) else now
         new_until = base + delta
-        txn.update(key_ref, {"unlimited_until": new_until, "updated_at": now})
+        txn.update(
+            key_ref,
+            {"unlimited_until": new_until, "updated_at": now},
+        )
         return {"tg_user_id": uid, "plan_key": canonical, "unlimited_until": new_until}
+
+    return _run_txn(db, _op)
+
+
+def reset_user_device(
+    tg_user_id: int | str,
+    *,
+    admin_override: bool = False,
+    cooldown_hours: int = DEVICE_RESET_COOLDOWN_HOURS,
+    db_client: Any = None,
+) -> dict[str, Any]:
+    """Unbinds the saved hardware device ID from a user's access key."""
+    db = get_db(db_client)
+    uid = str(tg_user_id)
+    user_ref = db.collection(COLLECTION_USERS).document(uid)
+
+    def _op(txn: Any) -> dict[str, Any]:
+        u_snap = user_ref.get(transaction=txn)
+        if not u_snap.exists:
+            raise BotDbError("not_registered", "Please run /start first to register.")
+        key_hash = (u_snap.to_dict() or {}).get("key_hash", "")
+        if not key_hash:
+            raise BotDbError("key_not_found", "Access key record is missing.")
+
+        key_ref = db.collection(COLLECTION_KEYS).document(key_hash)
+        k_snap = key_ref.get(transaction=txn)
+        if not k_snap.exists:
+            raise BotDbError("key_not_found", "Access key record is missing.")
+        k_data = k_snap.to_dict() or {}
+        prev_device_id = str(k_data.get("device_id") or "")
+        now = _now()
+
+        if not admin_override and cooldown_hours > 0:
+            last_reset = _ensure_utc(k_data.get("device_reset_at"))
+            if last_reset is not None and (now - last_reset) < timedelta(hours=cooldown_hours):
+                raise BotDbError(
+                    "device_reset_cooldown",
+                    f"Device reset can only be used once every {cooldown_hours}h.",
+                )
+
+        updates: dict[str, Any] = {
+            "device_id": "",
+            "device_bound_at": None,
+            "updated_at": now,
+        }
+        if not admin_override:
+            updates["device_reset_at"] = now
+
+        txn.update(key_ref, updates)
+        return {
+            "tg_user_id": uid,
+            "previous_device_id": prev_device_id,
+        }
 
     return _run_txn(db, _op)
 

@@ -60,15 +60,27 @@ def balance_key_keyboard(access_key: str, lang: str = "en") -> InlineKeyboardMar
         [
             [
                 InlineKeyboardButton(i18n.t(lang, "btn_rotate_key"), callback_data="rotate:ask"),
-                InlineKeyboardButton(i18n.t(lang, "btn_plans"), callback_data="menu:plans"),
+                InlineKeyboardButton(i18n.t(lang, "btn_reset_device"), callback_data="dev_reset:ask"),
             ],
             [
+                InlineKeyboardButton(i18n.t(lang, "btn_plans"), callback_data="menu:plans"),
                 InlineKeyboardButton(i18n.t(lang, "btn_topup"), callback_data="menu:topup"),
-                InlineKeyboardButton(i18n.t(lang, "btn_main_menu"), callback_data="menu:home"),
             ],
+            [InlineKeyboardButton(i18n.t(lang, "btn_main_menu"), callback_data="menu:home")],
         ]
     )
     return InlineKeyboardMarkup(rows)
+
+
+def device_reset_confirm_keyboard(lang: str = "en") -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton(i18n.t(lang, "btn_confirm_reset_device"), callback_data="dev_reset:confirm"),
+                InlineKeyboardButton(i18n.t(lang, "btn_cancel"), callback_data="menu:balance"),
+            ]
+        ]
+    )
 
 
 def rotate_confirm_keyboard(lang: str = "en") -> InlineKeyboardMarkup:
@@ -224,6 +236,7 @@ def admin_user_actions_keyboard(tg_user_id: str, enabled: bool, lang: str = "en"
                 InlineKeyboardButton("⏳ +48h", callback_data=f"adm_u:unl:{tg_user_id}:48h"),
                 InlineKeyboardButton("⏳ +10w", callback_data=f"adm_u:unl:{tg_user_id}:trimester"),
             ],
+            [InlineKeyboardButton(i18n.t(lang, "btn_reset_device"), callback_data=f"adm_u:dev:{tg_user_id}")],
             [InlineKeyboardButton(i18n.t(lang, "btn_back_admin"), callback_data="adm:home")],
         ]
     )

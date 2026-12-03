@@ -63,6 +63,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "btn_admin": "🛠 Admin Panel",
         "btn_copy_key": "📋 Copy Access Key",
         "btn_rotate_key": "🔄 Rotate Key",
+        "btn_reset_device": "🖥 Reset Bound PC",
+        "btn_confirm_reset_device": "✅ Confirm Unbind PC",
         "btn_main_menu": "⬅️ Main Menu",
         "btn_confirm_rotate": "✅ Confirm Rotate",
         "btn_cancel": "❌ Cancel",
@@ -125,9 +127,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "💰 <b>Balance &amp; Access Key</b>\n\n"
             "<b>Status:</b> {status}\n"
             "<b>Balance:</b> <code>{balance}</code> credits\n"
-            "<b>Unlimited:</b> {unl_text}\n\n"
+            "<b>Unlimited:</b> {unl_text}\n"
+            "<b>Device:</b> {device_text}\n\n"
             "<b>Access Key:</b>\n<code>{access_key}</code>"
         ),
+        "device_unbound": "Not bound yet",
+        "device_bound_fmt": "Bound ({prefix}…)",
         # Plans
         "plans_header": "⚡ <b>Unlimited Plans &amp; Pricing</b>\n",
         "plans_your_balance": "💰 <b>Your Balance:</b> <code>{balance}</code> credits",
@@ -157,6 +162,13 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Your balance and unlimited pass will stay intact."
         ),
         "rotate_done": "✅ <b>Key Rotated</b>\n\n<b>New Access Key:</b>\n<code>{access_key}</code>",
+        "reset_device_confirm": (
+            "🖥 <b>Unbind Hardware Device?</b>\n\n"
+            "Your access key will be unbound from your current PC so it binds to the next PC you launch from.\n"
+            "<i>You can do this once every 24 hours.</i>"
+        ),
+        "reset_device_done": "✅ <b>Device Unbound</b>\n\nYour key will automatically lock to the next PC you run the app on.",
+        "adm_device_reset_done": "✅ Bound PC cleared for user.",
         # Topup
         "topup_menu": (
             "💳 <b>Request Credit Top-Up</b>\n\n"
@@ -214,6 +226,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "/topup — Request credit top-up (optional receipt photo)\n"
             "/promo &lt;code&gt; — Redeem a promo code\n"
             "/rotate — Generate a new access key\n"
+            "/reset_device — Unbind access key from current PC\n"
             "/support &lt;text&gt; — Contact admins\n"
             "/lang — Switch language (English / Русский)\n"
             "/cancel — Cancel current action\n\n"
@@ -280,6 +293,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "err_invalid_prefix": "Prefix must be 1–12 alphanumeric/_/- characters.",
         "err_invalid_plan_key": "Invalid plan duration. Use formats like 12h, 24h, 7d, 2w, 1m, or trimester.",
         "err_protected_key": "'per request' cannot be removed (you can edit or set it to 0).",
+        "err_device_reset_cooldown": "You can reset your bound PC once every 24 hours. Contact support if urgent.",
         # Command descriptions
         "cmd_start": "Register or open dashboard",
         "cmd_menu": "Open interactive menu",
@@ -287,6 +301,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "cmd_topup": "Request credit top-up",
         "cmd_promo": "Redeem a promo code",
         "cmd_rotate": "Rotate your access key",
+        "cmd_reset_device": "Unbind your key from current PC",
         "cmd_support": "Contact admin support",
         "cmd_lang": "Switch language (EN / RU)",
         "cmd_cancel": "Cancel current action",
@@ -307,6 +322,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "btn_admin": "🛠 Админ-панель",
         "btn_copy_key": "📋 Скопировать ключ",
         "btn_rotate_key": "🔄 Сменить ключ",
+        "btn_reset_device": "🖥 Сбросить привязку ПК",
+        "btn_confirm_reset_device": "✅ Подтвердить сброс ПК",
         "btn_main_menu": "⬅️ Главное меню",
         "btn_confirm_rotate": "✅ Подтвердить смену",
         "btn_cancel": "❌ Отмена",
@@ -369,9 +386,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "💰 <b>Баланс и ключ доступа</b>\n\n"
             "<b>Статус:</b> {status}\n"
             "<b>Баланс:</b> <code>{balance}</code> кр.\n"
-            "<b>Безлимит:</b> {unl_text}\n\n"
+            "<b>Безлимит:</b> {unl_text}\n"
+            "<b>Устройство:</b> {device_text}\n\n"
             "<b>Ключ доступа:</b>\n<code>{access_key}</code>"
         ),
+        "device_unbound": "Не привязано",
+        "device_bound_fmt": "Привязано ({prefix}…)",
         # Plans
         "plans_header": "⚡ <b>Безлимитные тарифы и цены</b>\n",
         "plans_your_balance": "💰 <b>Ваш баланс:</b> <code>{balance}</code> кр.",
@@ -401,6 +421,13 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Баланс и безлимитный доступ сохранятся."
         ),
         "rotate_done": "✅ <b>Ключ обновлён</b>\n\n<b>Новый ключ доступа:</b>\n<code>{access_key}</code>",
+        "reset_device_confirm": (
+            "🖥 <b>Отвязать текущий ПК?</b>\n\n"
+            "Ключ будет отвязан от текущего компьютера и привяжется к следующему ПК, с которого вы запустите приложение.\n"
+            "<i>Доступно раз в 24 часа.</i>"
+        ),
+        "reset_device_done": "✅ <b>Привязка сброшена</b>\n\nКлюч автоматически привяжется к следующему ПК при запуске приложения.",
+        "adm_device_reset_done": "✅ Привязка ПК очищена для пользователя.",
         # Topup
         "topup_menu": (
             "💳 <b>Заявка на пополнение</b>\n\n"
@@ -458,6 +485,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "/topup — Заявка на пополнение (чек по желанию)\n"
             "/promo &lt;код&gt; — Активировать промокод\n"
             "/rotate — Сменить ключ доступа\n"
+            "/reset_device — Отвязать ключ от текущего ПК\n"
             "/support &lt;текст&gt; — Написать в поддержку\n"
             "/lang — Сменить язык (EN / RU)\n"
             "/cancel — Отменить текущее действие\n\n"
@@ -524,6 +552,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "err_invalid_prefix": "Префикс: от 1 до 12 букв/цифр/_/-.",
         "err_invalid_plan_key": "Неверный формат длительности. Используйте 12h, 24h, 7d, 2w, 1m или trimester.",
         "err_protected_key": "'per request' нельзя удалить (можно изменить цену или поставить 0).",
+        "err_device_reset_cooldown": "Сбрасывать привязку ПК можно раз в 24 часа. Если нужно срочно — напишите в поддержку.",
         # Command descriptions
         "cmd_start": "Регистрация или главное меню",
         "cmd_menu": "Открыть интерактивное меню",
@@ -531,6 +560,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "cmd_topup": "Заявка на пополнение баланса",
         "cmd_promo": "Активировать промокод",
         "cmd_rotate": "Сменить ключ доступа",
+        "cmd_reset_device": "Сбросить привязку к ПК",
         "cmd_support": "Написать в поддержку",
         "cmd_lang": "Сменить язык (EN / RU)",
         "cmd_cancel": "Отменить текущее действие",

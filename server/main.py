@@ -9,13 +9,16 @@ Supports both:
 import argparse
 import base64
 import hashlib
+import hmac
 import io
 import json
 import logging
 import os
+import re
 import socket
 import sys
 import threading
+import time
 import types
 import uuid
 from datetime import datetime, timezone
@@ -39,7 +42,19 @@ from server.client_gemini import call_local_gemini
 from server.prompts import DEFAULT_USER_PROMPT
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
+MAX_PROMPT_CHARS = 8000
+DEFAULT_MAX_CLOCK_SKEW_SEC = 90
 DEFAULT_SCREENSHOT_BUCKET = "screenshot_cheating_mommy"
+DEFAULT_SECURITY_CONFIG: dict[str, Any] = {
+    "min_version": "2.1.0",
+    "cooldown_seconds": 3,
+    "hourly_limit_unlimited": 120,
+    "hourly_limit_payg": 200,
+}
+
+_SECURITY_CFG_CACHE: tuple[float, dict[str, Any]] | None = None
+_PRICE_CACHE: tuple[float, int] | None = None
+_DEVICE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{16,128}$")
 
 _SERVER_CONFIG: dict[str, Any] = {
     "auth_mode": os.environ.get("AUTH_MODE", "auto").lower().strip() or "auto",
@@ -154,79 +169,213 @@ def _hash_key(key: str) -> str:
     return hashlib.sha256(key.encode("utf-8")).hexdigest()
 
 
-def verify_access_key(access_key: str) -> tuple[bool, Any, dict[str, Any] | None]:
-    """Validates a client's x-access-key against Firestore."""
-    if not access_key:
-        return False, None, None
+def _ensure_utc(value: Any) -> datetime | None:
+    if value is None:
+        return None
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    if not isinstance(value, datetime):
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
 
-    db = _get_firestore_db()
-    doc_id = _hash_key(access_key)
-    ref = db.collection("access_keys").document(doc_id)
-    snap = ref.get()
-    if not snap.exists:
-        return False, None, None
 
-    data = snap.to_dict() or {}
-    if data.get("enabled", True) is not True:
-        return False, None, None
-    return True, ref, data
+def _parse_semver(raw: str) -> tuple[int, ...] | None:
+    m = re.match(r"^\s*(\d+(?:\.\d+)*)", str(raw or ""))
+    if not m:
+        return None
+    return tuple(int(part) for part in m.group(1).split("."))
+
+
+def _is_version_allowed(client_version: str, min_version: str) -> bool:
+    min_t = _parse_semver(min_version)
+    if not min_t:
+        return True
+    cli_t = _parse_semver(client_version)
+    if not cli_t:
+        return False
+    width = max(len(cli_t), len(min_t))
+    return cli_t + (0,) * (width - len(cli_t)) >= min_t + (0,) * (width - len(min_t))
+
+
+def _get_security_config(db: Any) -> dict[str, Any]:
+    global _SECURITY_CFG_CACHE
+    now_mono = time.monotonic()
+    if _SECURITY_CFG_CACHE is not None and (now_mono - _SECURITY_CFG_CACHE[0]) < 60.0:
+        return _SECURITY_CFG_CACHE[1]
+
+    cfg = dict(DEFAULT_SECURITY_CONFIG)
+    try:
+        snap = db.collection("config").document("security").get()
+        if snap.exists:
+            data = snap.to_dict() or {}
+            if str(data.get("min_version", "")).strip():
+                cfg["min_version"] = str(data["min_version"]).strip()
+            for int_key in ("cooldown_seconds", "hourly_limit_unlimited", "hourly_limit_payg"):
+                if int_key in data and data[int_key] is not None:
+                    cfg[int_key] = int(data[int_key])
+    except Exception as exc:
+        logging.warning("Failed loading config/security, using defaults: %s", exc)
+
+    _SECURITY_CFG_CACHE = (now_mono, cfg)
+    return cfg
 
 
 def _get_per_request_price(db: Any) -> int:
+    global _PRICE_CACHE
+    now_mono = time.monotonic()
+    if _PRICE_CACHE is not None and (now_mono - _PRICE_CACHE[0]) < 30.0:
+        return _PRICE_CACHE[1]
+
     snap = db.collection("config").document("prices").get()
-    if not snap.exists:
-        return 0
-    data = snap.to_dict() or {}
-    return int(data.get("per request", 0) or 0)
+    price = 0
+    if snap.exists:
+        data = snap.to_dict() or {}
+        price = int(data.get("per request", 0) or 0)
+    _PRICE_CACHE = (now_mono, price)
+    return price
 
 
 def _is_unlimited(data: dict[str, Any]) -> bool:
-    until = data.get("unlimited_until")
+    until = _ensure_utc(data.get("unlimited_until"))
     if not until:
         return False
     return until > datetime.now(timezone.utc)
 
 
-def charge_per_request_or_block(ref: Any, data: dict[str, Any]) -> bool:
-    """Checks balance or unlimited status in Firestore and decrements per-request credits."""
-    if _is_unlimited(data):
-        return True
+def _verify_hmac_signature(
+    expected_api_key: str,
+    norm_headers: dict[str, str],
+    raw_body: bytes,
+) -> tuple[dict[str, Any] | None, int]:
+    ts_str = str(norm_headers.get("x-timestamp", "")).strip()
+    provided_sig = str(norm_headers.get("x-signature", "")).strip().lower()
+    if not ts_str or not provided_sig:
+        return {"error": "unauthorized", "detail": "Missing request signature"}, 401
+
+    try:
+        ts_int = int(ts_str)
+    except ValueError:
+        return {"error": "stale_timestamp", "detail": "Invalid request timestamp."}, 401
+
+    max_skew = int(os.environ.get("MAX_CLOCK_SKEW_SEC", str(DEFAULT_MAX_CLOCK_SKEW_SEC)) or DEFAULT_MAX_CLOCK_SKEW_SEC)
+    if abs(time.time() - ts_int) > max_skew:
+        return {"error": "stale_timestamp", "detail": "Request timestamp expired; check your system clock."}, 401
+
+    access_key = str(norm_headers.get("x-access-key", ""))
+    device_id = str(norm_headers.get("x-device-id", ""))
+    body_hash = hashlib.sha256(raw_body).hexdigest()
+    canonical = f"{ts_str}.{body_hash}.{access_key}.{device_id}".encode("utf-8")
+    expected_sig = hmac.new(expected_api_key.encode("utf-8"), canonical, hashlib.sha256).hexdigest()
+
+    if not hmac.compare_digest(provided_sig, expected_sig):
+        return {"error": "unauthorized", "detail": "Invalid request signature"}, 401
+    return None, 200
+
+
+def authorize_and_charge_gcp_key(
+    access_key: str,
+    device_id: str,
+    security_cfg: dict[str, Any],
+) -> tuple[dict[str, Any] | None, int]:
+    """Atomically validates key status, HWID binding, cooldown, hourly cap, and balance."""
+    if not access_key:
+        return {"error": "unauthorized"}, 401
 
     db = _get_firestore_db()
     price = _get_per_request_price(db)
-    if price <= 0:
-        return True
+    doc_id = _hash_key(access_key)
+    ref = db.collection("access_keys").document(doc_id)
+    cooldown_sec = max(0, int(security_cfg.get("cooldown_seconds", 0) or 0))
+    hourly_limit_unl = max(0, int(security_cfg.get("hourly_limit_unlimited", 0) or 0))
+    hourly_limit_payg = max(0, int(security_cfg.get("hourly_limit_payg", 0) or 0))
 
     from google.cloud import firestore  # type: ignore[import-not-found]
 
     @firestore.transactional
-    def _txn(txn: Any) -> bool:
+    def _txn(txn: Any) -> tuple[dict[str, Any] | None, int]:
         snap = ref.get(transaction=txn)
         if not snap.exists:
-            return False
+            return {"error": "unauthorized"}, 401
         current = snap.to_dict() or {}
         if current.get("enabled", True) is not True:
-            return False
-        if _is_unlimited(current):
-            return True
+            return {"error": "unauthorized"}, 401
 
-        balance = int(current.get("balance", 0) or 0)
-        if balance < price:
-            return False
+        now = datetime.now(timezone.utc)
+        bound = str(current.get("device_id") or "").strip()
+        if bound and bound != device_id:
+            return (
+                {
+                    "error": "device_mismatch",
+                    "detail": "This access key is bound to another PC. Use /reset_device in the Telegram bot or contact admin.",
+                },
+                403,
+            )
 
-        txn.update(
-            ref,
-            {
-                "balance": firestore.Increment(-price),
-                "updated_at": datetime.now(timezone.utc),
-            },
-        )
-        return True
+        last_req = _ensure_utc(current.get("last_request_at"))
+        if cooldown_sec > 0 and last_req is not None:
+            elapsed = (now - last_req).total_seconds()
+            if elapsed < cooldown_sec:
+                remaining = max(1, int((cooldown_sec - elapsed) + 0.999))
+                return (
+                    {
+                        "error": "rate_limited",
+                        "retry_after": remaining,
+                        "detail": f"Too fast — wait {remaining}s before next request.",
+                    },
+                    429,
+                )
+
+        is_unl = _is_unlimited(current)
+        hour_start = _ensure_utc(current.get("hour_window_start"))
+        hour_count = int(current.get("hour_request_count", 0) or 0)
+        if hour_start is None or (now - hour_start).total_seconds() >= 3600:
+            new_hour_start = now
+            new_hour_count = 1
+        else:
+            hourly_limit = hourly_limit_unl if is_unl else hourly_limit_payg
+            if hourly_limit > 0 and hour_count >= hourly_limit:
+                return (
+                    {
+                        "error": "hourly_limit_exceeded",
+                        "detail": "Hourly request limit reached. Try again later.",
+                    },
+                    429,
+                )
+            new_hour_start = hour_start
+            new_hour_count = hour_count + 1
+
+        updates: dict[str, Any] = {
+            "last_request_at": now,
+            "hour_window_start": new_hour_start,
+            "hour_request_count": new_hour_count,
+            "updated_at": now,
+        }
+        if not bound:
+            updates["device_id"] = device_id
+            updates["device_bound_at"] = now
+
+        if not is_unl and price > 0:
+            balance = int(current.get("balance", 0) or 0)
+            if balance < price:
+                return {"error": "Not enough balance"}, 402
+            updates["balance"] = firestore.Increment(-price)
+
+        txn.update(ref, updates)
+        return None, 200
 
     return _txn(db.transaction())
 
 
-def _authorize_request(auth_mode: str, norm_headers: dict[str, str]) -> tuple[dict[str, Any] | None, int]:
+def _authorize_request(
+    auth_mode: str,
+    norm_headers: dict[str, str],
+    raw_body: bytes,
+) -> tuple[dict[str, Any] | None, int]:
     """Runs the configured authentication and balance gate; returns error tuple if rejected."""
     if auth_mode == "none":
         return None, 200
@@ -235,16 +384,39 @@ def _authorize_request(auth_mode: str, norm_headers: dict[str, str]) -> tuple[di
     access_key = str(norm_headers.get("x-access-key", ""))
     expected_api_key = _SERVER_CONFIG.get("api_key") or os.environ.get("API_KEY", "").strip()
 
-    if expected_api_key and api_key_hdr != expected_api_key:
-        return {"error": "unauthorized"}, 401
+    if expected_api_key:
+        has_sig = bool(norm_headers.get("x-signature") or norm_headers.get("x-timestamp"))
+        if auth_mode == "gcp" and os.environ.get("ALLOW_LEGACY_API_KEY_HEADER") != "1":
+            sig_err, sig_status = _verify_hmac_signature(expected_api_key, norm_headers, raw_body)
+            if sig_err is not None:
+                return sig_err, sig_status
+        elif has_sig:
+            sig_err, sig_status = _verify_hmac_signature(expected_api_key, norm_headers, raw_body)
+            if sig_err is not None:
+                return sig_err, sig_status
+        elif api_key_hdr != expected_api_key:
+            return {"error": "unauthorized"}, 401
 
     if auth_mode == "gcp":
-        ok, ref, data = verify_access_key(access_key)
-        if not ok or data is None:
-            return {"error": "unauthorized"}, 401
-        if not charge_per_request_or_block(ref, data):
-            return {"error": "Not enough balance"}, 402
-        return None, 200
+        db = _get_firestore_db()
+        security_cfg = _get_security_config(db)
+        min_ver = str(security_cfg.get("min_version", "")).strip()
+        client_ver = str(norm_headers.get("x-version", "")).strip()
+        if min_ver and not _is_version_allowed(client_ver, min_ver):
+            return (
+                {
+                    "error": "upgrade_required",
+                    "min_version": min_ver,
+                    "detail": f"Please update app to version {min_ver} or newer.",
+                },
+                426,
+            )
+
+        device_id = str(norm_headers.get("x-device-id", "")).strip()
+        if not _DEVICE_ID_RE.match(device_id):
+            return {"error": "missing_device_id", "detail": "Missing device identifier."}, 401
+
+        return authorize_and_charge_gcp_key(access_key, device_id, security_cfg)
 
     # Local / standalone host mode
     allowed_keys: set[str] = set(_SERVER_CONFIG.get("access_keys") or set())
@@ -368,13 +540,19 @@ def handle_quiz_request(
     headers: dict[str, str],
     body: dict[str, Any],
     query_args: dict[str, str] | None = None,
+    raw_body: bytes | None = None,
 ) -> tuple[dict[str, Any], int]:
     """Processes an incoming Cheating Mommy quiz request across GCP and self-hosted backends."""
     norm_headers = {str(k).lower(): str(v) for k, v in (headers or {}).items()}
     norm_args = {str(k): str(v) for k, v in (query_args or {}).items()}
     auth_mode = resolve_auth_mode()
+    eff_raw_body = (
+        raw_body
+        if raw_body is not None
+        else json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    )
 
-    err_payload, err_status = _authorize_request(auth_mode, norm_headers)
+    err_payload, err_status = _authorize_request(auth_mode, norm_headers, eff_raw_body)
     if err_payload is not None:
         return err_payload, err_status
 
@@ -384,15 +562,18 @@ def handle_quiz_request(
     prompt_str = str(prompt) if prompt is not None else ""
     if not prompt_str.strip():
         prompt_str = DEFAULT_USER_PROMPT
+    if auth_mode == "gcp" and len(prompt_str) > MAX_PROMPT_CHARS:
+        return (
+            {
+                "error": "prompt_too_long",
+                "detail": f"Prompt exceeds max length ({MAX_PROMPT_CHARS} chars).",
+            },
+            400,
+        )
 
     pil_image, image_bytes, image_mime_type, img_err = _decode_request_image(body.get("image"))
     if img_err is not None:
         return img_err
-
-    try:
-        temperature = float(body.get("temperature", 0.75))
-    except (TypeError, ValueError):
-        return {"error": "invalid_temperature"}, 400
 
     enable_search_raw = body.get("enable_google_search", "False")
     if isinstance(enable_search_raw, bool):
@@ -400,12 +581,18 @@ def handle_quiz_request(
     else:
         enable_google_search = str(enable_search_raw).strip().lower() == "true"
 
-    llm = (
-        str(body.get("llm") or _resolve_default_llm())
-        .lower()
-        .strip()
-    )
-    model = str(body.get("model") or _SERVER_CONFIG.get("model") or os.environ.get("MODEL") or "").strip()
+    allow_override = auth_mode != "gcp" or os.environ.get("ALLOW_CLIENT_MODEL_OVERRIDE") == "1"
+    if allow_override:
+        llm = str(body.get("llm") or _resolve_default_llm()).lower().strip()
+        model = str(body.get("model") or _SERVER_CONFIG.get("model") or os.environ.get("MODEL") or "").strip()
+        try:
+            temperature = float(body.get("temperature", 0.75))
+        except (TypeError, ValueError):
+            return {"error": "invalid_temperature"}, 400
+    else:
+        llm = _resolve_default_llm()
+        model = str(_SERVER_CONFIG.get("model") or os.environ.get("MODEL") or "").strip()
+        temperature = 0.1 if llm in ("deepseek", "deep-seek") else 0.75
 
     provider_key = _resolve_provider_api_key(llm)
     if not provider_key:
@@ -485,10 +672,25 @@ def hello_http(request: Any):
             {"Content-Type": "application/json"},
         )
 
-    body = request.get_json(silent=True) or {}
+    try:
+        raw_bytes = request.get_data(as_text=False) or b""
+        body = json.loads(raw_bytes.decode("utf-8")) if raw_bytes else {}
+        if not isinstance(body, dict):
+            return (
+                json.dumps({"error": "invalid_json_body"}),
+                400,
+                {"Content-Type": "application/json"},
+            )
+    except Exception:
+        return (
+            json.dumps({"error": "invalid_json_body"}),
+            400,
+            {"Content-Type": "application/json"},
+        )
+
     headers = dict(getattr(request, "headers", {}) or {})
     args = dict(getattr(request, "args", {}) or {})
-    result, status = handle_quiz_request(headers, body, args)
+    result, status = handle_quiz_request(headers, body, args, raw_body=raw_bytes)
     return (
         json.dumps(result),
         status,
@@ -522,7 +724,7 @@ def create_fastapi_app() -> Any:
 
         headers = dict(request.headers)
         args = dict(request.query_params)
-        result, status = handle_quiz_request(headers, body, args)
+        result, status = handle_quiz_request(headers, body, args, raw_body=raw_bytes)
         return JSONResponse(status_code=status, content=result)
 
     return web_app
@@ -580,7 +782,7 @@ def _run_stdlib_http_server(host: str, port: int) -> None:
             parsed = urlparse(self.path)
             qs = {k: v[0] for k, v in parse_qs(parsed.query).items() if v}
             headers = {k: v for k, v in self.headers.items()}
-            result, status = handle_quiz_request(headers, body, qs)
+            result, status = handle_quiz_request(headers, body, qs, raw_body=raw)
             self._send_json(result, status)
 
         def log_message(self, format: str, *args: Any) -> None:

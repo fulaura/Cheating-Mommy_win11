@@ -103,6 +103,7 @@ def _commands_for_lang(lang: str, include_admin: bool = False) -> list[BotComman
         BotCommand("topup", i18n.t(lang, "cmd_topup")),
         BotCommand("promo", i18n.t(lang, "cmd_promo")),
         BotCommand("rotate", i18n.t(lang, "cmd_rotate")),
+        BotCommand("reset_device", i18n.t(lang, "cmd_reset_device")),
         BotCommand("support", i18n.t(lang, "cmd_support")),
         BotCommand("lang", i18n.t(lang, "cmd_lang")),
         BotCommand("cancel", i18n.t(lang, "cmd_cancel")),
@@ -180,6 +181,13 @@ async def _dashboard_payload(tg_user_id: int, tg_username: str, lang: str = "en"
     return text, kb.main_menu_keyboard(user_is_admin, eff_lang)
 
 
+def _format_device_status(device_id: str, lang: str = "en") -> str:
+    clean = str(device_id or "").strip()
+    if not clean:
+        return i18n.t(lang, "device_unbound")
+    return i18n.t(lang, "device_bound_fmt", prefix=esc(clean[:12]))
+
+
 async def _balance_payload(tg_user_id: int, lang: str = "en") -> tuple[str, Any]:
     summary = await asyncio.to_thread(db.get_user_summary, tg_user_id)
     if not summary:
@@ -191,12 +199,14 @@ async def _balance_payload(tg_user_id: int, lang: str = "en") -> tuple[str, Any]
         if summary["is_unlimited"]
         else f"<code>{i18n.t(eff_lang, 'inactive')}</code>"
     )
+    device_text = f"<code>{_format_device_status(summary.get('device_id', ''), eff_lang)}</code>"
     text = i18n.t(
         eff_lang,
         "balance_view",
         status=status,
         balance=summary["balance"],
         unl_text=unl_text,
+        device_text=device_text,
         access_key=esc(summary["access_key"]),
     )
     return text, kb.balance_key_keyboard(summary["access_key"], eff_lang)
@@ -455,6 +465,7 @@ def _user_card_text(summary: dict[str, Any], lang: str = "en") -> str:
         if summary["is_unlimited"]
         else f"<code>{i18n.t(lang, 'inactive')}</code>"
     )
+    dev_status = _format_device_status(summary.get("device_id", ""), lang)
     return (
         "👤 <b>User Details</b>\n\n"
         f"<b>Telegram ID:</b> <code>{esc(summary['tg_user_id'])}</code>\n"
@@ -463,6 +474,7 @@ def _user_card_text(summary: dict[str, Any], lang: str = "en") -> str:
         f"<b>Status:</b> {status}\n"
         f"<b>Balance:</b> <code>{summary['balance']}</code>\n"
         f"<b>Unlimited:</b> {unl}\n"
+        f"<b>Device:</b> <code>{dev_status}</code>\n"
         f"<b>Access Key:</b> <code>{esc(summary['access_key'])}</code>"
     )
 
@@ -574,6 +586,19 @@ async def cmd_rotate(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
         await _reply_or_edit(update, i18n.t(lang, "start_first"), kb.back_home_keyboard(lang))
         return
     await _reply_or_edit(update, i18n.t(lang, "rotate_ask"), kb.rotate_confirm_keyboard(lang))
+
+
+async def cmd_reset_device(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    user = update.effective_user
+    if not user:
+        return
+    await asyncio.to_thread(db.clear_session, user.id)
+    lang = await _get_lang(update)
+    summary = await asyncio.to_thread(db.get_user_summary, user.id)
+    if not summary:
+        await _reply_or_edit(update, i18n.t(lang, "start_first"), kb.back_home_keyboard(lang))
+        return
+    await _reply_or_edit(update, i18n.t(lang, "reset_device_confirm"), kb.device_reset_confirm_keyboard(lang))
 
 
 async def cmd_topup(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -1036,6 +1061,23 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
             await _reply_or_edit(update, f"❌ {esc(i18n.err_text(lang, exc))}", kb.back_home_keyboard(lang))
         return
 
+    # Device unbind / reset
+    if data == "dev_reset:ask":
+        await _reply_or_edit(update, i18n.t(lang, "reset_device_confirm"), kb.device_reset_confirm_keyboard(lang))
+        return
+
+    if data == "dev_reset:confirm":
+        try:
+            await asyncio.to_thread(db.reset_user_device, uid, admin_override=False)
+            await _reply_or_edit(
+                update,
+                i18n.t(lang, "reset_device_done"),
+                kb.back_home_keyboard(lang),
+            )
+        except db.BotDbError as exc:
+            await _reply_or_edit(update, f"❌ {esc(i18n.err_text(lang, exc))}", kb.back_home_keyboard(lang))
+        return
+
     # Plans
     if data.startswith("plan:ask:"):
         plan_key = data.split(":", 2)[2]
@@ -1370,6 +1412,15 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
                 await _reply_or_edit(
                     update,
                     _user_card_text(summary, lang),
+                    kb.admin_user_actions_keyboard(target_uid, summary["enabled"], lang),
+                )
+        elif action == "dev":
+            await asyncio.to_thread(db.reset_user_device, target_uid, admin_override=True)
+            summary = await asyncio.to_thread(db.get_user_summary, target_uid)
+            if summary:
+                await _reply_or_edit(
+                    update,
+                    f"{i18n.t(lang, 'adm_device_reset_done')}\n\n{_user_card_text(summary, lang)}",
                     kb.admin_user_actions_keyboard(target_uid, summary["enabled"], lang),
                 )
 
@@ -1803,6 +1854,7 @@ def build_application() -> Application:
     app.add_handler(CommandHandler("plans", cmd_plans))
     app.add_handler(CommandHandler("price", cmd_plans))
     app.add_handler(CommandHandler("rotate", cmd_rotate))
+    app.add_handler(CommandHandler("reset_device", cmd_reset_device))
     app.add_handler(CommandHandler("topup", cmd_topup))
     app.add_handler(CommandHandler("promo", cmd_promo))
     app.add_handler(CommandHandler("support", cmd_support))

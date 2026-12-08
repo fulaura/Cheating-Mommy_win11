@@ -4,6 +4,7 @@ import ctypes
 import ctypes.wintypes
 import json
 import os
+import socket
 import subprocess
 import sys
 import threading
@@ -32,6 +33,8 @@ class LauncherApi:
         self.is_maximized = False
         self._normal_bounds: tuple[int, int, int, int] | None = None
         self._processes: dict[str, subprocess.Popen] = {}
+        self._elevated_handles: dict[str, int] = {}
+        self._preferences: dict[str, Any] = self._load_preferences()
 
     def set_window(self, window):
         self._window = window
@@ -275,8 +278,9 @@ class LauncherApi:
             except Exception as e:
                 print(f"[Launcher] Error updating capture affinity: {e}")
 
-        # Persist settings
-        self.save_settings(settings)
+        # Persist preferences
+        self._preferences = dict(settings)
+        self.save_preferences(settings)
         return {"success": True}
 
     def start_drag(self) -> bool:
@@ -292,7 +296,124 @@ class LauncherApi:
     # =========================================================================
     # Application Launching & Process Management
     # =========================================================================
-    def launch_app(self, app_id: str) -> dict[str, Any]:
+    @staticmethod
+    def _resolve_launch_command(
+        app_id: str,
+        *,
+        base_dir: str,
+        app_name: str,
+        is_frozen: bool,
+    ) -> tuple[list[str], int]:
+        """Resolves executable/script command and creationflags for an app_id."""
+        dist_dir = os.path.join(base_dir, "dist")
+        specs = {
+            "cheating-mommy": (
+                os.path.join(dist_dir, f"{app_name}.exe"),
+                os.path.join(base_dir, f"{app_name}.exe"),
+                os.path.join(base_dir, "main.py"),
+                True,
+                subprocess.DETACHED_PROCESS if os.name == "nt" else 0,
+            ),
+            "cheating-mommy-console": (
+                os.path.join(dist_dir, f"{app_name}_console.exe"),
+                os.path.join(base_dir, f"{app_name}_console.exe"),
+                os.path.join(base_dir, "main.py"),
+                False,
+                subprocess.CREATE_NEW_CONSOLE,
+            ),
+            "mommy-tool": (
+                os.path.join(dist_dir, "Mommy Tool.exe"),
+                os.path.join(base_dir, "Mommy Tool.exe"),
+                os.path.join(base_dir, "mommy_tool.py"),
+                False,
+                subprocess.CREATE_NEW_CONSOLE,
+            ),
+        }
+        spec = specs.get(app_id)
+        if not spec:
+            return [], 0
+
+        exe_dist, exe_base, script_path, prefer_pythonw, flags = spec
+
+        def _script_cmd() -> list[str]:
+            if not os.path.isfile(script_path):
+                return []
+            py_bin = sys.executable
+            if prefer_pythonw:
+                pyw = os.path.join(os.path.dirname(py_bin), "pythonw.exe")
+                if os.path.isfile(pyw):
+                    py_bin = pyw
+            return [py_bin, script_path]
+
+        def _exe_cmd() -> list[str]:
+            if os.path.isfile(exe_dist):
+                return [exe_dist]
+            if os.path.isfile(exe_base):
+                return [exe_base]
+            return []
+
+        cmd = (_exe_cmd() or _script_cmd()) if is_frozen else (_script_cmd() or _exe_cmd())
+        return cmd, flags
+
+    @staticmethod
+    def _is_user_admin() -> bool:
+        if os.name != "nt":
+            return False
+        try:
+            return bool(ctypes.windll.shell32.IsUserAnAdmin())
+        except Exception:
+            return False
+
+    class _SHELLEXECUTEINFOW(ctypes.Structure):
+        _fields_ = [
+            ("cbSize", ctypes.wintypes.DWORD),
+            ("fMask", ctypes.wintypes.ULONG),
+            ("hwnd", ctypes.wintypes.HWND),
+            ("lpVerb", ctypes.wintypes.LPCWSTR),
+            ("lpFile", ctypes.wintypes.LPCWSTR),
+            ("lpParameters", ctypes.wintypes.LPCWSTR),
+            ("lpDirectory", ctypes.wintypes.LPCWSTR),
+            ("nShow", ctypes.c_int),
+            ("hInstApp", ctypes.wintypes.HINSTANCE),
+            ("lpIDList", ctypes.c_void_p),
+            ("lpClass", ctypes.wintypes.LPCWSTR),
+            ("hkeyClass", ctypes.wintypes.HKEY),
+            ("dwHotKey", ctypes.wintypes.DWORD),
+            ("hMonitor", ctypes.wintypes.HANDLE),
+            ("hProcess", ctypes.wintypes.HANDLE),
+        ]
+
+    @classmethod
+    def _launch_elevated_windows(cls, cmd: list[str], cwd: str) -> tuple[bool, int | None, str]:
+        """Launches a command elevated via Win32 ShellExecuteExW ('runas')."""
+        SEE_MASK_NOCLOSEPROCESS = 0x00000040
+        SW_SHOWNORMAL = 1
+        ERROR_CANCELLED = 1223
+
+        sei = cls._SHELLEXECUTEINFOW()
+        sei.cbSize = ctypes.sizeof(cls._SHELLEXECUTEINFOW)
+        sei.fMask = SEE_MASK_NOCLOSEPROCESS
+        sei.hwnd = None
+        sei.lpVerb = "runas"
+        sei.lpFile = cmd[0]
+        sei.lpParameters = subprocess.list2cmdline(cmd[1:]) if len(cmd) > 1 else None
+        sei.lpDirectory = cwd
+        sei.nShow = SW_SHOWNORMAL
+
+        shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+        shell32.ShellExecuteExW.argtypes = [ctypes.POINTER(cls._SHELLEXECUTEINFOW)]
+        shell32.ShellExecuteExW.restype = ctypes.wintypes.BOOL
+
+        if not shell32.ShellExecuteExW(ctypes.byref(sei)):
+            err = ctypes.get_last_error()
+            if err == ERROR_CANCELLED:
+                return False, None, "Administrator launch was cancelled."
+            return False, None, f"Elevation failed (WinError {err})"
+
+        handle = int(sei.hProcess) if sei.hProcess else None
+        return True, handle, ""
+
+    def launch_app(self, app_id: str, run_as_admin: bool | None = None) -> dict[str, Any]:
         """
         Launches one of the 3 applications:
           - 'cheating-mommy'        -> GUI overlay
@@ -300,63 +421,37 @@ class LauncherApi:
           - 'mommy-tool'            -> Standalone ESP32 device server
         """
         base_dir = get_base_dir()
-        dist_dir = os.path.join(base_dir, "dist")
         app_name, _ = load_app_metadata()
-
-        cmd = []
-        creationflags = 0
-
-        if app_id == "cheating-mommy":
-            exe_dist = os.path.join(dist_dir, f"{app_name}.exe")
-            exe_base = os.path.join(base_dir, f"{app_name}.exe")
-            script_main = os.path.join(base_dir, "main.py")
-
-            if os.path.isfile(exe_dist):
-                cmd = [exe_dist]
-                creationflags = subprocess.DETACHED_PROCESS if os.name == "nt" else 0
-            elif os.path.isfile(exe_base):
-                cmd = [exe_base]
-                creationflags = subprocess.DETACHED_PROCESS if os.name == "nt" else 0
-            elif os.path.isfile(script_main):
-                py_bin = sys.executable
-                pyw = os.path.join(os.path.dirname(py_bin), "pythonw.exe")
-                if os.path.isfile(pyw):
-                    py_bin = pyw
-                cmd = [py_bin, script_main]
-                creationflags = subprocess.DETACHED_PROCESS if os.name == "nt" else 0
-
-        elif app_id == "cheating-mommy-console":
-            exe_dist = os.path.join(dist_dir, f"{app_name}_console.exe")
-            exe_base = os.path.join(base_dir, f"{app_name}_console.exe")
-            script_main = os.path.join(base_dir, "main.py")
-
-            if os.path.isfile(exe_dist):
-                cmd = [exe_dist]
-                creationflags = subprocess.CREATE_NEW_CONSOLE
-            elif os.path.isfile(exe_base):
-                cmd = [exe_base]
-                creationflags = subprocess.CREATE_NEW_CONSOLE
-            elif os.path.isfile(script_main):
-                cmd = [sys.executable, script_main]
-                creationflags = subprocess.CREATE_NEW_CONSOLE
-
-        elif app_id == "mommy-tool":
-            exe_dist = os.path.join(dist_dir, "Mommy Tool.exe")
-            exe_base = os.path.join(base_dir, "Mommy Tool.exe")
-            script_mommy = os.path.join(base_dir, "mommy_tool.py")
-
-            if os.path.isfile(exe_dist):
-                cmd = [exe_dist]
-                creationflags = subprocess.CREATE_NEW_CONSOLE
-            elif os.path.isfile(exe_base):
-                cmd = [exe_base]
-                creationflags = subprocess.CREATE_NEW_CONSOLE
-            elif os.path.isfile(script_mommy):
-                cmd = [sys.executable, script_mommy]
-                creationflags = subprocess.CREATE_NEW_CONSOLE
+        is_frozen = bool(getattr(sys, "frozen", False))
+        cmd, creationflags = self._resolve_launch_command(
+            app_id,
+            base_dir=base_dir,
+            app_name=app_name,
+            is_frozen=is_frozen,
+        )
 
         if not cmd:
             return {"success": False, "message": f"Could not find executable or script for '{app_id}'"}
+
+        use_admin = bool(self._preferences.get("runAsAdmin", False)) if run_as_admin is None else bool(run_as_admin)
+        if use_admin and os.name == "nt" and not self._is_user_admin():
+            ok, h_proc, err_msg = self._launch_elevated_windows(cmd, base_dir)
+            if not ok:
+                return {"success": False, "message": err_msg}
+            old_handle = self._elevated_handles.pop(app_id, None)
+            if old_handle:
+                try:
+                    ctypes.windll.kernel32.CloseHandle(ctypes.wintypes.HANDLE(old_handle))
+                except Exception:
+                    pass
+            if h_proc:
+                self._elevated_handles[app_id] = h_proc
+            return {
+                "success": True,
+                "app": app_id,
+                "elevated": True,
+                "message": f"Launched {app_id} as administrator",
+            }
 
         try:
             proc = subprocess.Popen(
@@ -385,6 +480,21 @@ class LauncherApi:
             else:
                 self._processes.pop(app_id, None)
 
+        # Check tracked elevated processes (Windows)
+        if os.name == "nt" and self._elevated_handles:
+            WAIT_TIMEOUT = 0x00000102
+            kernel32 = ctypes.windll.kernel32
+            for app_id, handle in list(self._elevated_handles.items()):
+                try:
+                    wait_res = kernel32.WaitForSingleObject(ctypes.wintypes.HANDLE(handle), 0)
+                    if wait_res == WAIT_TIMEOUT:
+                        status[app_id] = True
+                    else:
+                        kernel32.CloseHandle(ctypes.wintypes.HANDLE(handle))
+                        self._elevated_handles.pop(app_id, None)
+                except Exception:
+                    self._elevated_handles.pop(app_id, None)
+
         # Check system process list if on Windows
         if os.name == "nt":
             try:
@@ -409,20 +519,39 @@ class LauncherApi:
     # =========================================================================
     # Data Loading & Synchronization
     # =========================================================================
+    def _load_preferences(self) -> dict[str, Any]:
+        prefs: dict[str, Any] = {}
+        pref_file = os.path.join(get_base_dir(), "launcher_config.json")
+        if os.path.isfile(pref_file):
+            try:
+                with open(pref_file, "r", encoding="utf-8") as f:
+                    loaded = json.load(f)
+                    if isinstance(loaded, dict):
+                        prefs = loaded
+            except Exception:
+                pass
+        return prefs
+
     def load_all_data(self) -> dict[str, Any]:
         """Loads configuration, credentials, app metadata, and launcher preferences."""
         creds = load_credentials()
         cfg = load_config()
         _, version = load_app_metadata()
 
-        prefs = {}
-        pref_file = os.path.join(get_base_dir(), "launcher_config.json")
-        if os.path.isfile(pref_file):
-            try:
-                with open(pref_file, "r", encoding="utf-8") as f:
-                    prefs = json.load(f)
-            except Exception:
-                pass
+        prefs = self._load_preferences()
+        self._preferences = dict(prefs)
+
+        lan_ip = "127.0.0.1"
+        try:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            sock.settimeout(0.25)
+            sock.connect(("8.8.8.8", 80))
+            cand = str(sock.getsockname()[0] or "").strip()
+            if cand and not cand.startswith("127."):
+                lan_ip = cand
+            sock.close()
+        except Exception:
+            pass
 
         return {
             "config": cfg,
@@ -430,6 +559,7 @@ class LauncherApi:
             "preferences": prefs,
             "version": version or "2.0.0",
             "dev_key_hash": get_active_dev_key_hash(),
+            "lan_ip": lan_ip,
         }
 
     def save_config(self, data: dict[str, Any]) -> dict[str, Any]:
@@ -437,7 +567,7 @@ class LauncherApi:
         try:
             cfg = load_config()
 
-            for key in ["mouse", "ocr", "hotkeys", "ui", "hint", "context_window", "device"]:
+            for key in ["mouse", "ocr", "hotkeys", "ui", "hint", "context_window", "device", "external_triggers"]:
                 if key in data and isinstance(data[key], dict):
                     cfg.setdefault(key, {})
                     cfg[key].update(data[key])

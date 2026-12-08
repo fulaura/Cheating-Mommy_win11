@@ -1,8 +1,16 @@
-requests
-Pillow
-pynput
-pytesseract
-google-genai
-fastapi
-uvicorn
-Cython
+# Core Desktop, Launcher & Vision Runtime
+requests>=2.31.0
+pillow>=10.0.0
+pynput>=1.7.6
+pytesseract>=0.3.10
+google-genai>=1.0.0
+fastapi>=0.115.0
+uvicorn>=0.32.0
+pywebview>=5.0.0
+segno>=1.6.1
+websockets>=12.0
+
+# Protected Build & Packaging Toolchain (tools/build_protected.py)
+Cython>=3.0.0
+pyinstaller>=6.10.0
+setuptools>=70.0.0

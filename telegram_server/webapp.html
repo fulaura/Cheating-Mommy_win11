@@ -987,7 +987,7 @@
       background: transparent;
       color: var(--hint);
       font-family: var(--font-sans);
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 500;
       display: flex;
       flex-direction: column;
@@ -996,6 +996,31 @@
       padding: 4px 2px;
       cursor: pointer;
       transition: color 0.14s ease;
+    }
+
+    .nav-btn span {
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .nav-icon-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .nav-online-dot {
+      position: absolute;
+      top: -1px;
+      right: -4px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #27a644;
+      box-shadow: 0 0 0 2px var(--bg);
     }
 
     .nav-btn svg {
@@ -1010,6 +1035,25 @@
 
     .nav-btn.active svg {
       color: var(--brand);
+    }
+
+    .remote-btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .remote-btn {
+      padding: 15px 12px;
+      font-size: 14px;
+      font-weight: 600;
+      min-height: 52px;
+      text-align: center;
+      line-height: 1.25;
+    }
+
+    .remote-btn.full {
+      grid-column: 1 / -1;
     }
 
     .toast {
@@ -1177,12 +1221,18 @@
           if (typeof tg.onEvent === "function") {
             tg.onEvent("themeChanged", syncTelegramTheme);
           }
+          if (tg.BackButton && typeof tg.BackButton.onClick === "function") {
+            tg.BackButton.onClick(() => {
+              if (appState.tab === "remote") switchTab("settings");
+            });
+          }
         } catch (_) {}
       }
       syncTelegramTheme();
 
       const ICONS = {
         home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+        remote: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>',
         plans: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 10-12h-7z"/></svg>',
         topup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20"/></svg>',
         settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
@@ -1203,6 +1253,7 @@
         en: {
           brand: "Cheating Mommy",
           nav_home: "Overview",
+          nav_remote: "Remote",
           nav_plans: "Plans",
           nav_topup: "Top Up",
           nav_settings: "Settings",
@@ -1254,10 +1305,30 @@
           rotate_sub: "Issues a new key immediately",
           rotate_confirm_title: "Rotate Access Key?",
           rotate_confirm_body: "Your current key will stop working immediately and must be updated in the launcher.",
-          reset_pc: "Reset PC Binding",
-          reset_pc_sub: "Allow sign-in from another computer",
-          reset_confirm_title: "Reset PC Binding?",
-          reset_confirm_body: "Your next launcher sign-in will bind your key to that computer.",
+          reset_pc: "Send Reset Request",
+          reset_pc_sub: "Request admin approval to unbind PC",
+          reset_confirm_title: "Request Bound PC Reset?",
+          reset_confirm_body: "This sends a PC unbind request to an admin for approval. Once approved, your key will lock to the next computer.",
+          remote_section: "PC Remote Control",
+          remote_online: "PC Online",
+          remote_offline: "PC Offline",
+          remote_active_count: "{n} active",
+          remote_offline_title: "PC is not connected",
+          remote_offline_hint: "Enable Server trigger on any action in Launcher → Bindings, then start Cheating Mommy on your PC.",
+          remote_no_actions_hint: "PC is connected, but no actions are assigned to Server trigger.",
+          remote_check: "Check Connection",
+          remote_footer: "Buttons are generated dynamically from actions assigned to Server trigger on your PC.",
+          remote_triggered: "Triggered",
+          back_to_settings: "Back to Settings",
+          remote_row_sub: "Trigger PC actions remotely",
+          act_answer_key: "Find & Click Answer",
+          act_copy_key: "Copy Answer",
+          act_info_key: "Log Answer",
+          act_context_key: "Context Window",
+          act_window_visibility: "Toggle Window",
+          act_toggle_commands: "Toggle Commands",
+          pending_resets: "Pending PC Resets",
+          no_pending_resets: "No pending PC reset requests.",
           prefs_section: "Preferences",
           language: "Language",
           admin_stats: "System Overview",
@@ -1311,6 +1382,7 @@
         ru: {
           brand: "Cheating Mommy",
           nav_home: "Обзор",
+          nav_remote: "Пульт",
           nav_plans: "Тарифы",
           nav_topup: "Баланс",
           nav_settings: "Настройки",
@@ -1362,10 +1434,30 @@
           rotate_sub: "Сразу выпускает новый ключ",
           rotate_confirm_title: "Сменить ключ доступа?",
           rotate_confirm_body: "Старый ключ сразу перестанет работать, его нужно будет обновить в лаунчере.",
-          reset_pc: "Сбросить привязку ПК",
-          reset_pc_sub: "Разрешить вход с другого компьютера",
-          reset_confirm_title: "Сбросить привязку ПК?",
-          reset_confirm_body: "Ключ привяжется к следующему компьютеру при входе.",
+          reset_pc: "Запросить сброс ПК",
+          reset_pc_sub: "Отправить заявку админу на отвязку ПК",
+          reset_confirm_title: "Запросить сброс привязки ПК?",
+          reset_confirm_body: "Заявка будет отправлена администратору на проверку. После одобрения ключ привяжется к следующему компьютеру.",
+          remote_section: "Удалённое управление ПК",
+          remote_online: "ПК в сети",
+          remote_offline: "ПК не в сети",
+          remote_active_count: "Активно: {n}",
+          remote_offline_title: "ПК не подключён",
+          remote_offline_hint: "Включите триггер Server на нужном действии в Лаунчер → Привязки и запустите Cheating Mommy на ПК.",
+          remote_no_actions_hint: "ПК подключён, но ни одно действие не назначено на триггер Server.",
+          remote_check: "Проверить связь",
+          remote_footer: "Кнопки создаются автоматически из действий, назначенных на Server-триггер на ПК.",
+          remote_triggered: "Отправлено",
+          back_to_settings: "Назад в настройки",
+          remote_row_sub: "Удалённый запуск действий на ПК",
+          act_answer_key: "Найти и нажать ответ",
+          act_copy_key: "Скопировать ответ",
+          act_info_key: "Вывести в лог",
+          act_context_key: "Окно контекста",
+          act_window_visibility: "Показать / скрыть окно",
+          act_toggle_commands: "Вкл / выкл команды",
+          pending_resets: "Запросы на сброс ПК",
+          no_pending_resets: "Нет активных запросов на сброс ПК.",
           prefs_section: "Параметры",
           language: "Язык",
           admin_stats: "Сводка системы",
@@ -1418,7 +1510,7 @@
         }
       };
 
-      const VALID_TABS = new Set(["home", "plans", "topup", "settings", "admin"]);
+      const VALID_TABS = new Set(["home", "remote", "plans", "topup", "settings", "admin"]);
 
       function resolveInitialTab() {
         const params = new URLSearchParams(window.location.search);
@@ -1451,6 +1543,7 @@
       const toastEl = document.getElementById("toast");
 
       let toastTimer = null;
+      let remotePollTimer = null;
 
       function tr(key) {
         const lang = appState.data && appState.data.summary && appState.data.summary.lang === "ru" ? "ru" : "en";
@@ -1583,17 +1676,65 @@
         if (appState.data && appState.data.is_admin) {
           tabs.push({ id: "admin", label: tr("nav_admin"), icon: ICONS.admin });
         }
-        if (!tabs.some((t) => t.id === appState.tab)) {
+        if (!tabs.some((t) => t.id === appState.tab) && appState.tab !== "remote") {
           appState.tab = "home";
         }
+        const activeNavId = appState.tab === "remote" ? "settings" : appState.tab;
         navEl.innerHTML = tabs.map((t) =>
-          `<button class="nav-btn ${t.id === appState.tab ? "active" : ""}" type="button" data-tab="${t.id}">` +
-          `${t.icon}<span>${esc(t.label)}</span></button>`
+          `<button class="nav-btn ${t.id === activeNavId ? "active" : ""}" type="button" data-tab="${t.id}">` +
+          `<span class="nav-icon-wrap">${t.icon}</span>` +
+          `<span>${esc(t.label)}</span></button>`
         ).join("");
         navEl.classList.remove("hidden");
         navEl.querySelectorAll("[data-tab]").forEach((btn) => {
           btn.onclick = () => switchTab(btn.getAttribute("data-tab"));
         });
+      }
+
+      async function refreshRemoteStatus(silent) {
+        if (!appState.data) return;
+        try {
+          const out = await api("/api/app/remote/status");
+          const nextRemote = {
+            online: Boolean(out && out.online),
+            actions: Array.isArray(out && out.actions) ? out.actions : [],
+            connected_at: out ? out.connected_at : null
+          };
+          const prevRemote = appState.data.remote || {};
+          const changed = Boolean(prevRemote.online) !== nextRemote.online ||
+            JSON.stringify(prevRemote.actions || []) !== JSON.stringify(nextRemote.actions);
+          appState.data.remote = nextRemote;
+          if (!silent) {
+            showToast(nextRemote.online ? tr("remote_online") : tr("remote_offline"));
+            render();
+          } else if (changed) {
+            render();
+          }
+        } catch (err) {
+          if (!silent) throw err;
+        }
+      }
+
+      function syncRemotePolling() {
+        if (remotePollTimer) {
+          clearInterval(remotePollTimer);
+          remotePollTimer = null;
+        }
+        if (appState.tab === "remote" && appState.data && appState.data.summary) {
+          remotePollTimer = setInterval(() => {
+            if (!appState.busy && appState.tab === "remote") {
+              refreshRemoteStatus(true);
+            }
+          }, 4000);
+        }
+      }
+
+      function syncBackButton() {
+        try {
+          if (!tg || !tg.BackButton) return;
+          if (appState.tab === "remote") tg.BackButton.show();
+          else tg.BackButton.hide();
+        } catch (_) {}
       }
 
       async function switchTab(tab) {
@@ -1602,7 +1743,12 @@
         appState.tab = tab;
         haptic("light");
         render();
+        syncRemotePolling();
+        syncBackButton();
         window.scrollTo(0, 0);
+        if (tab === "remote" && appState.data && appState.data.summary) {
+          refreshRemoteStatus(true);
+        }
         if (tab === "admin" && appState.data && appState.data.is_admin && !appState.admin) {
           await loadAdmin();
         }
@@ -1613,6 +1759,7 @@
         if (!summary) return;
         const tabTitles = {
           home: tr("brand"),
+          remote: tr("nav_remote"),
           plans: tr("nav_plans"),
           topup: tr("nav_topup"),
           settings: tr("nav_settings"),
@@ -1621,6 +1768,56 @@
         titleEl.textContent = tabTitles[appState.tab] || tr("brand");
         const handle = summary.tg_username ? "@" + summary.tg_username : "ID " + summary.tg_user_id;
         subEl.textContent = handle;
+      }
+
+      function renderRemote() {
+        const remote = (appState.data && appState.data.remote) || {};
+        const remoteActions = Array.isArray(remote.actions) ? remote.actions : [];
+        const online = Boolean(remote.online);
+
+        const statusBadge = online
+          ? `<span class="badge badge-ok"><span class="badge-dot"></span>${esc(tr("remote_online"))}</span>`
+          : `<span class="badge badge-warn"><span class="badge-dot"></span>${esc(tr("remote_offline"))}</span>`;
+
+        const statusMeta = online
+          ? `<span class="key-panel-label">${esc(tr("remote_active_count").replace("{n}", String(remoteActions.length)))}</span>`
+          : `<button class="btn btn-neutral btn-sm" id="remoteCheckBtn" type="button">${esc(tr("remote_check"))}</button>`;
+
+        let bodyHtml = "";
+        if (online && remoteActions.length > 0) {
+          bodyHtml = `
+            <div class="remote-btn-grid">
+              ${remoteActions.map((act) => {
+                const lbl = tr("act_" + act) || act;
+                const isPrimary = act === "answer_key";
+                const isFull = isPrimary || remoteActions.length === 1;
+                return `<button class="btn ${isPrimary ? "btn-primary" : "btn-secondary"} remote-btn ${isFull ? "full" : ""}" type="button" data-remote-trigger="${esc(act)}">${esc(lbl)}</button>`;
+              }).join("")}
+            </div>
+          `;
+        } else if (online) {
+          bodyHtml = `<div class="empty">${esc(tr("remote_no_actions_hint"))}</div>`;
+        } else {
+          bodyHtml = `
+            <div class="field-stack">
+              <div class="row-title">${esc(tr("remote_offline_title"))}</div>
+              <div class="row-sub" style="white-space:normal;line-height:1.5;">${esc(tr("remote_offline_hint"))}</div>
+            </div>
+          `;
+        }
+
+        return `
+          <button class="btn btn-neutral btn-sm" type="button" data-go="settings" style="margin-bottom:10px;">← ${esc(tr("back_to_settings"))}</button>
+          <div class="section-label">${esc(tr("remote_section"))}</div>
+          <div class="group">
+            <div class="block" style="display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--border);">
+              ${statusBadge}
+              ${statusMeta}
+            </div>
+            <div class="block">${bodyHtml}</div>
+          </div>
+          <div class="section-footer">${esc(tr("remote_footer"))}</div>
+        `;
       }
 
       function renderHome(s, prices) {
@@ -1849,6 +2046,8 @@
         const statusBadge = s.enabled
           ? `<span class="badge badge-ok"><span class="badge-dot"></span>${esc(tr("active"))}</span>`
           : `<span class="badge badge-warn"><span class="badge-dot"></span>${esc(tr("disabled"))}</span>`;
+        const remote = (appState.data && appState.data.remote) || {};
+        const remoteOnline = Boolean(remote.online);
 
         return `
           <div class="section-label">${esc(tr("key_section"))}</div>
@@ -1908,6 +2107,21 @@
           </div>
           <div class="section-footer">${esc(tr("key_footer"))}</div>
 
+          <div class="section-label">${esc(tr("remote_section"))}</div>
+          <div class="group">
+            <div class="row clickable" data-go="remote">
+              <div class="row-main">
+                <div class="row-icon">${ICONS.remote}</div>
+                <div class="row-text">
+                  <div class="row-title">${esc(tr("nav_remote"))}</div>
+                  <div class="row-sub">${esc(tr("remote_row_sub"))}</div>
+                </div>
+              </div>
+              <span class="badge ${remoteOnline ? "badge-ok" : "badge-warn"}"><span class="badge-dot"></span>${esc(remoteOnline ? tr("remote_online") : tr("remote_offline"))}</span>
+              ${ICONS.chevron}
+            </div>
+          </div>
+
           <div class="section-label">${esc(tr("prefs_section"))}</div>
           <div class="group">
             <div class="block field-stack">
@@ -1928,6 +2142,7 @@
         }
         const st = a.stats || {};
         const pending = a.pending_topups || [];
+        const pendingResets = a.pending_device_resets || [];
         const prices = a.prices || {};
         const order = a.plan_order || [];
         const starsCfg = a.stars_config || {};
@@ -1963,6 +2178,22 @@
               </div>
             `).join("")
           : `<div class="empty">${esc(tr("no_pending"))}</div>`;
+
+        const resetsHtml = pendingResets.length
+          ? pendingResets.map((req) => `
+              <div class="block field-stack">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <strong>${esc(req.id)}</strong>
+                  <span class="badge badge-neutral">${esc(req.tg_username ? "@" + req.tg_username : req.tg_user_id)}</span>
+                </div>
+                ${req.device_id ? `<div class="row-sub mono" style="white-space:normal;word-break:break-all;">${esc(req.device_id)}</div>` : ""}
+                <div class="hero-actions" style="margin-top:4px;">
+                  <button class="btn btn-primary btn-sm" type="button" data-reset-resolve="${esc(req.id)}" data-approve="1">${esc(tr("approve"))}</button>
+                  <button class="btn btn-danger btn-sm" type="button" data-reset-resolve="${esc(req.id)}" data-approve="0">${esc(tr("reject"))}</button>
+                </div>
+              </div>
+            `).join("")
+          : `<div class="empty">${esc(tr("no_pending_resets"))}</div>`;
 
         const planRows = order.filter((k) => k !== "per request").map((k) => `
           <div class="row">
@@ -2061,6 +2292,9 @@
           <div class="section-label">${esc(tr("pending_topups"))}</div>
           <div class="group">${pendingHtml}</div>
 
+          <div class="section-label">${esc(tr("pending_resets"))}</div>
+          <div class="group">${resetsHtml}</div>
+
           <div class="section-label">${esc(tr("recent_stars"))}</div>
           <div class="group">${recentStarsHtml}</div>
 
@@ -2082,6 +2316,25 @@
         contentEl.querySelectorAll("[data-go]").forEach((el) => {
           el.onclick = () => switchTab(el.getAttribute("data-go"));
         });
+
+        contentEl.querySelectorAll("[data-remote-trigger]").forEach((btn) => {
+          btn.onclick = async () => {
+            const action = btn.getAttribute("data-remote-trigger");
+            await runAction(async () => {
+              const out = await api("/api/app/remote/trigger", { method: "POST", body: { action } });
+              if (out && out.ok === false) {
+                refreshRemoteStatus(true);
+                throw new Error(out.message || "Trigger failed");
+              }
+              showToast((out && out.message) || tr("remote_triggered"));
+            });
+          };
+        });
+
+        const remoteCheckBtn = document.getElementById("remoteCheckBtn");
+        if (remoteCheckBtn) {
+          remoteCheckBtn.onclick = () => runAction(() => refreshRemoteStatus(false));
+        }
 
         const redeemBtn = document.getElementById("redeemBtn");
         if (redeemBtn) {
@@ -2339,6 +2592,18 @@
           };
         });
 
+        contentEl.querySelectorAll("[data-reset-resolve]").forEach((btn) => {
+          btn.onclick = async () => {
+            const req_id = btn.getAttribute("data-reset-resolve");
+            const approve = btn.getAttribute("data-approve") === "1";
+            await runAction(async () => {
+              const out = await api("/api/app/admin/device_reset/resolve", { method: "POST", body: { req_id, approve } });
+              if (out.overview) appState.admin = out.overview;
+              showToast(out.message);
+            });
+          };
+        });
+
         contentEl.querySelectorAll("[data-del-plan]").forEach((btn) => {
           btn.onclick = async () => {
             const plan_key = btn.getAttribute("data-del-plan");
@@ -2511,6 +2776,7 @@
         const order = appState.data.plan_order || [];
         let html = "";
         if (appState.tab === "home") html = renderHome(s, prices);
+        else if (appState.tab === "remote") html = renderRemote();
         else if (appState.tab === "plans") html = renderPlans(s, prices, order);
         else if (appState.tab === "topup") html = renderTopup(appState.data.payment_instructions);
         else if (appState.tab === "settings") html = renderSettings(s);
@@ -2523,6 +2789,8 @@
         try {
           appState.admin = await api("/api/app/admin/overview");
           render();
+          syncRemotePolling();
+          syncBackButton();
         } catch (err) {
           showToast(err.message);
         }
@@ -2536,6 +2804,8 @@
             appState.admin = await api("/api/app/admin/overview");
           }
           render();
+          syncRemotePolling();
+          syncBackButton();
         } catch (err) {
           subEl.textContent = "Telegram";
           contentEl.innerHTML = `<div class="group"><div class="empty">${esc(tg && tg.initData ? err.message : tr("open_in_tg"))}</div></div>`;

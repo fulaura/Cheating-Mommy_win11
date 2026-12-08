@@ -10,6 +10,7 @@ from core.config import normalize_crop_bbox, resolve_int_range, resolve_range
 from core.context import AppContext
 from core.logger import PerfTimer, is_debug_enabled
 from core.security import enforce_runtime_security
+from input.external_triggers import ExternalTriggerManager
 from input.listener import start_global_listener
 from server.engine import solve_quiz, warmup_ai_connection
 from server.prompts import DEFAULT_CP_PROMPT
@@ -221,7 +222,14 @@ def main() -> int:
     print(f"Config path: {CONFIG_PATH}")
     print(f"Credentials path: {get_credentials_path()}")
 
+    ext_triggers: ExternalTriggerManager | None = None
+
     def _do_exit() -> None:
+        try:
+            if ext_triggers:
+                ext_triggers.stop()
+        except Exception:
+            pass
         try:
             if listener:
                 listener.stop()
@@ -291,6 +299,25 @@ def main() -> int:
         commands_enabled_getter=lambda: ctx.commands_enabled,
         debug=args.debug,
     )
+
+    action_handlers = {
+        "toggle_commands": lambda: (
+            ctx.toggle_commands(),
+            ctx.log(f"commands {'enabled' if ctx.commands_enabled else 'disabled'}") if action_log else None,
+        ),
+        "window_visibility": ctx.toggle_window,
+        "answer_key": lambda: _trigger_action("remote:answer", lambda: action_find_answer(ctx)),
+        "copy_key": lambda: _trigger_action("remote:copy", lambda: action_ans_cp(ctx)),
+        "info_key": lambda: _trigger_action("remote:info", lambda: action_ai_log_only(ctx)),
+        "context_key": lambda: ui.root.after(0, lambda: _handle_context("remote:context")),
+    }
+    ext_triggers = ExternalTriggerManager(
+        ctx=ctx,
+        ui_root=ui.root,
+        action_handlers=action_handlers,
+        commands_enabled_getter=lambda: ctx.commands_enabled,
+    )
+    ext_triggers.start()
 
     try:
         ui.mainloop()

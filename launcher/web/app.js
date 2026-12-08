@@ -25,6 +25,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const settingsState = {
     loadingMenu: true,
     closeLauncherOnRun: false,
+    runAsAdmin: false,
     hideCapture: false,
     hideTray: false,
   };
@@ -34,6 +35,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const saved = JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) || '{}');
       if (typeof saved.loadingMenu === 'boolean') settingsState.loadingMenu = saved.loadingMenu;
       if (typeof saved.closeLauncherOnRun === 'boolean') settingsState.closeLauncherOnRun = saved.closeLauncherOnRun;
+      if (typeof saved.runAsAdmin === 'boolean') settingsState.runAsAdmin = saved.runAsAdmin;
       if (typeof saved.hideCapture === 'boolean') settingsState.hideCapture = saved.hideCapture;
       if (typeof saved.hideTray === 'boolean') settingsState.hideTray = saved.hideTray;
     } catch (_) {}
@@ -428,22 +430,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (isActive) {
       if (window.pywebview && window.pywebview.api && appId) {
-        window.pywebview.api.launch_app(appId).then((res) => {
+        window.pywebview.api.launch_app(appId, Boolean(settingsState.runAsAdmin)).then((res) => {
           if (!res || !res.success) {
             console.warn('Launch warning:', res);
+            card.classList.remove('active');
+            if (statusEl) statusEl.textContent = getIdleStatusLabel(card, statusEl);
+            return;
           }
-        }).catch((err) => console.error('Launch failed:', err));
-      }
-
-      if (settingsState.closeLauncherOnRun) {
-        if (window.pywebview && window.pywebview.api) {
-          window.pywebview.api.minimize_window();
-        } else {
-          document.body.classList.add('minimized');
-          setTimeout(() => {
-            document.body.classList.remove('minimized');
-          }, 900);
-        }
+          if (settingsState.closeLauncherOnRun) {
+            window.pywebview.api.minimize_window();
+          }
+        }).catch((err) => {
+          console.error('Launch failed:', err);
+          card.classList.remove('active');
+          if (statusEl) statusEl.textContent = getIdleStatusLabel(card, statusEl);
+        });
+      } else if (settingsState.closeLauncherOnRun) {
+        document.body.classList.add('minimized');
+        setTimeout(() => {
+          document.body.classList.remove('minimized');
+        }, 900);
       }
     }
   }
@@ -622,6 +628,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 6a. Settings Page: Launcher Controls & Tri-State Invisible Mode
   const chkCloseOnRun = document.getElementById('chkCloseOnRun');
+  const chkRunAsAdmin = document.getElementById('chkRunAsAdmin');
   const chkInvisibleMaster = document.getElementById('chkInvisibleMaster');
   const chkHideCapture = document.getElementById('chkHideCapture');
   const chkHideTray = document.getElementById('chkHideTray');
@@ -657,6 +664,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     if (chkCloseOnRun) chkCloseOnRun.checked = settingsState.closeLauncherOnRun;
+    if (chkRunAsAdmin) chkRunAsAdmin.checked = Boolean(settingsState.runAsAdmin);
     if (chkHideCapture) chkHideCapture.checked = settingsState.hideCapture;
     if (chkHideTray) chkHideTray.checked = settingsState.hideTray;
     updateInvisibleMasterUI();
@@ -666,6 +674,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     chkCloseOnRun?.addEventListener('change', () => {
       settingsState.closeLauncherOnRun = chkCloseOnRun.checked;
+      saveSettings();
+    });
+
+    chkRunAsAdmin?.addEventListener('change', () => {
+      settingsState.runAsAdmin = chkRunAsAdmin.checked;
       saveSettings();
     });
 
@@ -836,8 +849,11 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // --- 2. Bindings State (hotkeys) ---
+  // --- 2. Bindings State (hotkeys & external_triggers) ---
   const BINDINGS_STORAGE_KEY = 'cm_bindings_config_v1';
+  const EXT_TRIGGERS_STORAGE_KEY = 'cm_external_triggers_v1';
+  const ACTION_KEYS_LIST = ['toggle_commands', 'window_visibility', 'answer_key', 'copy_key', 'info_key', 'context_key'];
+  const DEFAULT_RELAY_URL = 'https://telegram-bot-tzmixqkmzq-ew.a.run.app';
   const DEFAULT_BINDINGS = {
     toggle_commands: 'l',
     window_visibility: 'k',
@@ -845,8 +861,22 @@ document.addEventListener('DOMContentLoaded', () => {
     visible_by_default: false,
     answer_key: 'p',
     copy_key: 'o',
-    info_key: 'i'
+    info_key: 'i',
+    context_key: ';'
   };
+  const DEFAULT_EXT_TRIGGERS = {
+    actions: {
+      toggle_commands: { direct: false, server: false },
+      window_visibility: { direct: false, server: false },
+      answer_key: { direct: false, server: false },
+      copy_key: { direct: false, server: false },
+      info_key: { direct: false, server: false },
+      context_key: { direct: false, server: false }
+    },
+    direct: { port: 8765, auto_close_qr: true },
+    server: { url: DEFAULT_RELAY_URL }
+  };
+  let detectedLanIp = '127.0.0.1';
   const MOUSE_ALIAS_MAP = {
     'mouse 1': 'left',
     mouse1: 'left',
@@ -867,8 +897,32 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let bindingsState = { ...DEFAULT_BINDINGS };
   let bindingsDraft = { ...DEFAULT_BINDINGS };
+  let extTriggersState = JSON.parse(JSON.stringify(DEFAULT_EXT_TRIGGERS));
+  let extTriggersDraft = JSON.parse(JSON.stringify(DEFAULT_EXT_TRIGGERS));
   let listeningActionKey = null;
   let selectedMouseClickMode = 'single';
+
+  function normalizeExternalTriggers(obj) {
+    const src = obj && typeof obj === 'object' ? obj : {};
+    const out = JSON.parse(JSON.stringify(DEFAULT_EXT_TRIGGERS));
+    const srcActions = src.actions && typeof src.actions === 'object' ? src.actions : {};
+    ACTION_KEYS_LIST.forEach((k) => {
+      const a = srcActions[k];
+      if (a && typeof a === 'object') {
+        out.actions[k] = { direct: Boolean(a.direct), server: Boolean(a.server) };
+      }
+    });
+    if (src.direct && typeof src.direct === 'object') {
+      const port = parseInt(src.direct.port, 10);
+      out.direct.port = Number.isFinite(port) && port >= 1024 && port <= 65535 ? port : 8765;
+      out.direct.auto_close_qr = src.direct.auto_close_qr !== false;
+    }
+    if (src.server && typeof src.server === 'object') {
+      const rawUrl = typeof src.server.url === 'string' ? src.server.url.trim() : '';
+      out.server.url = rawUrl || DEFAULT_RELAY_URL;
+    }
+    return out;
+  }
 
   function normalizeBindingValue(val) {
     if (typeof val !== 'string') return val;
@@ -911,7 +965,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function formatBindingDisplay(val) {
-    if (!val) return '—';
+    if (!val || String(val).trim().toLowerCase() === 'none') return 'None';
     return String(val).replace(/_/g, ' ').toUpperCase();
   }
 
@@ -948,12 +1002,69 @@ document.addEventListener('DOMContentLoaded', () => {
       bindingsState = { ...DEFAULT_BINDINGS };
     }
     bindingsDraft = { ...bindingsState };
+    try {
+      const rawExt = localStorage.getItem(EXT_TRIGGERS_STORAGE_KEY);
+      extTriggersState = rawExt ? normalizeExternalTriggers(JSON.parse(rawExt)) : normalizeExternalTriggers(DEFAULT_EXT_TRIGGERS);
+    } catch (_) {
+      extTriggersState = normalizeExternalTriggers(DEFAULT_EXT_TRIGGERS);
+    }
+    extTriggersDraft = normalizeExternalTriggers(extTriggersState);
   }
 
   function saveBindings() {
     try {
       localStorage.setItem(BINDINGS_STORAGE_KEY, JSON.stringify(bindingsState));
+      localStorage.setItem(EXT_TRIGGERS_STORAGE_KEY, JSON.stringify(extTriggersState));
     } catch (_) {}
+  }
+
+  function renderExternalTriggerSettings() {
+    let anyDirect = false;
+    let anyServer = false;
+    ACTION_KEYS_LIST.forEach((k) => {
+      const act = extTriggersDraft.actions?.[k] || {};
+      if (act.direct) anyDirect = true;
+      if (act.server) anyServer = true;
+    });
+
+    document.querySelectorAll('[data-ext-direct]').forEach((btn) => {
+      const k = btn.getAttribute('data-ext-direct');
+      const active = Boolean(extTriggersDraft.actions?.[k]?.direct);
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+
+    document.querySelectorAll('[data-ext-server]').forEach((btn) => {
+      const k = btn.getAttribute('data-ext-server');
+      const active = Boolean(extTriggersDraft.actions?.[k]?.server);
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+
+    const sec = document.getElementById('externalTriggersSection');
+    const dirCard = document.getElementById('extDirectCard');
+    const srvCard = document.getElementById('extServerCard');
+    if (sec) sec.classList.toggle('hidden', !anyDirect && !anyServer);
+    if (dirCard) dirCard.classList.toggle('hidden', !anyDirect);
+    if (srvCard) srvCard.classList.toggle('hidden', !anyServer);
+
+    const portInp = document.getElementById('ext_direct_port');
+    if (portInp && document.activeElement !== portInp) {
+      portInp.value = extTriggersDraft.direct?.port ?? 8765;
+    }
+    const autoChk = document.getElementById('ext_direct_autoclose');
+    if (autoChk) autoChk.checked = extTriggersDraft.direct?.auto_close_qr !== false;
+
+    const prevEl = document.getElementById('extDirectPreview');
+    if (prevEl) {
+      const portVal = extTriggersDraft.direct?.port ?? 8765;
+      prevEl.textContent = `http://${detectedLanIp}:${portVal}`;
+    }
+
+    const srvInp = document.getElementById('ext_server_url');
+    if (srvInp && document.activeElement !== srvInp) {
+      srvInp.value = extTriggersDraft.server?.url || DEFAULT_RELAY_URL;
+    }
   }
 
   function renderBindings() {
@@ -973,6 +1084,8 @@ document.addEventListener('DOMContentLoaded', () => {
         valSpan.textContent = formatBindingDisplay(bindingsDraft[key]);
       }
     });
+
+    renderExternalTriggerSettings();
   }
 
   // --- 3. Appearance State (ui, hint, context_window) ---
@@ -1072,7 +1185,12 @@ document.addEventListener('DOMContentLoaded', () => {
   function isTabDirty(tabId) {
     if (tabId === 'credentials') return isCredDirty();
     if (tabId === 'rules') return JSON.stringify(rulesDraft) !== JSON.stringify(rulesState);
-    if (tabId === 'bindings') return JSON.stringify(bindingsDraft) !== JSON.stringify(bindingsState);
+    if (tabId === 'bindings') {
+      return (
+        JSON.stringify(bindingsDraft) !== JSON.stringify(bindingsState) ||
+        JSON.stringify(extTriggersDraft) !== JSON.stringify(extTriggersState)
+      );
+    }
     if (tabId === 'appearance') return JSON.stringify(appearanceDraft) !== JSON.stringify(appearanceState);
     return false;
   }
@@ -1554,8 +1672,86 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnResetBindings')?.addEventListener('click', () => {
     listeningActionKey = null;
     bindingsDraft = { ...DEFAULT_BINDINGS };
+    extTriggersDraft = normalizeExternalTriggers(DEFAULT_EXT_TRIGGERS);
     renderBindings();
     updateCredDirty();
+  });
+
+  document.querySelectorAll('[data-clear-hotkey]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const k = btn.getAttribute('data-clear-hotkey');
+      if (!k) return;
+      listeningActionKey = null;
+      bindingsDraft[k] = '';
+      renderBindings();
+      updateCredDirty();
+    });
+  });
+
+  document.querySelectorAll('[data-ext-direct]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const k = btn.getAttribute('data-ext-direct');
+      if (!k) return;
+      extTriggersDraft.actions = extTriggersDraft.actions || {};
+      extTriggersDraft.actions[k] = extTriggersDraft.actions[k] || { direct: false, server: false };
+      extTriggersDraft.actions[k].direct = !extTriggersDraft.actions[k].direct;
+      renderExternalTriggerSettings();
+      updateCredDirty();
+    });
+  });
+
+  document.querySelectorAll('[data-ext-server]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const k = btn.getAttribute('data-ext-server');
+      if (!k) return;
+      extTriggersDraft.actions = extTriggersDraft.actions || {};
+      extTriggersDraft.actions[k] = extTriggersDraft.actions[k] || { direct: false, server: false };
+      extTriggersDraft.actions[k].server = !extTriggersDraft.actions[k].server;
+      renderExternalTriggerSettings();
+      updateCredDirty();
+    });
+  });
+
+  document.getElementById('ext_direct_port')?.addEventListener('input', (e) => {
+    const val = parseInt(e.target.value, 10);
+    extTriggersDraft.direct = extTriggersDraft.direct || {};
+    if (Number.isFinite(val)) extTriggersDraft.direct.port = val;
+    const prevEl = document.getElementById('extDirectPreview');
+    if (prevEl && Number.isFinite(val)) {
+      prevEl.textContent = `http://${detectedLanIp}:${val}`;
+    }
+    updateCredDirty();
+  });
+
+  document.getElementById('ext_direct_autoclose')?.addEventListener('change', (e) => {
+    extTriggersDraft.direct = extTriggersDraft.direct || {};
+    extTriggersDraft.direct.auto_close_qr = e.target.checked;
+    updateCredDirty();
+  });
+
+  document.getElementById('ext_server_url')?.addEventListener('input', (e) => {
+    extTriggersDraft.server = extTriggersDraft.server || {};
+    extTriggersDraft.server.url = e.target.value.trim();
+    updateCredDirty();
+  });
+
+  document.getElementById('btnCopyRemoteUrl')?.addEventListener('click', () => {
+    const base = (extTriggersDraft.server?.url || DEFAULT_RELAY_URL).replace(/\/+$/, '');
+    const remoteUrl = `${base}/remote`;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(remoteUrl).then(() => {
+        const b = document.getElementById('btnCopyRemoteUrl');
+        if (b) {
+          const orig = b.textContent;
+          b.textContent = 'Copied!';
+          setTimeout(() => { b.textContent = orig; }, 1400);
+        }
+      }).catch(() => {});
+    }
   });
 
   // --- Appearance Listeners ---
@@ -1629,6 +1825,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // 3. Bindings
     if (isTabDirty('bindings')) {
       bindingsState = { ...bindingsDraft };
+      extTriggersState = normalizeExternalTriggers(extTriggersDraft);
+      extTriggersDraft = normalizeExternalTriggers(extTriggersState);
       saveBindings();
       renderBindings();
     }
@@ -1675,6 +1873,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (isTabDirty('bindings')) {
       listeningActionKey = null;
       bindingsDraft = { ...bindingsState };
+      extTriggersDraft = normalizeExternalTriggers(extTriggersState);
       renderBindings();
     }
 
@@ -1722,6 +1921,7 @@ document.addEventListener('DOMContentLoaded', () => {
     mouse: JSON.parse(JSON.stringify(rulesState.mouse)),
     ocr: JSON.parse(JSON.stringify(rulesState.ocr)),
     hotkeys: { ...bindingsState },
+    external_triggers: JSON.parse(JSON.stringify(extTriggersState)),
     ui: JSON.parse(JSON.stringify(appearanceState.ui)),
     device: JSON.parse(JSON.stringify(rulesState.device))
   });
@@ -1731,6 +1931,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (cfg.ocr) rulesState.ocr = JSON.parse(JSON.stringify(cfg.ocr));
     if (cfg.device) rulesState.device = JSON.parse(JSON.stringify(cfg.device));
     if (cfg.hotkeys) bindingsState = normalizeBindingsMap({ ...DEFAULT_BINDINGS, ...cfg.hotkeys });
+    if (cfg.external_triggers) extTriggersState = normalizeExternalTriggers(cfg.external_triggers);
     if (cfg.ui) appearanceState.ui = JSON.parse(JSON.stringify(cfg.ui));
     if (cfg.hint) appearanceState.hint = JSON.parse(JSON.stringify(cfg.hint));
     if (cfg.context_window) appearanceState.context_window = JSON.parse(JSON.stringify(cfg.context_window));
@@ -1739,6 +1940,7 @@ document.addEventListener('DOMContentLoaded', () => {
     saveAppearance();
     rulesDraft = JSON.parse(JSON.stringify(rulesState));
     bindingsDraft = { ...bindingsState };
+    extTriggersDraft = normalizeExternalTriggers(extTriggersState);
     appearanceDraft = JSON.parse(JSON.stringify(appearanceState));
     renderRules();
     renderBindings();
@@ -1782,6 +1984,10 @@ document.addEventListener('DOMContentLoaded', () => {
     window.pywebview.api.load_all_data().then((data) => {
       if (!data) return;
 
+      if (data.lan_ip && typeof data.lan_ip === 'string') {
+        detectedLanIp = data.lan_ip.trim() || '127.0.0.1';
+      }
+
       // 1. Sync config.json to UI
       if (data.config && typeof data.config === 'object') {
         window.CheatingMommyLauncher.setConfig(data.config);
@@ -1800,12 +2006,17 @@ document.addEventListener('DOMContentLoaded', () => {
       // 3. Sync launcher preferences to UI
       if (data.preferences && typeof data.preferences === 'object') {
         Object.assign(settingsState, data.preferences);
+        if (typeof data.preferences.runAsAdmin !== 'boolean') {
+          settingsState.runAsAdmin = Boolean(settingsState.runAsAdmin);
+        }
         const chkLoadingMenu = document.getElementById('chkLoadingMenu');
         const chkCloseOnRun = document.getElementById('chkCloseOnRun');
+        const chkRunAsAdminEl = document.getElementById('chkRunAsAdmin');
         const chkHideCapture = document.getElementById('chkHideCapture');
         const chkHideTray = document.getElementById('chkHideTray');
         if (chkLoadingMenu) chkLoadingMenu.checked = settingsState.loadingMenu !== false;
         if (chkCloseOnRun) chkCloseOnRun.checked = Boolean(settingsState.closeLauncherOnRun);
+        if (chkRunAsAdminEl) chkRunAsAdminEl.checked = Boolean(settingsState.runAsAdmin);
         if (chkHideCapture) chkHideCapture.checked = Boolean(settingsState.hideCapture);
         if (chkHideTray) chkHideTray.checked = Boolean(settingsState.hideTray);
         updateInvisibleMasterUI();

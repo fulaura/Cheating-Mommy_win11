@@ -33,6 +33,7 @@ COLLECTION_CONFIG = "config"
 COLLECTION_PROMOS = "promo_codes"
 COLLECTION_REDEEMS = "promo_redemptions"
 COLLECTION_TOPUPS = "pending_topups"
+COLLECTION_DEVICE_RESETS = "pending_device_resets"
 COLLECTION_STAR_PAYMENTS = "star_payments"
 COLLECTION_SESSIONS = "bot_sessions"
 COLLECTION_SUPPORT_LINKS = "support_links"
@@ -1429,5 +1430,129 @@ def mark_star_payment_refunded(
             },
         )
         return {**p_data, "charge_id": cid, "status": "refunded", "new_balance": new_bal}
+
+    return _run_txn(db, _op)
+
+
+def create_device_reset_request(
+    *,
+    chat_id: int,
+    tg_user_id: int | str,
+    tg_username: str,
+    reason: str = "",
+    db_client: Any = None,
+) -> dict[str, Any]:
+    """Creates an admin-reviewed PC unbind request for a bound access key."""
+    db = get_db(db_client)
+    uid = str(tg_user_id)
+    summary = get_user_summary(uid, db)
+    if not summary:
+        raise BotDbError("not_registered", "Please run /start first to register.")
+    device_id = str(summary.get("device_id") or "").strip()
+    if not device_id:
+        raise BotDbError("no_device_bound", "Your access key is not bound to any PC yet.")
+
+    for snap in db.collection(COLLECTION_DEVICE_RESETS).stream():
+        existing = snap.to_dict() or {}
+        if str(existing.get("tg_user_id") or "") == uid and existing.get("status") == "pending":
+            raise BotDbError(
+                "device_reset_pending",
+                "You already have a pending PC reset request awaiting admin approval.",
+            )
+
+    req_id = f"DR-{secrets.token_hex(4).upper()}"
+    now = _now()
+    doc = {
+        "id": req_id,
+        "status": "pending",
+        "chat_id": int(chat_id),
+        "tg_user_id": uid,
+        "tg_username": tg_username or "",
+        "device_id": device_id,
+        "key_hash": str(summary.get("key_hash") or ""),
+        "reason": str(reason or "").strip()[:300],
+        "created_at": now,
+    }
+    db.collection(COLLECTION_DEVICE_RESETS).document(req_id).set(doc)
+    return doc
+
+
+def list_pending_device_resets(limit: int = 20, db_client: Any = None) -> list[dict[str, Any]]:
+    db = get_db(db_client)
+    items: list[dict[str, Any]] = []
+    for snap in db.collection(COLLECTION_DEVICE_RESETS).stream():
+        data = snap.to_dict() or {}
+        if data.get("status") == "pending":
+            data.setdefault("id", snap.id)
+            items.append(data)
+    items.sort(
+        key=lambda d: _ensure_utc(d.get("created_at")) or datetime.min.replace(tzinfo=timezone.utc),
+        reverse=True,
+    )
+    return items[:limit]
+
+
+def resolve_device_reset_request(
+    req_id: str,
+    *,
+    approve: bool,
+    admin_id: int | str,
+    db_client: Any = None,
+) -> dict[str, Any]:
+    """Atomically approves (clears bound PC) or rejects a pending PC reset request."""
+    db = get_db(db_client)
+    req_ref = db.collection(COLLECTION_DEVICE_RESETS).document(req_id)
+
+    def _op(txn: Any) -> dict[str, Any]:
+        r_snap = req_ref.get(transaction=txn)
+        if not r_snap.exists:
+            raise BotDbError("topup_not_found", f"Device reset request '{req_id}' was not found.")
+        r_data = r_snap.to_dict() or {}
+        if r_data.get("status") != "pending":
+            raise BotDbError("already_resolved", f"Request {req_id} was already {r_data.get('status')}.")
+
+        now = _now()
+        if not approve:
+            txn.update(
+                req_ref,
+                {
+                    "status": "rejected",
+                    "resolved_at": now,
+                    "resolved_by": str(admin_id),
+                },
+            )
+            return {**r_data, "id": req_id, "status": "rejected"}
+
+        key_hash = str(r_data.get("key_hash") or "")
+        uid = str(r_data.get("tg_user_id") or "")
+        key_ref = db.collection(COLLECTION_KEYS).document(key_hash) if key_hash else None
+        k_snap = key_ref.get(transaction=txn) if key_ref is not None else None
+        if (k_snap is None or not k_snap.exists) and uid:
+            u_snap = db.collection(COLLECTION_USERS).document(uid).get(transaction=txn)
+            if u_snap.exists:
+                latest_hash = str((u_snap.to_dict() or {}).get("key_hash") or "")
+                if latest_hash:
+                    key_ref = db.collection(COLLECTION_KEYS).document(latest_hash)
+                    k_snap = key_ref.get(transaction=txn)
+        if key_ref is None or k_snap is None or not k_snap.exists:
+            raise BotDbError("key_not_found", "Target access key was not found.")
+
+        txn.update(
+            key_ref,
+            {
+                "device_id": "",
+                "device_bound_at": None,
+                "updated_at": now,
+            },
+        )
+        txn.update(
+            req_ref,
+            {
+                "status": "approved",
+                "resolved_at": now,
+                "resolved_by": str(admin_id),
+            },
+        )
+        return {**r_data, "id": req_id, "status": "approved"}
 
     return _run_txn(db, _op)

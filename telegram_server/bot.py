@@ -1190,6 +1190,46 @@ async def _notify_user_topup_resolution(bot: Any, res: dict[str, Any]) -> None:
         pass
 
 
+async def _notify_admins_device_reset(bot: Any, req: dict[str, Any]) -> None:
+    req_id = req["id"]
+    uname = req.get("tg_username") or "no_username"
+    user_tag = f"@{esc(uname)}" if uname != "no_username" else "<code>no_username</code>"
+    for admin_id in ADMIN_USER_IDS:
+        try:
+            adm_lang = await asyncio.to_thread(db.get_user_lang, admin_id, "en")
+            text = i18n.t(
+                adm_lang,
+                "reset_device_admin_notif",
+                req_id=esc(req_id),
+                user_tag=user_tag,
+                uid=esc(req.get("tg_user_id", "")),
+                device_id=esc(req.get("device_id", "")),
+            )
+            await bot.send_message(
+                chat_id=admin_id,
+                text=text,
+                parse_mode=ParseMode.HTML,
+                reply_markup=kb.device_reset_admin_review_keyboard(req_id, adm_lang),
+            )
+        except Exception as exc:
+            logger.warning("Failed to notify admin %s about device reset %s: %s", admin_id, req_id, exc)
+
+
+async def _notify_user_device_reset_resolution(bot: Any, res: dict[str, Any]) -> None:
+    chat_id = res.get("chat_id") or res.get("tg_user_id")
+    if not chat_id:
+        return
+    try:
+        u_lang = await asyncio.to_thread(db.get_user_lang, res.get("tg_user_id") or chat_id, "en")
+        if res["status"] == "approved":
+            msg = i18n.t(u_lang, "reset_device_approved_user")
+        else:
+            msg = i18n.t(u_lang, "reset_device_rejected_user", req_id=esc(res["id"]))
+        await bot.send_message(chat_id=int(chat_id), text=msg, parse_mode=ParseMode.HTML)
+    except Exception:
+        pass
+
+
 # ==================== Callback Query Router ====================
 
 async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -1296,10 +1336,17 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 
     if data == "dev_reset:confirm":
         try:
-            await asyncio.to_thread(db.reset_user_device, uid, admin_override=False)
+            chat_id = update.effective_chat.id if update.effective_chat else uid
+            req = await asyncio.to_thread(
+                db.create_device_reset_request,
+                chat_id=chat_id,
+                tg_user_id=uid,
+                tg_username=uname,
+            )
+            await _notify_admins_device_reset(context.bot, req)
             await _reply_or_edit(
                 update,
-                i18n.t(lang, "reset_device_done"),
+                i18n.t(lang, "reset_device_req_submitted", req_id=esc(req["id"])),
                 kb.back_home_keyboard(lang),
             )
         except db.BotDbError as exc:
@@ -1522,6 +1569,30 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
                 await q.edit_message_caption(caption=caption_or_text, parse_mode=ParseMode.HTML)
             else:
                 await _reply_or_edit(update, caption_or_text)
+        except db.BotDbError as exc:
+            await _reply_or_edit(update, f"⚠️ {esc(i18n.err_text(lang, exc))}", kb.admin_menu_keyboard(lang))
+        return
+
+    if data.startswith("dev_adm:"):
+        _, action, req_id = data.split(":", 2)
+        approve = action == "app"
+        try:
+            res = await asyncio.to_thread(
+                db.resolve_device_reset_request, req_id, approve=approve, admin_id=uid
+            )
+            await _notify_user_device_reset_resolution(context.bot, res)
+            status_line = (
+                f"✅ <b>Approved</b> by admin <code>{uid}</code> (PC unbound)"
+                if approve
+                else f"🛑 <b>Rejected</b> by admin <code>{uid}</code>"
+            )
+            txt = (
+                f"🖥 <b>PC Reset</b> <code>{esc(req_id)}</code>\n"
+                f"<b>User:</b> @{esc(res.get('tg_username') or res['tg_user_id'])}\n"
+                f"<b>Device ID:</b> <code>{esc(res.get('device_id', ''))}</code>\n\n"
+                f"{status_line}"
+            )
+            await _reply_or_edit(update, txt)
         except db.BotDbError as exc:
             await _reply_or_edit(update, f"⚠️ {esc(i18n.err_text(lang, exc))}", kb.admin_menu_keyboard(lang))
         return
@@ -2550,6 +2621,8 @@ def run_webhook_server() -> None:
         default_balance=REGISTER_DEFAULT_BALANCE,
         notify_admins_topup=_notify_admins_topup,
         notify_user_topup_resolution=_notify_user_topup_resolution,
+        notify_admins_device_reset=_notify_admins_device_reset,
+        notify_user_device_reset_resolution=_notify_user_device_reset_resolution,
         sync_user_preferences=_sync_user_preferences,
         send_classic_dashboard=_send_classic_dashboard,
         create_star_invoice_link=_create_star_invoice_link,

@@ -69,7 +69,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "btn_copy_key": "📋 Copy Access Key",
         "btn_rotate_key": "🔄 Rotate Key",
         "btn_reset_device": "🖥 Reset Bound PC",
-        "btn_confirm_reset_device": "✅ Confirm Unbind PC",
+        "btn_confirm_reset_device": "✅ Send Reset Request",
         "btn_main_menu": "⬅️ Main Menu",
         "btn_confirm_rotate": "✅ Confirm Rotate",
         "btn_cancel": "❌ Cancel",
@@ -181,11 +181,28 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "rotate_done": "✅ <b>Key Rotated</b>\n\n<b>New Access Key:</b>\n<code>{access_key}</code>",
         "reset_device_confirm": (
-            "🖥 <b>Unbind Hardware Device?</b>\n\n"
-            "Your access key will be unbound from your current PC so it binds to the next PC you launch from.\n"
-            "<i>You can do this once every 24 hours.</i>"
+            "🖥 <b>Request Bound PC Reset?</b>\n\n"
+            "Submitting sends a device-unbind request to an admin for approval. "
+            "Once approved, your key will lock to the next PC you launch from."
         ),
         "reset_device_done": "✅ <b>Device Unbound</b>\n\nYour key will automatically lock to the next PC you run the app on.",
+        "reset_device_req_submitted": (
+            "📨 <b>Reset Request Submitted</b> (<code>{req_id}</code>)\n\n"
+            "Admins have been notified and will review your PC unbind request shortly."
+        ),
+        "reset_device_approved_user": (
+            "✅ <b>PC Binding Reset Approved!</b>\n\n"
+            "Your key is now unbound and will lock to the next PC you run the app on."
+        ),
+        "reset_device_rejected_user": (
+            "🛑 <b>PC Reset Request Declined</b> (<code>{req_id}</code>)\n\n"
+            "If you need help transferring your license, contact /support."
+        ),
+        "reset_device_admin_notif": (
+            "🖥 <b>PC Reset Request</b> <code>{req_id}</code>\n\n"
+            "<b>From:</b> {user_tag} (id: <code>{uid}</code>)\n"
+            "<b>Device ID:</b> <code>{device_id}</code>"
+        ),
         "adm_device_reset_done": "✅ Bound PC cleared for user.",
         # Topup
         "topup_menu": (
@@ -356,6 +373,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "err_invalid_plan_key": "Invalid plan duration. Use formats like 12h, 24h, 7d, 2w, 1m, or trimester.",
         "err_protected_key": "'per request' cannot be removed (you can edit or set it to 0).",
         "err_device_reset_cooldown": "You can reset your bound PC once every 24 hours. Contact support if urgent.",
+        "err_no_device_bound": "Your access key is not bound to any PC yet.",
+        "err_device_reset_pending": "You already have a pending PC reset request awaiting admin approval.",
         # Command descriptions
         "cmd_start": "Register or open dashboard",
         "cmd_menu": "Open interactive menu",
@@ -390,7 +409,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "btn_copy_key": "📋 Скопировать ключ",
         "btn_rotate_key": "🔄 Сменить ключ",
         "btn_reset_device": "🖥 Сбросить привязку ПК",
-        "btn_confirm_reset_device": "✅ Подтвердить сброс ПК",
+        "btn_confirm_reset_device": "✅ Отправить запрос",
         "btn_main_menu": "⬅️ Главное меню",
         "btn_confirm_rotate": "✅ Подтвердить смену",
         "btn_cancel": "❌ Отмена",
@@ -502,11 +521,28 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "rotate_done": "✅ <b>Ключ обновлён</b>\n\n<b>Новый ключ доступа:</b>\n<code>{access_key}</code>",
         "reset_device_confirm": (
-            "🖥 <b>Отвязать текущий ПК?</b>\n\n"
-            "Ключ будет отвязан от текущего компьютера и привяжется к следующему ПК, с которого вы запустите приложение.\n"
-            "<i>Доступно раз в 24 часа.</i>"
+            "🖥 <b>Запросить сброс привязки ПК?</b>\n\n"
+            "Запрос будет отправлен администратору на проверку. "
+            "После одобрения ключ привяжется к следующему компьютеру при запуске."
         ),
         "reset_device_done": "✅ <b>Привязка сброшена</b>\n\nКлюч автоматически привяжется к следующему ПК при запуске приложения.",
+        "reset_device_req_submitted": (
+            "📨 <b>Запрос отправлен</b> (<code>{req_id}</code>)\n\n"
+            "Администраторы получили заявку на сброс привязки ПК и скоро её рассмотрят."
+        ),
+        "reset_device_approved_user": (
+            "✅ <b>Сброс привязки ПК одобрен!</b>\n\n"
+            "Ваш ключ отвязан и привяжется к следующему ПК при запуске приложения."
+        ),
+        "reset_device_rejected_user": (
+            "🛑 <b>Запрос на сброс ПК отклонён</b> (<code>{req_id}</code>)\n\n"
+            "Если нужно перенести ключ, напишите в /support."
+        ),
+        "reset_device_admin_notif": (
+            "🖥 <b>Запрос на сброс ПК</b> <code>{req_id}</code>\n\n"
+            "<b>От:</b> {user_tag} (id: <code>{uid}</code>)\n"
+            "<b>Device ID:</b> <code>{device_id}</code>"
+        ),
         "adm_device_reset_done": "✅ Привязка ПК очищена для пользователя.",
         # Topup
         "topup_menu": (
@@ -677,6 +713,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "err_invalid_plan_key": "Неверный формат длительности. Используйте 12h, 24h, 7d, 2w, 1m или trimester.",
         "err_protected_key": "'per request' нельзя удалить (можно изменить цену или поставить 0).",
         "err_device_reset_cooldown": "Сбрасывать привязку ПК можно раз в 24 часа. Если нужно срочно — напишите в поддержку.",
+        "err_no_device_bound": "Ваш ключ пока не привязан ни к одному ПК.",
+        "err_device_reset_pending": "У вас уже есть активный запрос на сброс ПК. Ожидайте решения администратора.",
         # Command descriptions
         "cmd_start": "Регистрация или главное меню",
         "cmd_menu": "Открыть интерактивное меню",

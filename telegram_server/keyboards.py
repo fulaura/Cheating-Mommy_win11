@@ -237,6 +237,17 @@ def topup_admin_review_keyboard(req_id: str, lang: str = "en") -> InlineKeyboard
     )
 
 
+def device_reset_admin_review_keyboard(req_id: str, lang: str = "en") -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton(i18n.t(lang, "btn_approve"), callback_data=f"dev_adm:app:{req_id}"),
+                InlineKeyboardButton(i18n.t(lang, "btn_reject"), callback_data=f"dev_adm:rej:{req_id}"),
+            ]
+        ]
+    )
+
+
 def cancel_keyboard(back_cb: str = "menu:home", lang: str = "en") -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         [[InlineKeyboardButton(i18n.t(lang, "btn_cancel"), callback_data=back_cb)]]

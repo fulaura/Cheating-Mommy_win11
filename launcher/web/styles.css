@@ -2977,3 +2977,96 @@ body.is-maximized .window-resize-handles {
   cursor: nwse-resize;
   z-index: 2;
 }
+
+/* External Triggers & Per-Action Controls */
+.hotkey-controls-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.hotkey-clear-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--color-fog);
+  font-size: 13px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.hotkey-clear-btn:hover {
+  border-color: rgba(235, 87, 87, 0.55);
+  color: #eb5757;
+  background: rgba(235, 87, 87, 0.12);
+}
+
+.ext-trigger-chip {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--color-ash);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.ext-trigger-chip:hover {
+  color: var(--color-mist);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.ext-trigger-chip.active {
+  background: rgba(108, 126, 225, 0.16);
+  border-color: rgba(108, 126, 225, 0.58);
+  color: #a5b4fc;
+}
+
+html[data-theme="light"] .hotkey-clear-btn,
+html[data-theme="light"] .ext-trigger-chip {
+  background: rgba(0, 0, 0, 0.035);
+  border-color: rgba(0, 0, 0, 0.12);
+  color: var(--color-fog);
+}
+
+html[data-theme="light"] .ext-trigger-chip.active {
+  background: rgba(85, 102, 189, 0.14);
+  border-color: rgba(85, 102, 189, 0.55);
+  color: #3f4ea0;
+}
+
+.ext-triggers-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.ext-triggers-section.hidden,
+.ext-settings-card.hidden {
+  display: none;
+}
+
+.ext-settings-card .config-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ext-port-input {
+  width: 110px;
+  text-align: right;
+  font-family: var(--font-mono);
+}

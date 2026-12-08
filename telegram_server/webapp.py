@@ -19,6 +19,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 import db
 import i18n
+import remote_relay
 
 logger = logging.getLogger("cheating_mommy_webapp")
 
@@ -120,8 +121,12 @@ def register_webapp_routes(
     sync_user_preferences: Callable[..., Any],
     send_classic_dashboard: Callable[..., Any],
     create_star_invoice_link: Callable[..., Any] | None = None,
+    notify_admins_device_reset: Callable[..., Any] | None = None,
+    notify_user_device_reset_resolution: Callable[..., Any] | None = None,
 ) -> None:
-    """Attaches Telegram Mini App UI and HMAC-authenticated API routes to FastAPI."""
+    """Attaches Telegram Mini App UI, HMAC-authenticated API routes, and Remote Relay routes."""
+    hub = remote_relay.RemoteRelayHub()
+    remote_relay.register_remote_routes(web_app, hub=hub)
 
     async def _auth_user(request: Request) -> tuple[int, str, str]:
         init_data = request.headers.get("x-telegram-init-data", "")
@@ -162,6 +167,7 @@ def register_webapp_routes(
         for k in plan_order:
             if int(prices.get(k, 0) or 0) > 0:
                 plan_stars[k] = db.calc_plan_stars(k, prices, stars_cfg)
+        key_hash = str(summary.get("key_hash") or (db.hash_key(summary["access_key"]) if summary.get("access_key") else ""))
         return {
             "ok": True,
             "summary": _serialize_summary(summary),
@@ -174,6 +180,7 @@ def register_webapp_routes(
                 "min_kzt": int(stars_cfg.get("min_kzt", 100)),
                 "plan_stars": plan_stars,
             },
+            "remote": hub.status(key_hash) if key_hash else {"online": False, "actions": [], "connected_at": None},
             "is_admin": uid in admin_user_ids,
         }
 
@@ -191,9 +198,10 @@ def register_webapp_routes(
         return None
 
     async def _build_admin_overview() -> dict[str, Any]:
-        stats, pending, prices, pay_info, stars_cfg, star_payments, bot_star_bal = await asyncio.gather(
+        stats, pending, pending_resets, prices, pay_info, stars_cfg, star_payments, bot_star_bal = await asyncio.gather(
             asyncio.to_thread(db.get_stats),
             asyncio.to_thread(db.list_pending_topups, 20),
+            asyncio.to_thread(db.list_pending_device_resets, 20),
             asyncio.to_thread(db.get_prices),
             asyncio.to_thread(db.get_payment_instructions),
             asyncio.to_thread(db.get_stars_config),
@@ -209,6 +217,15 @@ def register_webapp_routes(
                 "note": str(item.get("note", "") or ""),
             }
             for item in pending
+        ]
+        clean_resets = [
+            {
+                "id": item["id"],
+                "tg_user_id": str(item.get("tg_user_id", "")),
+                "tg_username": str(item.get("tg_username", "")),
+                "device_id": str(item.get("device_id", "") or ""),
+            }
+            for item in pending_resets
         ]
         clean_stars = []
         for item in star_payments:
@@ -231,6 +248,7 @@ def register_webapp_routes(
             "ok": True,
             "stats": stats,
             "pending_topups": clean_pending,
+            "pending_device_resets": clean_resets,
             "prices": prices,
             "plan_order": db.sorted_plan_keys(prices),
             "payment_instructions": pay_info,
@@ -295,11 +313,45 @@ def register_webapp_routes(
         uid, uname, fallback_lang = await _auth_user(request)
         lang = await asyncio.to_thread(db.get_user_lang, uid, fallback_lang)
         try:
-            await asyncio.to_thread(db.reset_user_device, uid, admin_override=False)
+            req = await asyncio.to_thread(
+                db.create_device_reset_request,
+                chat_id=uid,
+                tg_user_id=uid,
+                tg_username=uname,
+            )
         except db.BotDbError as exc:
             raise HTTPException(status_code=400, detail=i18n.err_text(lang, exc)) from exc
-        msg = "✅ Привязка ПК сброшена" if lang == "ru" else "✅ Bound PC cleared"
-        return {"ok": True, "message": msg, "state": await _ensure_summary_state(uid, uname, lang)}
+        if notify_admins_device_reset is not None:
+            await notify_admins_device_reset(get_bot(), req)
+        msg = (
+            f"📨 Запрос #{req['id']} отправлен админам"
+            if lang == "ru"
+            else f"📨 Reset request #{req['id']} sent to admins"
+        )
+        return {"ok": True, "req_id": req["id"], "message": msg, "state": await _ensure_summary_state(uid, uname, lang)}
+
+    @web_app.get("/api/app/remote/status")
+    async def api_remote_status(request: Request):
+        uid, _, _ = await _auth_user(request)
+        summary = await asyncio.to_thread(db.get_user_summary, uid)
+        if not summary:
+            return JSONResponse({"ok": True, "online": False, "actions": [], "connected_at": None})
+        key_hash = str(summary.get("key_hash") or (db.hash_key(summary["access_key"]) if summary.get("access_key") else ""))
+        return JSONResponse({"ok": True, **hub.status(key_hash)})
+
+    @web_app.post("/api/app/remote/trigger")
+    async def api_remote_trigger(request: Request):
+        uid, _, _ = await _auth_user(request)
+        body = await request.json()
+        action = str(body.get("action") or "").strip()
+        summary = await asyncio.to_thread(db.get_user_summary, uid)
+        if not summary:
+            raise HTTPException(status_code=404, detail="User account unavailable.")
+        if not summary.get("enabled", True):
+            raise HTTPException(status_code=403, detail="Access key is disabled.")
+        key_hash = str(summary.get("key_hash") or (db.hash_key(summary["access_key"]) if summary.get("access_key") else ""))
+        out = await hub.trigger(key_hash, action)
+        return JSONResponse(out)
 
     @web_app.post("/api/app/promo/redeem")
     async def api_promo_redeem(request: Request):
@@ -423,6 +475,22 @@ def register_webapp_routes(
         except db.BotDbError as exc:
             raise HTTPException(status_code=400, detail=i18n.err_text(lang, exc)) from exc
         await notify_user_topup_resolution(get_bot(), res)
+        return {"ok": True, "message": "✅ Done", "overview": await _build_admin_overview()}
+
+    @web_app.post("/api/app/admin/device_reset/resolve")
+    async def api_admin_device_reset_resolve(request: Request):
+        uid, _, fallback_lang = await _auth_user(request)
+        _require_admin(uid)
+        body = await request.json()
+        req_id = str(body.get("req_id") or "").strip()
+        approve = bool(body.get("approve"))
+        lang = await asyncio.to_thread(db.get_user_lang, uid, fallback_lang)
+        try:
+            res = await asyncio.to_thread(db.resolve_device_reset_request, req_id, approve=approve, admin_id=uid)
+        except db.BotDbError as exc:
+            raise HTTPException(status_code=400, detail=i18n.err_text(lang, exc)) from exc
+        if notify_user_device_reset_resolution is not None:
+            await notify_user_device_reset_resolution(get_bot(), res)
         return {"ok": True, "message": "✅ Done", "overview": await _build_admin_overview()}
 
     @web_app.post("/api/app/admin/plans/save")

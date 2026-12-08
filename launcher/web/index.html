@@ -357,6 +357,12 @@
                 <input type="checkbox" id="chkCloseOnRun" class="linear-switch" />
               </label>
 
+              <!-- Option 1b: run apps as administrator -->
+              <label class="subpage-row settings-row">
+                <span class="row-label">Run as administrator</span>
+                <input type="checkbox" id="chkRunAsAdmin" class="linear-switch" />
+              </label>
+
               <!-- Option 2: invisible mode (master toggle with middle/indeterminate support) -->
               <label class="subpage-row settings-row">
                 <span class="row-label">Invisible mode</span>
@@ -688,7 +694,7 @@
 
               <!-- Hotkeys List -->
               <div class="config-group-header">
-                <span class="group-header-label">Hotkeys & Mouse Click</span>
+                <span class="group-header-label">Hotkeys, Mouse & External Triggers</span>
               </div>
               <div class="cred-group" id="bindingsRowsList">
                 <div class="subpage-row hotkey-row" data-action-key="toggle_commands">
@@ -696,9 +702,14 @@
                     <span class="hotkey-title">Toggle Commands</span>
                     <span class="hotkey-code">toggle_commands</span>
                   </div>
-                  <button type="button" class="hotkey-pill-btn" data-action-key="toggle_commands" title="Click to rebind (press keyboard or click mouse button)">
-                    <span class="hotkey-val">L</span>
-                  </button>
+                  <div class="hotkey-controls-cluster">
+                    <button type="button" class="ext-trigger-chip" data-ext-direct="toggle_commands" title="Enable local Wi-Fi Direct button">Direct</button>
+                    <button type="button" class="ext-trigger-chip" data-ext-server="toggle_commands" title="Enable Cloud Server Relay button">Server</button>
+                    <button type="button" class="hotkey-pill-btn" data-action-key="toggle_commands" title="Click to rebind (press keyboard or click mouse button)">
+                      <span class="hotkey-val">L</span>
+                    </button>
+                    <button type="button" class="hotkey-clear-btn" data-clear-hotkey="toggle_commands" title="Disable local key/mouse binding">×</button>
+                  </div>
                 </div>
 
                 <div class="subpage-row hotkey-row" data-action-key="window_visibility">
@@ -706,9 +717,14 @@
                     <span class="hotkey-title">Window Visibility</span>
                     <span class="hotkey-code">window_visibility</span>
                   </div>
-                  <button type="button" class="hotkey-pill-btn" data-action-key="window_visibility" title="Click to rebind (press keyboard or click mouse button)">
-                    <span class="hotkey-val">K</span>
-                  </button>
+                  <div class="hotkey-controls-cluster">
+                    <button type="button" class="ext-trigger-chip" data-ext-direct="window_visibility" title="Enable local Wi-Fi Direct button">Direct</button>
+                    <button type="button" class="ext-trigger-chip" data-ext-server="window_visibility" title="Enable Cloud Server Relay button">Server</button>
+                    <button type="button" class="hotkey-pill-btn" data-action-key="window_visibility" title="Click to rebind (press keyboard or click mouse button)">
+                      <span class="hotkey-val">K</span>
+                    </button>
+                    <button type="button" class="hotkey-clear-btn" data-clear-hotkey="window_visibility" title="Disable local key/mouse binding">×</button>
+                  </div>
                 </div>
 
                 <div class="subpage-row hotkey-row" data-action-key="answer_key">
@@ -716,9 +732,14 @@
                     <span class="hotkey-title">Answer Key</span>
                     <span class="hotkey-code">answer_key</span>
                   </div>
-                  <button type="button" class="hotkey-pill-btn" data-action-key="answer_key" title="Click to rebind (press keyboard or click mouse button)">
-                    <span class="hotkey-val">P</span>
-                  </button>
+                  <div class="hotkey-controls-cluster">
+                    <button type="button" class="ext-trigger-chip" data-ext-direct="answer_key" title="Enable local Wi-Fi Direct button">Direct</button>
+                    <button type="button" class="ext-trigger-chip" data-ext-server="answer_key" title="Enable Cloud Server Relay button">Server</button>
+                    <button type="button" class="hotkey-pill-btn" data-action-key="answer_key" title="Click to rebind (press keyboard or click mouse button)">
+                      <span class="hotkey-val">P</span>
+                    </button>
+                    <button type="button" class="hotkey-clear-btn" data-clear-hotkey="answer_key" title="Disable local key/mouse binding">×</button>
+                  </div>
                 </div>
 
                 <div class="subpage-row hotkey-row" data-action-key="copy_key">
@@ -726,9 +747,14 @@
                     <span class="hotkey-title">Copy Key</span>
                     <span class="hotkey-code">copy_key</span>
                   </div>
-                  <button type="button" class="hotkey-pill-btn" data-action-key="copy_key" title="Click to rebind (press keyboard or click mouse button)">
-                    <span class="hotkey-val">O</span>
-                  </button>
+                  <div class="hotkey-controls-cluster">
+                    <button type="button" class="ext-trigger-chip" data-ext-direct="copy_key" title="Enable local Wi-Fi Direct button">Direct</button>
+                    <button type="button" class="ext-trigger-chip" data-ext-server="copy_key" title="Enable Cloud Server Relay button">Server</button>
+                    <button type="button" class="hotkey-pill-btn" data-action-key="copy_key" title="Click to rebind (press keyboard or click mouse button)">
+                      <span class="hotkey-val">O</span>
+                    </button>
+                    <button type="button" class="hotkey-clear-btn" data-clear-hotkey="copy_key" title="Disable local key/mouse binding">×</button>
+                  </div>
                 </div>
 
                 <div class="subpage-row hotkey-row" data-action-key="info_key">
@@ -736,9 +762,62 @@
                     <span class="hotkey-title">Info Key</span>
                     <span class="hotkey-code">info_key</span>
                   </div>
-                  <button type="button" class="hotkey-pill-btn" data-action-key="info_key" title="Click to rebind (press keyboard or click mouse button)">
-                    <span class="hotkey-val">I</span>
-                  </button>
+                  <div class="hotkey-controls-cluster">
+                    <button type="button" class="ext-trigger-chip" data-ext-direct="info_key" title="Enable local Wi-Fi Direct button">Direct</button>
+                    <button type="button" class="ext-trigger-chip" data-ext-server="info_key" title="Enable Cloud Server Relay button">Server</button>
+                    <button type="button" class="hotkey-pill-btn" data-action-key="info_key" title="Click to rebind (press keyboard or click mouse button)">
+                      <span class="hotkey-val">I</span>
+                    </button>
+                    <button type="button" class="hotkey-clear-btn" data-clear-hotkey="info_key" title="Disable local key/mouse binding">×</button>
+                  </div>
+                </div>
+
+                <div class="subpage-row hotkey-row" data-action-key="context_key">
+                  <div class="hotkey-label-block">
+                    <span class="hotkey-title">Context Window</span>
+                    <span class="hotkey-code">context_key</span>
+                  </div>
+                  <div class="hotkey-controls-cluster">
+                    <button type="button" class="ext-trigger-chip" data-ext-direct="context_key" title="Enable local Wi-Fi Direct button">Direct</button>
+                    <button type="button" class="ext-trigger-chip" data-ext-server="context_key" title="Enable Cloud Server Relay button">Server</button>
+                    <button type="button" class="hotkey-pill-btn" data-action-key="context_key" title="Click to rebind (press keyboard or click mouse button)">
+                      <span class="hotkey-val">;</span>
+                    </button>
+                    <button type="button" class="hotkey-clear-btn" data-clear-hotkey="context_key" title="Disable local key/mouse binding">×</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Conditional External Trigger Connection Settings (only shown if Direct or Server is active) -->
+              <div id="externalTriggersSection" class="ext-triggers-section hidden">
+                <div id="extDirectCard" class="ext-settings-card hidden">
+                  <div class="config-group-header">
+                    <span class="group-header-label">Direct Local IP Connection</span>
+                    <span class="hotkey-code" id="extDirectPreview">http://127.0.0.1:8765</span>
+                  </div>
+                  <div class="cred-group">
+                    <label class="subpage-row" for="ext_direct_port">
+                      <span class="env-key-label">port</span>
+                      <input type="number" id="ext_direct_port" class="linear-input ext-port-input" min="1024" max="65535" value="8765" />
+                    </label>
+                    <label class="subpage-row" for="ext_direct_autoclose">
+                      <span class="env-key-label">auto_close_qr_on_connect</span>
+                      <input type="checkbox" id="ext_direct_autoclose" class="linear-switch" checked />
+                    </label>
+                  </div>
+                </div>
+
+                <div id="extServerCard" class="ext-settings-card hidden">
+                  <div class="config-group-header">
+                    <span class="group-header-label">Server Relay Connection</span>
+                    <button type="button" id="btnCopyRemoteUrl" class="linear-mini-btn" title="Copy web remote link">Copy /remote</button>
+                  </div>
+                  <div class="cred-group">
+                    <label class="subpage-row" for="ext_server_url">
+                      <span class="env-key-label">relay_url</span>
+                      <input type="text" id="ext_server_url" class="linear-input cred-input" placeholder="https://telegram-bot-tzmixqkmzq-ew.a.run.app" spellcheck="false" autocomplete="off" />
+                    </label>
+                  </div>
                 </div>
               </div>
 

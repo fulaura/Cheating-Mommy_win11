@@ -115,7 +115,19 @@ def _normalize_trigger(token: str) -> str:
 
 class HotkeyBinding:
     def __init__(self, raw: str | None, default: str):
-        val = str(raw).strip().lower() if raw is not None and str(raw).strip() else default
+        if raw is None:
+            val = str(default or "").strip().lower()
+        else:
+            val = str(raw).strip().lower()
+
+        if val in ("", "none", "off", "disabled", "null"):
+            self.raw = ""
+            self.modifiers: set[str] = set()
+            self.trigger = ""
+            self.disabled = True
+            return
+
+        self.disabled = False
         self.raw = val
         parts = [p.strip().lower() for p in self.raw.split("+") if p.strip()]
         self.modifiers = set()
@@ -133,9 +145,11 @@ class HotkeyBinding:
                 self.trigger = _normalize_trigger(p)
 
     def matches(self, event_trigger: str, active_mods: set[str]) -> bool:
+        if self.disabled or not self.trigger:
+            return False
         if self.trigger != event_trigger:
             return False
         return self.modifiers == active_mods
 
     def __str__(self) -> str:
-        return self.raw
+        return self.raw or "none"

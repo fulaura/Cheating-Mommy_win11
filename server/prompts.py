@@ -15,6 +15,13 @@ DEFAULT_USER_PROMPT = "Which options is/are the correct answer to the question i
 
 DEFAULT_CP_PROMPT = "Give answer to given question with details. Respond in JSON format like {\"Correct option\": \"<answer>\"}'"
 
+DEFAULT_TYPE_PROMPT = (
+    "Read the question in the image and provide ONLY the exact plain-text answer "
+    "ready to be typed directly into an answer text box. Do not include markdown, "
+    "bullet formatting, extra commentary, or surrounding quotes unless required by the answer. "
+    'Respond in JSON format like {"Correct option": "<answer>"}'
+)
+
 DEVICE_SYS_INSTRUCTION = """You are an expert exam-solving assistant specialized in reading photos of test questions, including handwritten notes on graph or lined paper, formulas, and printed exams.
 Analyze the image carefully:
 - The image may be a single photo or a vertical composite of 2 photos taken in sequence showing different parts or angles of the test question.

@@ -73,6 +73,16 @@ def default_config() -> dict[str, Any]:
             "copy_key": "o",
             "info_key": "i",
             "context_key": ";",
+            "type_key": "t",
+        },
+        "typing": {
+            "wpm": [120, 200],
+            "dwell_ms": [40, 85],
+            "typo_rate": 0.015,
+            "word_mistake_rate": 0.06,
+            "punctuation_pause_ms": [120, 280],
+            "word_pause_ms": [35, 110],
+            "save_to_clipboard": False,
         },
         "ui": {
             "window_pos": "mouse",

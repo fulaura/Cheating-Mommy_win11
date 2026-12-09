@@ -22,6 +22,7 @@ ACTION_KEYS: tuple[str, ...] = (
     "window_visibility",
     "answer_key",
     "copy_key",
+    "type_key",
     "info_key",
     "context_key",
 )
@@ -29,6 +30,7 @@ ACTION_KEYS: tuple[str, ...] = (
 ACTION_META: dict[str, dict[str, str]] = {
     "answer_key": {"title": "Find & Click Answer", "short": "Answer", "hint": "OCR + AI click"},
     "copy_key": {"title": "Copy Answer", "short": "Copy", "hint": "AI to clipboard"},
+    "type_key": {"title": "Solve & Type Answer", "short": "Type", "hint": "AI natural typing"},
     "info_key": {"title": "Log Answer", "short": "Info", "hint": "Overlay log only"},
     "context_key": {"title": "Context Window", "short": "Context", "hint": "Toggle context prompt"},
     "window_visibility": {"title": "Window Visibility", "short": "Window", "hint": "Show / hide overlay"},

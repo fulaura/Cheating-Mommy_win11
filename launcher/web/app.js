@@ -88,6 +88,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const current = htmlEl.getAttribute('data-theme') || 'dark';
     const next = current === 'dark' ? 'light' : 'dark';
     htmlEl.setAttribute('data-theme', next);
+    if (typeof refreshRulesVisualizer === 'function') refreshRulesVisualizer();
   });
 
   // 3. Page Navigation: Home Launcher <-> Settings Page / Config Page
@@ -108,6 +109,7 @@ document.addEventListener('DOMContentLoaded', () => {
       btnHome.classList.toggle('hidden', pageId === 'home');
     }
     document.body.classList.toggle('page-config-active', pageId === 'config');
+    if (typeof refreshRulesVisualizer === 'function') refreshRulesVisualizer();
   }
 
   pageButtons.forEach((btn) => {
@@ -806,6 +808,15 @@ document.addEventListener('DOMContentLoaded', () => {
       save_dir: 'device/captures',
       save_session_log: 'device/logs',
       device_context: ''
+    },
+    typing: {
+      wpm: [55, 80],
+      dwell_ms: [40, 85],
+      typo_rate: 0.015,
+      word_mistake_rate: 0.06,
+      punctuation_pause_ms: [120, 280],
+      word_pause_ms: [35, 110],
+      save_to_clipboard: false
     }
   };
 
@@ -820,7 +831,8 @@ document.addEventListener('DOMContentLoaded', () => {
         rulesState = {
           mouse: { ...DEFAULT_RULES.mouse, ...(parsed.mouse || {}) },
           ocr: { ...DEFAULT_RULES.ocr, ...(parsed.ocr || {}) },
-          device: { ...DEFAULT_RULES.device, ...(parsed.device || {}) }
+          device: { ...DEFAULT_RULES.device, ...(parsed.device || {}) },
+          typing: { ...DEFAULT_RULES.typing, ...(parsed.typing || {}) }
         };
       }
     } catch (_) {
@@ -852,7 +864,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // --- 2. Bindings State (hotkeys & external_triggers) ---
   const BINDINGS_STORAGE_KEY = 'cm_bindings_config_v1';
   const EXT_TRIGGERS_STORAGE_KEY = 'cm_external_triggers_v1';
-  const ACTION_KEYS_LIST = ['toggle_commands', 'window_visibility', 'answer_key', 'copy_key', 'info_key', 'context_key'];
+  const ACTION_KEYS_LIST = ['toggle_commands', 'window_visibility', 'answer_key', 'copy_key', 'type_key', 'info_key', 'context_key'];
   const DEFAULT_RELAY_URL = 'https://telegram-bot-tzmixqkmzq-ew.a.run.app';
   const DEFAULT_BINDINGS = {
     toggle_commands: 'l',
@@ -861,6 +873,7 @@ document.addEventListener('DOMContentLoaded', () => {
     visible_by_default: false,
     answer_key: 'p',
     copy_key: 'o',
+    type_key: 't',
     info_key: 'i',
     context_key: ';'
   };
@@ -870,6 +883,7 @@ document.addEventListener('DOMContentLoaded', () => {
       window_visibility: { direct: false, server: false },
       answer_key: { direct: false, server: false },
       copy_key: { direct: false, server: false },
+      type_key: { direct: false, server: false },
       info_key: { direct: false, server: false },
       context_key: { direct: false, server: false }
     },
@@ -950,7 +964,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function normalizeBindingsMap(obj) {
     if (!obj || typeof obj !== 'object') return {};
     const out = { ...obj };
-    ['toggle_commands', 'window_visibility', 'answer_key', 'copy_key', 'info_key', 'context_key'].forEach((k) => {
+    ['toggle_commands', 'window_visibility', 'answer_key', 'copy_key', 'type_key', 'info_key', 'context_key'].forEach((k) => {
       if (typeof out[k] === 'string') {
         out[k] = normalizeBindingValue(out[k]);
       }
@@ -1254,6 +1268,7 @@ document.addEventListener('DOMContentLoaded', () => {
     else if (tabId === 'credentials') renderCredentials();
 
     updateCredDirty();
+    if (typeof refreshRulesVisualizer === 'function') refreshRulesVisualizer();
   }
 
   // Botanical tab switching
@@ -1529,6 +1544,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       setNestedValue(rulesDraft, path, val);
       updateCredDirty();
+      if (path.startsWith('mouse.')) setVizDomain('mouse');
+      else if (path.startsWith('typing.')) setVizDomain('typing');
+      else refreshRulesVisualizer();
     };
     el.addEventListener('input', handler);
     el.addEventListener('change', handler);
@@ -1538,6 +1556,591 @@ document.addEventListener('DOMContentLoaded', () => {
     rulesDraft = JSON.parse(JSON.stringify(DEFAULT_RULES));
     renderRules();
     updateCredDirty();
+    refreshRulesVisualizer();
+  });
+
+  // --- Rules Live Floating Visualizer (Mouse Curve/Anim & Typing Wave/Live Text) ---
+  const VIZ_HIDDEN_KEY = 'cm.rulesVizHidden.v1';
+  const vizEl = document.getElementById('rulesVisualizer');
+  const vizCanvas = document.getElementById('rulesVizCanvas');
+  const vizTextWrap = document.getElementById('rulesVizTextWrap');
+  const vizTextOut = document.getElementById('rulesVizTextOutput');
+  const vizLiveWpm = document.getElementById('rulesVizLiveWpm');
+  const vizMistakeTag = document.getElementById('rulesVizMistakeTag');
+  const vizMeta = document.getElementById('rulesVizMeta');
+  const vizSubMouseEl = document.getElementById('vizSubMouse');
+  const vizSubTypingEl = document.getElementById('vizSubTyping');
+  const vizToggleBtn = document.getElementById('btnToggleRulesViz');
+  const vizHideBtn = document.getElementById('btnHideRulesViz');
+  const vizReplayBtn = document.getElementById('btnReplayRulesViz');
+
+  let vizHidden = false;
+  try {
+    vizHidden = localStorage.getItem(VIZ_HIDDEN_KEY) === 'true';
+  } catch (_) {}
+
+  const vizState = {
+    domain: 'mouse',
+    mouseSub: 'curve',
+    typingSub: 'wave',
+    rafId: null,
+    textTimer: null,
+    animRun: null,
+  };
+
+  function parsePairBounds(raw, defLow, defHigh, minLimit, maxLimit) {
+    if (Array.isArray(raw) && raw.length >= 2) {
+      let a = Number(raw[0]);
+      let b = Number(raw[1]);
+      if (!Number.isFinite(a)) a = defLow;
+      if (!Number.isFinite(b)) b = defHigh;
+      if (a > b) [a, b] = [b, a];
+      return [Math.max(minLimit, Math.min(maxLimit, a)), Math.max(minLimit, Math.min(maxLimit, b))];
+    }
+    const single = Array.isArray(raw) ? Number(raw[0]) : Number(raw);
+    const val = Number.isFinite(single) ? Math.max(minLimit, Math.min(maxLimit, single)) : defLow;
+    return [val, val];
+  }
+
+  function isRulesVizActive() {
+    return Boolean(vizEl) && currentPage === 'config' && currentConfigTab === 'rules' && !vizHidden;
+  }
+
+  function stopRulesVizLoops() {
+    if (vizState.rafId) {
+      cancelAnimationFrame(vizState.rafId);
+      vizState.rafId = null;
+    }
+    if (vizState.textTimer) {
+      clearTimeout(vizState.textTimer);
+      vizState.textTimer = null;
+    }
+  }
+
+  function syncVizCanvasSize() {
+    if (!vizCanvas) return null;
+    const rect = vizCanvas.getBoundingClientRect();
+    const w = Math.max(200, Math.round(rect.width || 278));
+    const h = Math.max(120, Math.round(rect.height || 164));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (vizCanvas.width !== Math.round(w * dpr) || vizCanvas.height !== Math.round(h * dpr)) {
+      vizCanvas.width = Math.round(w * dpr);
+      vizCanvas.height = Math.round(h * dpr);
+    }
+    const ctx = vizCanvas.getContext('2d');
+    if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+  }
+
+  function sampleBezierPath(p0, p1, curvePx, stepsCount, jitterPx, isSmooth, isIndirect) {
+    const dx = p1.x - p0.x;
+    const dy = p1.y - p0.y;
+    const dist = Math.hypot(dx, dy);
+    const midX = p0.x + dx * 0.5;
+    const midY = p0.y + dy * 0.5;
+    const perpX = dist > 0 ? -dy / dist : 0;
+    const perpY = dist > 0 ? dx / dist : 0;
+    const ctrlX = isIndirect ? midX + perpX * curvePx : midX;
+    const ctrlY = isIndirect ? midY + perpY * curvePx : midY;
+
+    if (!isSmooth) {
+      return [p0, p1];
+    }
+
+    const n = Math.max(2, Math.min(80, Math.round(stepsCount)));
+    const pts = [p0];
+    for (let i = 1; i <= n; i++) {
+      const t = i / n;
+      const k = t * t * (3 - 2 * t);
+      const inv = 1 - k;
+      let sx = inv * inv * p0.x + 2 * inv * k * ctrlX + k * k * p1.x;
+      let sy = inv * inv * p0.y + 2 * inv * k * ctrlY + k * k * p1.y;
+      if (jitterPx > 0 && i < n) {
+        sx += Math.sin(i * 2.7 + curvePx) * jitterPx * 0.7;
+        sy += Math.cos(i * 3.1 + curvePx) * jitterPx * 0.7;
+      }
+      pts.push({ x: sx, y: sy });
+    }
+    return pts;
+  }
+
+  function drawStroke(ctx, pts, color, width, dash) {
+    if (!pts.length) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (dash) ctx.setLineDash(dash);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function renderMouseCurve() {
+    const sized = syncVizCanvasSize();
+    if (!sized || !sized.ctx) return;
+    const { ctx, w, h } = sized;
+    const m = rulesDraft.mouse || DEFAULT_RULES.mouse;
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+
+    ctx.clearRect(0, 0, w, h);
+
+    const gridColor = isLight ? 'rgba(0,0,0,0.055)' : 'rgba(255,255,255,0.05)';
+    ctx.strokeStyle = gridColor;
+    ctx.lineWidth = 1;
+    for (let gx = 28; gx < w; gx += 34) {
+      ctx.beginPath();
+      ctx.moveTo(gx, 8);
+      ctx.lineTo(gx, h - 8);
+      ctx.stroke();
+    }
+    for (let gy = 28; gy < h; gy += 34) {
+      ctx.beginPath();
+      ctx.moveTo(8, gy);
+      ctx.lineTo(w - 8, gy);
+      ctx.stroke();
+    }
+
+    const p0 = { x: 24, y: h - 22 };
+    const p1 = { x: w - 24, y: 22 };
+    const [cMin, cMax] = parsePairBounds(m.curve_strength, 20, 80, -300, 300);
+    const [sMin, sMax] = parsePairBounds(m.steps, 20, 80, 1, 250);
+    const [jMin, jMax] = parsePairBounds(m.jitter, 0, 5, 0, 40);
+    const [dMin, dMax] = parsePairBounds(m.duration, 0.28, 0.45, 0.01, 5);
+    const isSmooth = m.smooth !== false;
+    const isIndirect = String(m.path_mode || 'indirect').toLowerCase() === 'indirect';
+    const avgSteps = (sMin + sMax) / 2;
+    const cMid = (cMin + cMax) / 2;
+    const scale = 0.52;
+
+    if (isSmooth) {
+      if (jMax > 0) {
+        drawStroke(ctx, sampleBezierPath(p0, p1, cMax * scale + jMax * 1.4, avgSteps, jMax * 0.9, true, isIndirect), 'rgba(214, 184, 116, 0.55)', 1.25);
+        drawStroke(ctx, sampleBezierPath(p0, p1, cMin * scale - jMax * 1.4, avgSteps, jMax * 0.9, true, isIndirect), 'rgba(214, 184, 116, 0.45)', 1.25);
+      }
+      if (isIndirect) {
+        drawStroke(ctx, sampleBezierPath(p0, p1, cMax * scale, avgSteps, 0, true, true), '#b5da61', 1.6);
+        drawStroke(ctx, sampleBezierPath(p0, p1, cMin * scale, avgSteps, 0, true, true), '#9bc46b', 1.5);
+      }
+      const midPts = sampleBezierPath(p0, p1, cMid * scale, avgSteps, (jMin + jMax) * 0.28, true, isIndirect);
+      drawStroke(ctx, midPts, '#36c77d', 2.2);
+
+      const dotStride = Math.max(1, Math.floor(midPts.length / 18));
+      ctx.fillStyle = isLight ? 'rgba(40,120,75,0.72)' : 'rgba(176, 240, 198, 0.78)';
+      for (let i = 0; i < midPts.length; i += dotStride) {
+        ctx.beginPath();
+        ctx.arc(midPts[i].x, midPts[i].y, 1.55, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      drawStroke(ctx, [p0, p1], '#d6b874', 1.8, [5, 4]);
+    }
+
+    ctx.fillStyle = isLight ? '#4b5563' : '#9ca3af';
+    ctx.beginPath();
+    ctx.arc(p0.x, p0.y, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#36c77d';
+    ctx.beginPath();
+    ctx.arc(p1.x, p1.y, 3.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (vizMeta) {
+      const spd = Number(m.speed || 0);
+      const timing = spd > 0 ? `${spd}px/s` : `${dMin.toFixed(2)}–${dMax.toFixed(2)}s`;
+      vizMeta.textContent = isSmooth
+        ? `${timing} · ${Math.round(sMin)}–${Math.round(sMax)} steps · curve ${Math.round(cMin)}–${Math.round(cMax)}px`
+        : 'smooth: off (instant jump)';
+    }
+  }
+
+  function startMouseAnimation(targetOverride) {
+    stopRulesVizLoops();
+    const sized = syncVizCanvasSize();
+    if (!sized || !sized.ctx) return;
+    const { w, h } = sized;
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+
+    function makeHop(fromPt, toPt) {
+      const m = rulesDraft.mouse || DEFAULT_RULES.mouse;
+      const isSmooth = m.smooth !== false;
+      const isIndirect = String(m.path_mode || 'indirect').toLowerCase() === 'indirect';
+      const [cMin, cMax] = parsePairBounds(m.curve_strength, 20, 80, -300, 300);
+      const [sMin, sMax] = parsePairBounds(m.steps, 20, 80, 1, 250);
+      const [jMin, jMax] = parsePairBounds(m.jitter, 0, 5, 0, 40);
+      const [dMin, dMax] = parsePairBounds(m.duration, 0.28, 0.45, 0.02, 4);
+      const curveVal = (cMin + Math.random() * (cMax - cMin)) * 0.55;
+      const stepsVal = sMin + Math.random() * (sMax - sMin);
+      const jitterVal = (jMin + Math.random() * (jMax - jMin)) * 0.7;
+      const dist = Math.hypot(toPt.x - fromPt.x, toPt.y - fromPt.y);
+      const spd = Number(m.speed || 0);
+      let durMs = (dMin + Math.random() * (dMax - dMin)) * 1000;
+      if (spd > 0 && dist > 0) durMs = Math.max(120, Math.min(2200, (dist / (spd * 0.45)) * 1000));
+      if (!isSmooth) durMs = 110;
+      return {
+        from: fromPt,
+        to: toPt,
+        pts: sampleBezierPath(fromPt, toPt, curveVal, stepsVal, jitterVal, isSmooth, isIndirect),
+        startTs: performance.now(),
+        durMs,
+        pauseUntil: 0,
+      };
+    }
+
+    const pStart = vizState.animRun?.curPos || { x: 28, y: h - 26 };
+    const pEnd = targetOverride || { x: w - 30, y: 26 };
+    vizState.animRun = makeHop(pStart, pEnd);
+    vizState.animRun.curPos = pStart;
+
+    function tick(now) {
+      if (!isRulesVizActive() || vizState.domain !== 'mouse' || vizState.mouseSub !== 'anim') {
+        vizState.rafId = null;
+        return;
+      }
+      const curSized = syncVizCanvasSize();
+      if (!curSized || !curSized.ctx) return;
+      const { ctx, w: cw, h: ch } = curSized;
+      const run = vizState.animRun;
+      ctx.clearRect(0, 0, cw, ch);
+
+      const elapsed = now - run.startTs;
+      const frac = Math.min(1, elapsed / Math.max(1, run.durMs));
+      const posIdx = Math.min(run.pts.length - 1, Math.floor(frac * (run.pts.length - 1)));
+      const head = run.pts[posIdx] || run.to;
+      run.curPos = head;
+
+      drawStroke(ctx, run.pts, isLight ? 'rgba(96,124,62,0.18)' : 'rgba(142,172,102,0.18)', 1.2, [3, 3]);
+      drawStroke(ctx, run.pts.slice(0, posIdx + 1), '#36c77d', 2.0);
+
+      // Destination marker & arrival click ripple
+      ctx.strokeStyle = 'rgba(169, 209, 118, 0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(run.to.x, run.to.y, 4.5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (frac >= 1) {
+        if (!run.pauseUntil) run.pauseUntil = now + 520;
+        const rp = Math.min(1, (now - (run.pauseUntil - 520)) / 420);
+        ctx.strokeStyle = `rgba(54, 199, 125, ${(1 - rp) * 0.75})`;
+        ctx.beginPath();
+        ctx.arc(run.to.x, run.to.y, 5 + rp * 11, 0, Math.PI * 2);
+        ctx.stroke();
+        if (now >= run.pauseUntil) {
+          const nextTo = {
+            x: 24 + Math.random() * (cw - 48),
+            y: 22 + Math.random() * (ch - 44),
+          };
+          vizState.animRun = makeHop(run.to, nextTo);
+          vizState.animRun.curPos = run.to;
+        }
+      }
+
+      // Cursor pointer arrow
+      ctx.save();
+      ctx.translate(head.x, head.y);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, 12);
+      ctx.lineTo(3.4, 9.2);
+      ctx.lineTo(6.2, 13.8);
+      ctx.lineTo(8.1, 12.8);
+      ctx.lineTo(5.2, 8.2);
+      ctx.lineTo(9.4, 7.6);
+      ctx.closePath();
+      ctx.fillStyle = isLight ? '#15171a' : '#f4f6f8';
+      ctx.fill();
+      ctx.strokeStyle = '#36c77d';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.restore();
+
+      vizState.rafId = requestAnimationFrame(tick);
+    }
+
+    vizState.rafId = requestAnimationFrame(tick);
+  }
+
+  function renderTypingWave() {
+    const sized = syncVizCanvasSize();
+    if (!sized || !sized.ctx) return;
+    const { ctx, w, h } = sized;
+    const tCfg = rulesDraft.typing || DEFAULT_RULES.typing;
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+    const [wMin, wMax] = parsePairBounds(tCfg.wpm, 55, 80, 15, 250);
+    const [dMin, dMax] = parsePairBounds(tCfg.dwell_ms, 40, 85, 8, 400);
+    const typoR = Math.max(0, Math.min(0.2, Number(tCfg.typo_rate ?? 0.015)));
+    const wordR = Math.max(0, Math.min(0.5, Number(tCfg.word_mistake_rate ?? 0.06)));
+
+    ctx.clearRect(0, 0, w, h);
+
+    const padX = 16;
+    const padTop = 18;
+    const padBot = 24;
+    const plotW = w - padX * 2;
+    const plotH = h - padTop - padBot;
+    const yFloor = Math.max(10, wMin - 15);
+    const yCeil = Math.min(265, wMax + 15);
+    const toY = (val) => padTop + plotH * (1 - (val - yFloor) / Math.max(1, yCeil - yFloor));
+
+    // Shaded [wMin, wMax] swing band
+    const yTop = toY(wMax);
+    const yBot = toY(wMin);
+    ctx.fillStyle = isLight ? 'rgba(96, 124, 62, 0.1)' : 'rgba(142, 172, 102, 0.1)';
+    ctx.fillRect(padX, yTop, plotW, Math.max(2, yBot - yTop));
+
+    drawStroke(ctx, [{ x: padX, y: yTop }, { x: w - padX, y: yTop }], 'rgba(169,209,118,0.35)', 1, [3, 3]);
+    drawStroke(ctx, [{ x: padX, y: yBot }, { x: w - padX, y: yBot }], 'rgba(169,209,118,0.35)', 1, [3, 3]);
+
+    // Simulated swinging WPM samples
+    const N = 44;
+    const pts = [];
+    let cur = (wMin + wMax) / 2;
+    let phase = 0.7;
+    let drift = 0.5;
+    for (let i = 0; i < N; i++) {
+      phase += 0.29;
+      drift = Math.max(0, Math.min(1, drift + Math.sin(i * 1.93) * 0.14));
+      const targetNorm = 0.55 * (0.5 + 0.5 * Math.sin(phase)) + 0.45 * drift;
+      const target = wMin + (wMax - wMin) * targetNorm;
+      cur += (target - cur) * 0.36;
+      const x = padX + (i / (N - 1)) * plotW;
+      pts.push({ x, y: toY(cur), cur });
+
+      // Subtle dwell bar near bottom
+      const dwellFrac = (dMin + ((i * 7) % 10) / 9 * (dMax - dMin)) / 140;
+      const barH = Math.min(10, Math.max(2, dwellFrac * 10));
+      ctx.fillStyle = isLight ? 'rgba(96,124,62,0.28)' : 'rgba(142,172,102,0.28)';
+      ctx.fillRect(x - 1, h - 14 - barH, 2, barH);
+    }
+    drawStroke(ctx, pts, '#36c77d', 2.0);
+
+    // Mistake dip markers (amber) proportional to typo_rate + word_mistake_rate
+    const mistakeTotal = typoR + wordR * 0.6;
+    const markerCount = mistakeTotal <= 0 ? 0 : Math.min(4, Math.max(1, Math.round(mistakeTotal * 20)));
+    ctx.fillStyle = '#d6b874';
+    for (let m = 0; m < markerCount; m++) {
+      const idx = Math.min(N - 2, Math.max(2, Math.round(((m + 0.5) / markerCount) * (N - 4))));
+      ctx.beginPath();
+      ctx.arc(pts[idx].x, pts[idx].y, 3.0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = isLight ? '#555d69' : '#8a8f98';
+    ctx.font = '10px ui-monospace, monospace';
+    ctx.fillText(`${Math.round(wMax)}`, padX + 2, Math.max(11, yTop - 3));
+    ctx.fillText(`${Math.round(wMin)} wpm`, padX + 2, Math.min(h - 17, yBot + 10));
+
+    if (vizMeta) {
+      vizMeta.textContent = `${Math.round(wMin)}–${Math.round(wMax)} WPM · dwell ${Math.round(dMin)}–${Math.round(dMax)}ms · err ${(typoR * 100).toFixed(1)}% / ${(wordR * 100).toFixed(0)}%`;
+    }
+  }
+
+  function startTypingLiveText() {
+    stopRulesVizLoops();
+    if (!vizTextOut) return;
+    const sample = 'The quick algorithm adapts speed naturally, fixes occasional typos, and pauses cleanly.';
+    const tCfg = rulesDraft.typing || DEFAULT_RULES.typing;
+    const [wMin, wMax] = parsePairBounds(tCfg.wpm, 55, 80, 15, 250);
+    const typoR = Math.max(0, Math.min(0.2, Number(tCfg.typo_rate ?? 0.015)));
+    const wordR = Math.max(0, Math.min(0.5, Number(tCfg.word_mistake_rate ?? 0.06)));
+    const [pMin, pMax] = parsePairBounds(tCfg.punctuation_pause_ms, 120, 280, 0, 2000);
+    const [wdMin, wdMax] = parsePairBounds(tCfg.word_pause_ms, 35, 110, 0, 2000);
+
+    // Pre-build a clean mistake plan if rates > 0 so user sees mistakes & fixes dynamically
+    const events = [];
+    let phase = Math.random() * Math.PI * 2;
+    let drift = 0.5;
+    let curWpm = (wMin + wMax) / 2;
+    let i = 0;
+    const neighbors = { e: 'r', a: 's', i: 'o', t: 'r', s: 'a', n: 'm', l: 'k', o: 'p', r: 't', c: 'v' };
+
+    while (i < sample.length) {
+      const ch = sample[i];
+      // Check word mistake on lowercase words >= 4 chars
+      if (wordR > 0 && ch >= 'a' && ch <= 'z') {
+        let j = i;
+        while (j < sample.length && sample[j] >= 'a' && sample[j] <= 'z') j++;
+        if (j - i >= 5 && Math.random() < wordR) {
+          const m = 1 + Math.floor(Math.random() * (j - i - 3));
+          for (let k = 0; k < m; k++) events.push({ type: 'char', ch: sample[i + k] });
+          const wrong = neighbors[sample[i + m]] || 'x';
+          const over = 1 + Math.floor(Math.random() * Math.min(2, j - i - m - 1));
+          const wrongStr = wrong + sample.slice(i + m + 1, i + m + 1 + over);
+          for (const wc of wrongStr) events.push({ type: 'char', ch: wc, mistake: 'word' });
+          events.push({ type: 'pause', ms: 210, tag: 'word fix' });
+          for (let b = 0; b < wrongStr.length; b++) events.push({ type: 'bs', ms: 72 });
+          for (let k = m; k < j - i; k++) events.push({ type: 'char', ch: sample[i + k] });
+          i = j;
+          continue;
+        }
+      }
+      if (typoR > 0 && i > 1 && i < sample.length - 1 && neighbors[ch] && Math.random() < typoR) {
+        events.push({ type: 'char', ch: neighbors[ch], mistake: 'typo' });
+        events.push({ type: 'pause', ms: 160, tag: 'typo fix' });
+        events.push({ type: 'bs', ms: 70 });
+      }
+      events.push({ type: 'char', ch });
+      i++;
+    }
+
+    let rendered = '';
+    let step = 0;
+    vizTextOut.textContent = '';
+    if (vizMistakeTag) vizMistakeTag.classList.remove('active');
+
+    function nextStep() {
+      if (!isRulesVizActive() || vizState.domain !== 'typing' || vizState.typingSub !== 'text') {
+        vizState.textTimer = null;
+        return;
+      }
+      if (step >= events.length) {
+        vizState.textTimer = setTimeout(() => {
+          rendered = '';
+          step = 0;
+          vizTextOut.textContent = '';
+          nextStep();
+        }, 1200);
+        return;
+      }
+
+      const ev = events[step++];
+      if (ev.type === 'pause') {
+        if (vizMistakeTag) {
+          vizMistakeTag.textContent = ev.tag || 'fix';
+          vizMistakeTag.classList.add('active');
+        }
+        vizState.textTimer = setTimeout(nextStep, ev.ms);
+        return;
+      }
+      if (ev.type === 'bs') {
+        rendered = rendered.slice(0, -1);
+        vizTextOut.textContent = rendered;
+        vizState.textTimer = setTimeout(nextStep, ev.ms);
+        return;
+      }
+
+      if (!ev.mistake && vizMistakeTag) vizMistakeTag.classList.remove('active');
+      rendered += ev.ch;
+      vizTextOut.textContent = rendered;
+
+      phase += 0.28;
+      drift = Math.max(0, Math.min(1, drift + (Math.random() - 0.5) * 0.22));
+      const target = wMin + (wMax - wMin) * (0.55 * (0.5 + 0.5 * Math.sin(phase)) + 0.45 * drift);
+      curWpm += (target - curWpm) * 0.34;
+      if (vizLiveWpm) vizLiveWpm.textContent = `${Math.round(curWpm)} WPM`;
+
+      let delay = (60000 / (curWpm * 5)) * (0.75 + Math.random() * 0.5);
+      if (ev.ch === ' ') delay += wdMin + Math.random() * (wdMax - wdMin);
+      else if (',.?!'.includes(ev.ch)) delay += pMin + Math.random() * (pMax - pMin);
+      vizState.textTimer = setTimeout(nextStep, Math.max(24, delay));
+    }
+
+    nextStep();
+  }
+
+  function updateVizTabsUI() {
+    if (!vizEl) return;
+    vizEl.classList.toggle('is-hidden', !isRulesVizActive());
+    if (vizToggleBtn) {
+      vizToggleBtn.setAttribute('aria-pressed', vizHidden ? 'false' : 'true');
+      vizToggleBtn.title = vizHidden ? 'Show live visualizer' : 'Hide live visualizer';
+    }
+    vizEl.querySelectorAll('[data-viz-domain]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-viz-domain') === vizState.domain);
+    });
+    vizSubMouseEl?.classList.toggle('hidden', vizState.domain !== 'mouse');
+    vizSubTypingEl?.classList.toggle('hidden', vizState.domain !== 'typing');
+
+    const activeSub = vizState.domain === 'mouse' ? vizState.mouseSub : vizState.typingSub;
+    (vizState.domain === 'mouse' ? vizSubMouseEl : vizSubTypingEl)?.querySelectorAll('[data-viz-sub]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-viz-sub') === activeSub);
+    });
+
+    const isTextMode = vizState.domain === 'typing' && vizState.typingSub === 'text';
+    vizCanvas?.classList.toggle('hidden', isTextMode);
+    vizTextWrap?.classList.toggle('hidden', !isTextMode);
+    vizReplayBtn?.classList.toggle('hidden', !(activeSub === 'anim' || isTextMode));
+  }
+
+  function refreshRulesVisualizer() {
+    updateVizTabsUI();
+    stopRulesVizLoops();
+    if (!isRulesVizActive()) return;
+
+    if (vizState.domain === 'mouse') {
+      if (vizState.mouseSub === 'anim') startMouseAnimation();
+      else renderMouseCurve();
+    } else {
+      if (vizState.typingSub === 'text') startTypingLiveText();
+      else renderTypingWave();
+    }
+  }
+
+  function setVizDomain(domain) {
+    if (vizState.domain === domain) {
+      refreshRulesVisualizer();
+      return;
+    }
+    vizState.domain = domain;
+    refreshRulesVisualizer();
+  }
+
+  vizEl?.querySelectorAll('[data-viz-domain]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setVizDomain(btn.getAttribute('data-viz-domain') || 'mouse');
+    });
+  });
+
+  vizSubMouseEl?.querySelectorAll('[data-viz-sub]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      vizState.mouseSub = btn.getAttribute('data-viz-sub') || 'curve';
+      refreshRulesVisualizer();
+    });
+  });
+
+  vizSubTypingEl?.querySelectorAll('[data-viz-sub]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      vizState.typingSub = btn.getAttribute('data-viz-sub') || 'wave';
+      refreshRulesVisualizer();
+    });
+  });
+
+  vizHideBtn?.addEventListener('click', () => {
+    vizHidden = true;
+    try { localStorage.setItem(VIZ_HIDDEN_KEY, 'true'); } catch (_) {}
+    refreshRulesVisualizer();
+  });
+
+  vizToggleBtn?.addEventListener('click', () => {
+    vizHidden = !vizHidden;
+    try { localStorage.setItem(VIZ_HIDDEN_KEY, vizHidden ? 'true' : 'false'); } catch (_) {}
+    refreshRulesVisualizer();
+  });
+
+  vizReplayBtn?.addEventListener('click', () => refreshRulesVisualizer());
+
+  vizCanvas?.addEventListener('click', (e) => {
+    if (vizState.domain !== 'mouse' || vizState.mouseSub !== 'anim') return;
+    const rect = vizCanvas.getBoundingClientRect();
+    startMouseAnimation({
+      x: Math.max(12, Math.min(rect.width - 12, e.clientX - rect.left)),
+      y: Math.max(12, Math.min(rect.height - 12, e.clientY - rect.top)),
+    });
+  });
+
+  document.getElementById('rulesMouseGroup')?.addEventListener('focusin', () => {
+    if (vizState.domain !== 'mouse') setVizDomain('mouse');
+  });
+  document.getElementById('rulesTypingGroup')?.addEventListener('focusin', () => {
+    if (vizState.domain !== 'typing') setVizDomain('typing');
+  });
+
+  window.addEventListener('resize', () => {
+    if (isRulesVizActive()) refreshRulesVisualizer();
   });
 
   // --- Bindings Listeners ---
@@ -1868,6 +2471,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (isTabDirty('rules')) {
       rulesDraft = JSON.parse(JSON.stringify(rulesState));
       renderRules();
+      refreshRulesVisualizer();
     }
 
     if (isTabDirty('bindings')) {
@@ -1920,6 +2524,7 @@ document.addEventListener('DOMContentLoaded', () => {
   window.CheatingMommyLauncher.getConfig = () => ({
     mouse: JSON.parse(JSON.stringify(rulesState.mouse)),
     ocr: JSON.parse(JSON.stringify(rulesState.ocr)),
+    typing: JSON.parse(JSON.stringify(rulesState.typing)),
     hotkeys: { ...bindingsState },
     external_triggers: JSON.parse(JSON.stringify(extTriggersState)),
     ui: JSON.parse(JSON.stringify(appearanceState.ui)),
@@ -1930,6 +2535,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (cfg.mouse) rulesState.mouse = JSON.parse(JSON.stringify(cfg.mouse));
     if (cfg.ocr) rulesState.ocr = JSON.parse(JSON.stringify(cfg.ocr));
     if (cfg.device) rulesState.device = JSON.parse(JSON.stringify(cfg.device));
+    if (cfg.typing) rulesState.typing = { ...DEFAULT_RULES.typing, ...JSON.parse(JSON.stringify(cfg.typing)) };
     if (cfg.hotkeys) bindingsState = normalizeBindingsMap({ ...DEFAULT_BINDINGS, ...cfg.hotkeys });
     if (cfg.external_triggers) extTriggersState = normalizeExternalTriggers(cfg.external_triggers);
     if (cfg.ui) appearanceState.ui = JSON.parse(JSON.stringify(cfg.ui));
@@ -1946,6 +2552,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderBindings();
     renderAppearance();
     updateCredDirty();
+    refreshRulesVisualizer();
   };
 
   // 7. Keyboard Shortcuts (⌘1, ⌘2, ⌘3, Escape)

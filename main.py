@@ -12,8 +12,9 @@ from core.logger import PerfTimer, is_debug_enabled
 from core.security import enforce_runtime_security
 from input.external_triggers import ExternalTriggerManager
 from input.listener import start_global_listener
+from input.typer import type_text_natural
 from server.engine import solve_quiz, warmup_ai_connection
-from server.prompts import DEFAULT_CP_PROMPT
+from server.prompts import DEFAULT_CP_PROMPT, DEFAULT_TYPE_PROMPT
 from server.schemas import normalize_correct_options
 from ui.overlay import OverlayWindow
 from vision.capture import (
@@ -193,6 +194,54 @@ def action_ai_log_only(ctx: AppContext) -> None:
     ctx.log(f"Correct option: {model_response.get('Correct option')}")
 
 
+def action_ai_type(ctx: AppContext) -> None:
+    ctx.refresh_if_modified()
+    ocr_cfg = ctx.config.get("ocr", {})
+    typing_cfg = ctx.config.get("typing", {})
+    screenshot = take_screenshot()
+    crop_bbox = normalize_crop_bbox(ocr_cfg.get("crop_bbox"))
+    crop_clamp = bool(ocr_cfg.get("crop_clamp", True))
+    cropped = crop_image(screenshot, crop_bbox, clamp=crop_clamp) if crop_bbox else screenshot
+
+    try:
+        model_response = solve_quiz(
+            cropped,
+            prompt=DEFAULT_TYPE_PROMPT,
+            config=ctx.config,
+            creds=ctx.credentials,
+            app_version=ctx.app_version,
+            enable_google_search=False,
+            context=ctx.custom_context,
+        )
+    except Exception as e:
+        print(f"Error calling AI: {e}", file=sys.stderr)
+        ctx.log(f"AI error: {e}")
+        return
+
+    options = normalize_correct_options(model_response.get("Correct option"))
+    text = "\n".join(str(opt) for opt in options if str(opt).strip()).strip()
+    if not text:
+        ctx.log("Typing skipped: empty AI response")
+        return
+
+    if bool(typing_cfg.get("save_to_clipboard", False)):
+        copy_to_clipboard(text)
+
+    ctx.log(f"Typing ({len(text)} chars)...")
+    ctx.typing_cancel.clear()
+    ctx.typing_active.set()
+    try:
+        completed = type_text_natural(
+            text,
+            typing_cfg=typing_cfg,
+            cancel_event=ctx.typing_cancel,
+        )
+    finally:
+        ctx.typing_active.clear()
+
+    ctx.log("Typed answer" if completed else "Typing cancelled")
+
+
 def main() -> int:
     enforce_runtime_security()
     parser = argparse.ArgumentParser(description="Cheating Mommy - Quiz Assistant")
@@ -295,8 +344,11 @@ def main() -> int:
         on_copy=lambda key="o": _trigger_action(key, lambda: action_ans_cp(ctx)),
         on_info=lambda key="i": _trigger_action(key, lambda: action_ai_log_only(ctx)),
         on_context=lambda key=";": _handle_context(key),
+        on_type=lambda key="t": _trigger_action(key, lambda: action_ai_type(ctx)),
         on_exit=_do_exit,
         commands_enabled_getter=lambda: ctx.commands_enabled,
+        is_typing_getter=lambda: ctx.typing_active.is_set(),
+        on_cancel_typing=ctx.cancel_typing,
         debug=args.debug,
     )
 
@@ -308,6 +360,7 @@ def main() -> int:
         "window_visibility": ctx.toggle_window,
         "answer_key": lambda: _trigger_action("remote:answer", lambda: action_find_answer(ctx)),
         "copy_key": lambda: _trigger_action("remote:copy", lambda: action_ans_cp(ctx)),
+        "type_key": lambda: _trigger_action("remote:type", lambda: action_ai_type(ctx)),
         "info_key": lambda: _trigger_action("remote:info", lambda: action_ai_log_only(ctx)),
         "context_key": lambda: ui.root.after(0, lambda: _handle_context("remote:context")),
     }

@@ -507,22 +507,27 @@
           <div id="config-tab-rules" class="config-tab-panel hidden" role="tabpanel" aria-label="Rules">
             <div class="config-panel">
               <img class="config-flower" src="ref/button%20ref/enclosure-2.png" alt="" aria-hidden="true" />
-              <svg class="config-branch-svg" viewBox="0 0 560 430" preserveAspectRatio="none" aria-hidden="true">
+              <svg class="config-branch-svg rules-branch-svg" viewBox="0 0 560 1100" preserveAspectRatio="none" aria-hidden="true">
                 <path
                   class="config-branch-fill"
-                  d="M 548,14 C 470,10 400,18 320,12 C 240,7 170,16 96,13 C 64,12 40,13 30,18 C 22,21 21,32 20,52 C 18,120 25,200 16,268 C 12,318 20,360 12,400 C 10,410 18,415 30,414 C 140,408 230,418 330,412 C 420,407 490,416 548,410 C 543,330 552,200 546,120 C 543,70 551,40 548,14 Z"
+                  d="M 548,14 C 470,10 400,18 320,12 C 240,8 170,16 96,13 C 64,12 40,13 30,18 C 22,22 21,38 20,70 C 18,260 24,520 16,740 C 12,880 20,990 12,1072 C 10,1084 18,1088 30,1087 C 140,1081 230,1090 330,1084 C 420,1079 490,1088 548,1082 C 543,860 552,520 546,280 C 543,140 551,60 548,14 Z"
                 />
                 <path
                   class="config-branch-line"
-                  d="M 548,14 C 470,10 400,18 320,12 C 240,7 170,16 96,13 C 64,12 40,13 30,18 C 22,21 21,32 20,52 C 18,120 25,200 16,268 C 12,318 20,360 12,400 C 10,410 18,415 30,414 C 140,408 230,418 330,412 C 420,407 490,416 548,410 C 543,330 552,200 546,120 C 543,70 551,40 548,14 Z"
+                  d="M 548,14 C 470,10 400,18 320,12 C 240,8 170,16 96,13 C 64,12 40,13 30,18 C 22,22 21,38 20,70 C 18,260 24,520 16,740 C 12,880 20,990 12,1072 C 10,1084 18,1088 30,1087 C 140,1081 230,1090 330,1084 C 420,1079 490,1088 548,1082 C 543,860 552,520 546,280 C 543,140 551,60 548,14 Z"
                 />
-                <path class="config-branch-twig" d="M 300,12.5 C 310,6 318,2 332,0 M 120,413 C 130,420 138,426 152,428 M 392,409 C 402,416 410,421 423,422" />
-                <path class="config-branch-leaf" d="M 332,0 C 336,-5 343,-3 347,2 C 341,4 335,4 332,0 Z M 152,428 C 156,423 163,425 167,430 C 161,432 155,432 152,428 Z M 423,422 C 427,417 434,419 438,424 C 432,426 426,426 423,422 Z" />
+                <path class="config-branch-twig" d="M 300,12.5 C 310,6 318,2 332,0 M 120,1085 C 130,1092 138,1097 152,1099 M 392,1081 C 402,1088 410,1093 423,1095" />
+                <path class="config-branch-leaf" d="M 332,0 C 336,-5 343,-3 347,2 C 341,4 335,4 332,0 Z M 152,1099 C 156,1094 163,1096 167,1101 C 161,1103 155,1103 152,1099 Z M 423,1095 C 427,1090 434,1092 438,1097 C 432,1099 426,1099 423,1095 Z" />
               </svg>
 
               <div class="config-panel-head">
                 <h3 class="subpage-subtitle">Rules</h3>
                 <div class="credentials-actions">
+                  <button type="button" id="btnToggleRulesViz" class="rules-viz-quiet-btn" title="Toggle live curve preview" aria-label="Toggle live curve preview" aria-pressed="true">
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M1.5 11.5 C4 11.5, 5 4.5, 8 7.5 C10.5 10, 12 3.5, 14.5 4.5" />
+                    </svg>
+                  </button>
                   <button type="button" id="btnResetRules" class="linear-mini-btn" title="Reset rules to default configuration">Defaults</button>
                 </div>
               </div>
@@ -644,8 +649,104 @@
                   <input type="text" class="config-mono-input" id="rule_device_context" data-rules-path="device.device_context" value="" placeholder="context string" spellcheck="false" />
                 </div>
               </div>
+
+              <!-- Group 4: Natural Typing -->
+              <div class="config-group-header">
+                <span class="group-header-label">Natural Typing</span>
+              </div>
+              <div class="cred-group" id="rulesTypingGroup">
+                <div class="subpage-row">
+                  <span class="env-key-label">wpm [min, max]</span>
+                  <div class="range-dual-input">
+                    <input type="number" step="1" class="range-num-input" id="rule_typing_wpm_0" data-rules-path="typing.wpm.0" value="55" />
+                    <span class="range-dash">—</span>
+                    <input type="number" step="1" class="range-num-input" id="rule_typing_wpm_1" data-rules-path="typing.wpm.1" value="80" />
+                  </div>
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">dwell_ms [min, max]</span>
+                  <div class="range-dual-input">
+                    <input type="number" step="1" class="range-num-input" id="rule_typing_dwell_0" data-rules-path="typing.dwell_ms.0" value="40" />
+                    <span class="range-dash">—</span>
+                    <input type="number" step="1" class="range-num-input" id="rule_typing_dwell_1" data-rules-path="typing.dwell_ms.1" value="85" />
+                  </div>
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">typo_rate</span>
+                  <input type="number" step="0.005" min="0" max="0.2" class="config-mono-input" id="rule_typing_typo_rate" data-rules-path="typing.typo_rate" value="0.015" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">word_mistake_rate</span>
+                  <input type="number" step="0.01" min="0" max="0.5" class="config-mono-input" id="rule_typing_word_mistake_rate" data-rules-path="typing.word_mistake_rate" value="0.06" />
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">punctuation_pause_ms [min, max]</span>
+                  <div class="range-dual-input">
+                    <input type="number" step="5" class="range-num-input" id="rule_typing_punct_0" data-rules-path="typing.punctuation_pause_ms.0" value="120" />
+                    <span class="range-dash">—</span>
+                    <input type="number" step="5" class="range-num-input" id="rule_typing_punct_1" data-rules-path="typing.punctuation_pause_ms.1" value="280" />
+                  </div>
+                </div>
+                <div class="subpage-row">
+                  <span class="env-key-label">word_pause_ms [min, max]</span>
+                  <div class="range-dual-input">
+                    <input type="number" step="5" class="range-num-input" id="rule_typing_word_0" data-rules-path="typing.word_pause_ms.0" value="35" />
+                    <span class="range-dash">—</span>
+                    <input type="number" step="5" class="range-num-input" id="rule_typing_word_1" data-rules-path="typing.word_pause_ms.1" value="110" />
+                  </div>
+                </div>
+                <label class="subpage-row" for="rule_typing_save_clipboard">
+                  <span class="env-key-label">save_to_clipboard</span>
+                  <input type="checkbox" id="rule_typing_save_clipboard" class="linear-switch" data-rules-path="typing.save_to_clipboard" />
+                </label>
+              </div>
             </div>
-            <p class="credentials-note">Rules customize mouse kinematics, OCR parsing thresholds, and device capture storage.</p>
+            <p class="credentials-note">Rules customize mouse kinematics, OCR parsing thresholds, device capture storage, and natural typing.</p>
+
+            <!-- Floating Rules Visualizer -->
+            <aside id="rulesVisualizer" class="rules-viz-card" aria-label="Live Rules Visualizer">
+              <svg class="rules-viz-branch-svg" viewBox="0 0 320 270" preserveAspectRatio="none" aria-hidden="true">
+                <path class="config-branch-fill" d="M 312,9 C 266,6 226,12 182,8 C 136,5 96,11 54,9 C 35,8 21,9 15,13 C 10,16 9,23 9,36 C 8,88 12,140 7,188 C 5,220 10,244 6,258 C 5,263 10,266 17,265 C 79,261 131,267 187,263 C 239,260 279,266 312,262 C 309,212 314,132 311,78 C 309,46 314,26 312,9 Z" />
+                <path class="config-branch-line" d="M 312,9 C 266,6 226,12 182,8 C 136,5 96,11 54,9 C 35,8 21,9 15,13 C 10,16 9,23 9,36 C 8,88 12,140 7,188 C 5,220 10,244 6,258 C 5,263 10,266 17,265 C 79,261 131,267 187,263 C 239,260 279,266 312,262 C 309,212 314,132 311,78 C 309,46 314,26 312,9 Z" />
+                <path class="config-branch-twig" d="M 168,8 C 175,4 181,2 189,0 M 68,264 C 74,268 79,271 86,272" />
+              </svg>
+
+              <div class="rules-viz-inner">
+                <div class="rules-viz-header">
+                  <div class="viz-domain-tabs" role="tablist" aria-label="Visualizer domain">
+                    <button type="button" class="viz-tab-btn active" data-viz-domain="mouse">Mouse</button>
+                    <button type="button" class="viz-tab-btn" data-viz-domain="typing">Typing</button>
+                  </div>
+                  <button type="button" id="btnHideRulesViz" class="rules-viz-hide-btn" title="Hide preview" aria-label="Hide preview">×</button>
+                </div>
+
+                <div class="viz-sub-tabs" id="vizSubMouse">
+                  <button type="button" class="viz-sub-btn active" data-viz-sub="curve">Curve</button>
+                  <button type="button" class="viz-sub-btn" data-viz-sub="anim">Animation</button>
+                </div>
+
+                <div class="viz-sub-tabs hidden" id="vizSubTyping">
+                  <button type="button" class="viz-sub-btn active" data-viz-sub="wave">Wave</button>
+                  <button type="button" class="viz-sub-btn" data-viz-sub="text">Live Text</button>
+                </div>
+
+                <div class="rules-viz-stage">
+                  <canvas id="rulesVizCanvas" class="rules-viz-canvas" width="280" height="168"></canvas>
+                  <div id="rulesVizTextWrap" class="rules-viz-text-wrap hidden">
+                    <div class="rules-viz-text-top">
+                      <span class="rules-viz-live-badge" id="rulesVizLiveWpm">-- WPM</span>
+                      <span class="rules-viz-mistake-tag" id="rulesVizMistakeTag"></span>
+                    </div>
+                    <div class="rules-viz-text-box" id="rulesVizTextBox">
+                      <span id="rulesVizTextOutput"></span><span class="rules-viz-caret" aria-hidden="true"></span>
+                    </div>
+                  </div>
+                  <button type="button" id="btnReplayRulesViz" class="rules-viz-replay-btn hidden" title="Replay preview" aria-label="Replay preview">↻</button>
+                </div>
+
+                <div class="rules-viz-meta" id="rulesVizMeta">0.28–0.45s · 20–80 steps · curve 20–80px</div>
+              </div>
+            </aside>
           </div>
 
           <!-- TAB 3: Bindings -->
@@ -754,6 +855,21 @@
                       <span class="hotkey-val">O</span>
                     </button>
                     <button type="button" class="hotkey-clear-btn" data-clear-hotkey="copy_key" title="Disable local key/mouse binding">×</button>
+                  </div>
+                </div>
+
+                <div class="subpage-row hotkey-row" data-action-key="type_key">
+                  <div class="hotkey-label-block">
+                    <span class="hotkey-title">Type Key</span>
+                    <span class="hotkey-code">type_key</span>
+                  </div>
+                  <div class="hotkey-controls-cluster">
+                    <button type="button" class="ext-trigger-chip" data-ext-direct="type_key" title="Enable local Wi-Fi Direct button">Direct</button>
+                    <button type="button" class="ext-trigger-chip" data-ext-server="type_key" title="Enable Cloud Server Relay button">Server</button>
+                    <button type="button" class="hotkey-pill-btn" data-action-key="type_key" title="Click to rebind (press keyboard or click mouse button)">
+                      <span class="hotkey-val">T</span>
+                    </button>
+                    <button type="button" class="hotkey-clear-btn" data-clear-hotkey="type_key" title="Disable local key/mouse binding">×</button>
                   </div>
                 </div>
 

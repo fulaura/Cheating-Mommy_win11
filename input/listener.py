@@ -33,8 +33,11 @@ def start_global_listener(
     on_copy: Callable[[str], None] | Callable[[], None],
     on_info: Callable[[str], None] | Callable[[], None],
     on_context: Callable[[str], None] | Callable[[], None] | None = None,
+    on_type: Callable[[str], None] | Callable[[], None] | None = None,
     on_exit: Callable[[], None],
     commands_enabled_getter: Callable[[], bool],
+    is_typing_getter: Callable[[], bool] | None = None,
+    on_cancel_typing: Callable[[], bool] | None = None,
     debug: bool = False,
 ) -> CompositeListener:
     b_toggle = HotkeyBinding(hotkeys_cfg.get("toggle_commands"), "l")
@@ -43,6 +46,7 @@ def start_global_listener(
     b_copy = HotkeyBinding(hotkeys_cfg.get("copy_key"), "o")
     b_info = HotkeyBinding(hotkeys_cfg.get("info_key"), "i")
     b_context = HotkeyBinding(hotkeys_cfg.get("context_key"), ";")
+    b_type = HotkeyBinding(hotkeys_cfg.get("type_key"), "t")
 
     click_tracker = ClickTracker(max_interval=0.45)
 
@@ -83,6 +87,10 @@ def start_global_listener(
             print(f"{b_context} is pressed", flush=True)
             if on_context:
                 _invoke(on_context, str(b_context))
+        elif b_type.matches(trigger, mods):
+            print(f"{b_type} is pressed", flush=True)
+            if on_type:
+                _invoke(on_type, str(b_type))
 
     def on_key_press(key: keyboard.Key | keyboard.KeyCode) -> bool | None:
         char = getattr(key, "char", None)
@@ -91,6 +99,11 @@ def start_global_listener(
             print("Ctrl+Q pressed, exiting...", flush=True)
             on_exit()
             return False
+
+        if is_typing_getter and is_typing_getter():
+            if key == keyboard.Key.esc and on_cancel_typing:
+                on_cancel_typing()
+            return
 
         norm = normalize_key(key)
         if norm:
@@ -118,7 +131,7 @@ def start_global_listener(
     mouse_listener.start()
 
     print(
-        f"Hotkeys loaded: answer={b_answer} | copy={b_copy} | info={b_info} | context={b_context} | toggle={b_toggle} | window={b_window}",
+        f"Hotkeys loaded: answer={b_answer} | copy={b_copy} | type={b_type} | info={b_info} | context={b_context} | toggle={b_toggle} | window={b_window}",
         flush=True,
     )
     print(f"Listening globally for toggle '{b_toggle}' (Ctrl+C or Ctrl+Q to exit)...", flush=True)

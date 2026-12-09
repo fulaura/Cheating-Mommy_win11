@@ -35,6 +35,8 @@ class AppContext:
     ui: Any = None
     busy_lock: threading.Lock = field(default_factory=threading.Lock)
     busy: bool = False
+    typing_active: threading.Event = field(default_factory=threading.Event)
+    typing_cancel: threading.Event = field(default_factory=threading.Event)
     last_screen_hash: str | None = None
     last_ocr_results: list[Any] | None = None
     last_crop_bbox: tuple[int, int, int, int] | None = None
@@ -95,8 +97,17 @@ class AppContext:
         self.executor.submit(_runner)
         return True
 
+    def cancel_typing(self) -> bool:
+        """Signals active natural typing to stop immediately."""
+        if self.typing_active.is_set():
+            self.typing_cancel.set()
+            return True
+        return False
+
     def toggle_commands(self) -> bool:
         self.commands_enabled = not self.commands_enabled
+        if not self.commands_enabled:
+            self.cancel_typing()
         state = "enabled" if self.commands_enabled else "disabled"
         print(f"commands {state}", flush=True)
         if self.ui and hasattr(self.ui, "on_commands_toggle"):

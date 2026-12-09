@@ -567,7 +567,7 @@ class LauncherApi:
         try:
             cfg = load_config()
 
-            for key in ["mouse", "ocr", "hotkeys", "ui", "hint", "context_window", "device", "external_triggers"]:
+            for key in ["mouse", "ocr", "hotkeys", "typing", "ui", "hint", "context_window", "device", "external_triggers"]:
                 if key in data and isinstance(data[key], dict):
                     cfg.setdefault(key, {})
                     cfg[key].update(data[key])

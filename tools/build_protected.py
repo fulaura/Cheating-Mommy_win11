@@ -47,6 +47,7 @@ CYTHON_TARGETS: tuple[str, ...] = (
     "input/click_tracker.py",
     "input/external_triggers.py",
     "input/listener.py",
+    "input/typer.py",
     "ui/context_window.py",
     "ui/overlay.py",
     "ui/qr_popup.py",

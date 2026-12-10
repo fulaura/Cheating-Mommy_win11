@@ -12,7 +12,7 @@ from core.logger import PerfTimer, is_debug_enabled
 from core.security import enforce_runtime_security
 from input.external_triggers import ExternalTriggerManager
 from input.listener import start_global_listener
-from input.typer import type_text_natural
+from input.typer import type_text_guided, type_text_natural
 from server.engine import solve_quiz, warmup_ai_connection
 from server.prompts import DEFAULT_CP_PROMPT, DEFAULT_TYPE_PROMPT
 from server.schemas import normalize_correct_options
@@ -227,19 +227,34 @@ def action_ai_type(ctx: AppContext) -> None:
     if bool(typing_cfg.get("save_to_clipboard", False)):
         copy_to_clipboard(text)
 
-    ctx.log(f"Typing ({len(text)} chars)...")
+    guided = bool(typing_cfg.get("guided_typing", False))
+    if guided:
+        ctx.log(f"Guided typing ({len(text)} chars, Esc to cancel)")
+    else:
+        ctx.log(f"Typing ({len(text)} chars)...")
+
     ctx.typing_cancel.clear()
     ctx.typing_active.set()
     try:
-        completed = type_text_natural(
-            text,
-            typing_cfg=typing_cfg,
-            cancel_event=ctx.typing_cancel,
-        )
+        if guided:
+            completed = type_text_guided(
+                text,
+                typing_cfg=typing_cfg,
+                cancel_event=ctx.typing_cancel,
+            )
+        else:
+            completed = type_text_natural(
+                text,
+                typing_cfg=typing_cfg,
+                cancel_event=ctx.typing_cancel,
+            )
     finally:
         ctx.typing_active.clear()
 
-    ctx.log("Typed answer" if completed else "Typing cancelled")
+    if guided:
+        ctx.log("Guided typing done" if completed else "Guided typing cancelled")
+    else:
+        ctx.log("Typed answer" if completed else "Typing cancelled")
 
 
 def main() -> int:
@@ -348,6 +363,7 @@ def main() -> int:
         on_exit=_do_exit,
         commands_enabled_getter=lambda: ctx.commands_enabled,
         is_typing_getter=lambda: ctx.typing_active.is_set(),
+        is_context_open_getter=ui.is_context_window_open,
         on_cancel_typing=ctx.cancel_typing,
         debug=args.debug,
     )
@@ -369,6 +385,7 @@ def main() -> int:
         ui_root=ui.root,
         action_handlers=action_handlers,
         commands_enabled_getter=lambda: ctx.commands_enabled,
+        is_context_open_getter=ui.is_context_window_open,
     )
     ext_triggers.start()
 

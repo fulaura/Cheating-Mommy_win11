@@ -3,6 +3,7 @@ from __future__ import annotations
 import ctypes
 import math
 import os
+import queue
 import random
 import threading
 import time
@@ -21,7 +22,21 @@ MAPVK_VK_TO_VSC = 0
 VK_BACK = 0x08
 VK_TAB = 0x09
 VK_RETURN = 0x0D
+VK_SHIFT = 0x10
+VK_CONTROL = 0x11
+VK_MENU = 0x12
+VK_CAPITAL = 0x14
+VK_ESCAPE = 0x1B
+VK_LWIN = 0x5B
+VK_RWIN = 0x5C
 VK_LSHIFT = 0xA0
+
+WH_KEYBOARD_LL = 13
+WM_KEYDOWN = 0x0100
+WM_KEYUP = 0x0101
+WM_SYSKEYDOWN = 0x0104
+WM_SYSKEYUP = 0x0105
+WM_QUIT = 0x0012
 
 SCAN_BACK = 0x0E
 SCAN_TAB = 0x0F
@@ -29,6 +44,30 @@ SCAN_RETURN = 0x1C
 SCAN_LSHIFT = 0x2A
 
 SYNTHETIC_EXTRA_INFO = 0x434D5459
+
+_PASSTHROUGH_VKS: frozenset[int] = frozenset(
+    {
+        VK_SHIFT,
+        VK_CONTROL,
+        VK_MENU,
+        VK_CAPITAL,
+        VK_LWIN,
+        VK_RWIN,
+        0x5D,  # VK_APPS
+        0x90,  # VK_NUMLOCK
+        0x91,  # VK_SCROLL
+        0xA0,  # VK_LSHIFT
+        0xA1,  # VK_RSHIFT
+        0xA2,  # VK_LCONTROL
+        0xA3,  # VK_RCONTROL
+        0xA4,  # VK_LMENU
+        0xA5,  # VK_RMENU
+        0x2D,  # VK_INSERT
+        0x2E,  # VK_DELETE
+        *range(0x21, 0x29),  # PageUp, PageDown, End, Home, Arrows
+        *range(0x70, 0x88),  # F1-F24
+    }
+)
 
 _QWERTY_NEIGHBORS: dict[str, str] = {
     "a": "qwsz",
@@ -137,9 +176,29 @@ if os.name == "nt":
             ("type", ctypes.wintypes.DWORD),
             ("union", _INPUT_UNION),
         ]
+
+    class _KBDLLHOOKSTRUCT(ctypes.Structure):
+        _fields_ = [
+            ("vkCode", ctypes.wintypes.DWORD),
+            ("scanCode", ctypes.wintypes.DWORD),
+            ("flags", ctypes.wintypes.DWORD),
+            ("time", ctypes.wintypes.DWORD),
+            ("dwExtraInfo", ULONG_PTR),
+        ]
+
+    _LRESULT = ctypes.c_ssize_t
+    _LOWLEVEL_KB_PROC = ctypes.WINFUNCTYPE(
+        _LRESULT,
+        ctypes.c_int,
+        ctypes.wintypes.WPARAM,
+        ctypes.wintypes.LPARAM,
+    )
 else:
     class _INPUT(ctypes.Structure):  # pragma: no cover - non-Windows placeholder
         _fields_ = [("type", ctypes.c_uint32)]
+
+    class _KBDLLHOOKSTRUCT(ctypes.Structure):  # pragma: no cover - non-Windows placeholder
+        _fields_ = [("vkCode", ctypes.c_uint32)]
 
 
 _USER32: Any = None
@@ -180,6 +239,58 @@ def _get_user32() -> Any:
         ctypes.wintypes.HKL,
     ]
     u32.MapVirtualKeyExW.restype = ctypes.wintypes.UINT
+
+    u32.GetAsyncKeyState.argtypes = [ctypes.c_int]
+    u32.GetAsyncKeyState.restype = ctypes.c_short
+
+    u32.GetKeyState.argtypes = [ctypes.c_int]
+    u32.GetKeyState.restype = ctypes.c_short
+
+    u32.SetWindowsHookExW.argtypes = [
+        ctypes.c_int,
+        _LOWLEVEL_KB_PROC,
+        ctypes.wintypes.HINSTANCE,
+        ctypes.wintypes.DWORD,
+    ]
+    u32.SetWindowsHookExW.restype = ctypes.wintypes.HANDLE
+
+    u32.UnhookWindowsHookEx.argtypes = [ctypes.wintypes.HANDLE]
+    u32.UnhookWindowsHookEx.restype = ctypes.wintypes.BOOL
+
+    u32.CallNextHookEx.argtypes = [
+        ctypes.wintypes.HANDLE,
+        ctypes.c_int,
+        ctypes.wintypes.WPARAM,
+        ctypes.wintypes.LPARAM,
+    ]
+    u32.CallNextHookEx.restype = _LRESULT
+
+    u32.GetMessageW.argtypes = [
+        ctypes.POINTER(ctypes.wintypes.MSG),
+        ctypes.wintypes.HWND,
+        ctypes.wintypes.UINT,
+        ctypes.wintypes.UINT,
+    ]
+    u32.GetMessageW.restype = ctypes.wintypes.BOOL
+
+    u32.PostThreadMessageW.argtypes = [
+        ctypes.wintypes.DWORD,
+        ctypes.wintypes.UINT,
+        ctypes.wintypes.WPARAM,
+        ctypes.wintypes.LPARAM,
+    ]
+    u32.PostThreadMessageW.restype = ctypes.wintypes.BOOL
+
+    u32.SetTimer.argtypes = [
+        ctypes.wintypes.HWND,
+        ctypes.c_size_t,
+        ctypes.wintypes.UINT,
+        ctypes.c_void_p,
+    ]
+    u32.SetTimer.restype = ctypes.c_size_t
+
+    u32.KillTimer.argtypes = [ctypes.wintypes.HWND, ctypes.c_size_t]
+    u32.KillTimer.restype = ctypes.wintypes.BOOL
 
     _USER32 = u32
     return _USER32
@@ -268,27 +379,30 @@ def _send_char(
 
     if os.name == "nt" and hkl is not None and len(ch) == 1 and ord(ch) <= 0xFFFF:
         u32 = _get_user32()
-        res = int(u32.VkKeyScanExW(ch, hkl))
-        if res != -1:
-            vk = res & 0xFF
-            shift_state = (res >> 8) & 0xFF
-            if shift_state in (0, 1):
-                scan = int(u32.MapVirtualKeyExW(vk, MAPVK_VK_TO_VSC, hkl))
-                if scan > 0:
-                    if shift_state == 0:
-                        return _tap_vk(vk, scan, dwell_s, cancel_event)
+        phys_shift = bool(int(u32.GetAsyncKeyState(VK_SHIFT)) & 0x8000)
+        caps_on = ch.isalpha() and bool(int(u32.GetKeyState(VK_CAPITAL)) & 1)
+        if not phys_shift and not caps_on:
+            res = int(u32.VkKeyScanExW(ch, hkl))
+            if res != -1:
+                vk = res & 0xFF
+                shift_state = (res >> 8) & 0xFF
+                if shift_state in (0, 1):
+                    scan = int(u32.MapVirtualKeyExW(vk, MAPVK_VK_TO_VSC, hkl))
+                    if scan > 0:
+                        if shift_state == 0:
+                            return _tap_vk(vk, scan, dwell_s, cancel_event)
 
-                    _send_inputs([_make_key_input(VK_LSHIFT, SCAN_LSHIFT, 0)])
-                    try:
-                        if _sleep_cancelable(random.uniform(0.012, 0.030), cancel_event):
-                            return False
-                        ok = _tap_vk(vk, scan, dwell_s, cancel_event)
-                        if not ok:
-                            return False
-                        _sleep_cancelable(random.uniform(0.008, 0.020), cancel_event)
-                        return True
-                    finally:
-                        _send_inputs([_make_key_input(VK_LSHIFT, SCAN_LSHIFT, KEYEVENTF_KEYUP)])
+                        _send_inputs([_make_key_input(VK_LSHIFT, SCAN_LSHIFT, 0)])
+                        try:
+                            if _sleep_cancelable(random.uniform(0.012, 0.030), cancel_event):
+                                return False
+                            ok = _tap_vk(vk, scan, dwell_s, cancel_event)
+                            if not ok:
+                                return False
+                            _sleep_cancelable(random.uniform(0.008, 0.020), cancel_event)
+                            return True
+                        finally:
+                            _send_inputs([_make_key_input(VK_LSHIFT, SCAN_LSHIFT, KEYEVENTF_KEYUP)])
 
     return _send_unicode_char(ch, dwell_s, cancel_event)
 
@@ -561,3 +675,184 @@ def type_text_natural(
         idx += 1
 
     return True
+
+
+class GuidedTypingSession:
+    """Tracks character progress and physical key suppression during guided typing."""
+
+    def __init__(self, text: str) -> None:
+        normalized = (text or "").replace("\r\n", "\n").replace("\r", "\n")
+        self.chars: list[str] = list(normalized)
+        self.idx: int = 0
+        self.cancelled: bool = False
+        self.suppressed_vks: set[int] = set()
+
+    def is_complete(self) -> bool:
+        return self.idx >= len(self.chars)
+
+    def pop_next_char(self) -> str | None:
+        if self.idx >= len(self.chars):
+            return None
+        ch = self.chars[self.idx]
+        self.idx += 1
+        return ch
+
+    def step_back(self) -> None:
+        if self.idx > 0:
+            self.idx -= 1
+
+    def classify_key_event(
+        self,
+        msg: int,
+        vk: int,
+        extra_info: int,
+        ctrl_alt_win_held: bool,
+    ) -> tuple[bool, str | None]:
+        """Returns (should_suppress, action) for a low-level keyboard event."""
+        if extra_info == SYNTHETIC_EXTRA_INFO:
+            return (False, None)
+
+        if msg in (WM_KEYUP, WM_SYSKEYUP):
+            if vk in self.suppressed_vks:
+                self.suppressed_vks.discard(vk)
+                return (True, None)
+            return (False, None)
+
+        if msg not in (WM_KEYDOWN, WM_SYSKEYDOWN):
+            return (False, None)
+
+        if vk == VK_ESCAPE:
+            self.suppressed_vks.add(vk)
+            self.cancelled = True
+            return (True, "cancel")
+
+        if ctrl_alt_win_held or vk in _PASSTHROUGH_VKS:
+            return (False, None)
+
+        if vk == VK_BACK:
+            return (False, "back")
+
+        self.suppressed_vks.add(vk)
+        return (True, "step")
+
+
+def type_text_guided(
+    text: str,
+    *,
+    typing_cfg: dict[str, Any] | None = None,
+    cancel_event: threading.Event | None = None,
+    _send_char_fn: Callable[[str, int | None, float, threading.Event | None], bool] | None = None,
+) -> bool:
+    """
+    Ignores physical key presses (except Esc to cancel, Backspace to step back,
+    and modifier/navigation shortcuts) and emits the next correct character on
+    each keypress until complete. Returns True if finished, False if cancelled.
+    """
+    session = GuidedTypingSession(text)
+    if session.is_complete():
+        return True
+
+    if os.name != "nt":
+        return False
+
+    u32 = _get_user32()
+    kernel32 = ctypes.windll.kernel32
+    kernel32.GetCurrentThreadId.argtypes = []
+    kernel32.GetCurrentThreadId.restype = ctypes.wintypes.DWORD
+
+    action_q: queue.Queue[str] = queue.Queue()
+    ready_ev = threading.Event()
+    stop_ev = threading.Event()
+    hook_state: dict[str, Any] = {"tid": 0, "ok": False}
+
+    def _hook_thread() -> None:
+        hook_state["tid"] = int(kernel32.GetCurrentThreadId())
+
+        def _proc(n_code: int, w_param: int, l_param: int) -> int:
+            if n_code >= 0 and l_param:
+                info = ctypes.cast(l_param, ctypes.POINTER(_KBDLLHOOKSTRUCT)).contents
+                msg = int(w_param)
+                vk = int(info.vkCode)
+                extra = int(info.dwExtraInfo)
+                mod_held = bool(
+                    (int(u32.GetAsyncKeyState(VK_CONTROL)) & 0x8000)
+                    or (int(u32.GetAsyncKeyState(VK_MENU)) & 0x8000)
+                    or (int(u32.GetAsyncKeyState(VK_LWIN)) & 0x8000)
+                    or (int(u32.GetAsyncKeyState(VK_RWIN)) & 0x8000)
+                )
+                suppress, act = session.classify_key_event(msg, vk, extra, mod_held)
+                if act is not None:
+                    action_q.put(act)
+                if suppress:
+                    return 1
+            return int(u32.CallNextHookEx(None, n_code, w_param, l_param))
+
+        cb_ref = _LOWLEVEL_KB_PROC(_proc)
+        hhook = u32.SetWindowsHookExW(WH_KEYBOARD_LL, cb_ref, None, 0)
+        timer_id = u32.SetTimer(None, 0, 80, None) if hhook else 0
+        hook_state["ok"] = bool(hhook)
+        ready_ev.set()
+
+        if not hhook:
+            return
+
+        msg_buf = ctypes.wintypes.MSG()
+        try:
+            while not stop_ev.is_set() and not (cancel_event and cancel_event.is_set()):
+                ret = int(u32.GetMessageW(ctypes.byref(msg_buf), None, 0, 0))
+                if ret <= 0:
+                    break
+        finally:
+            if timer_id:
+                u32.KillTimer(None, timer_id)
+            u32.UnhookWindowsHookEx(hhook)
+            del cb_ref
+
+    worker = threading.Thread(target=_hook_thread, name="cm_guided_kb", daemon=True)
+    worker.start()
+    ready_ev.wait(timeout=2.0)
+
+    if not hook_state["ok"]:
+        stop_ev.set()
+        return False
+
+    send_fn = _send_char_fn or _send_char
+    completed = False
+
+    try:
+        while not (cancel_event and cancel_event.is_set()):
+            try:
+                act = action_q.get(timeout=0.1)
+            except queue.Empty:
+                continue
+
+            if act == "cancel":
+                completed = False
+                break
+            if act == "back":
+                session.step_back()
+                continue
+            if act == "step":
+                ch = session.pop_next_char()
+                if ch is None:
+                    completed = True
+                    break
+                hkl = None if _send_char_fn is not None else _get_foreground_hkl()
+                dwell_s = random.uniform(0.015, 0.032)
+                if not send_fn(ch, hkl, dwell_s, cancel_event):
+                    completed = False
+                    break
+                if session.is_complete():
+                    completed = True
+                    break
+    finally:
+        stop_ev.set()
+        tid = int(hook_state.get("tid") or 0)
+        if tid:
+            try:
+                u32.PostThreadMessageW(tid, WM_QUIT, 0, 0)
+            except Exception:
+                pass
+        worker.join(timeout=1.0)
+
+    return completed

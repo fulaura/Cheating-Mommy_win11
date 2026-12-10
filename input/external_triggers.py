@@ -447,11 +447,13 @@ class ExternalTriggerManager:
         ui_root: Any,
         action_handlers: dict[str, Callable[[], None]],
         commands_enabled_getter: Callable[[], bool],
+        is_context_open_getter: Callable[[], bool] | None = None,
     ) -> None:
         self.ctx = ctx
         self.ui_root = ui_root
         self.action_handlers = action_handlers
         self.commands_enabled_getter = commands_enabled_getter
+        self.is_context_open_getter = is_context_open_getter
         self.direct_server: DirectTriggerServer | None = None
         self.server_client: ServerTriggerClient | None = None
         self.qr_popup: Any = None
@@ -465,6 +467,8 @@ class ExternalTriggerManager:
         self._server_url = cfg["server_url"]
 
     def _dispatch_action(self, action: str) -> tuple[bool, str]:
+        if self.is_context_open_getter and self.is_context_open_getter():
+            return False, "Context window is open"
         handler = self.action_handlers.get(action)
         if not handler:
             return False, f"Unsupported action '{action}'"

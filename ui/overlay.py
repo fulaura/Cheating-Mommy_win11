@@ -198,7 +198,7 @@ class OverlayWindow:
             pass
 
     def is_context_window_open(self) -> bool:
-        return bool(self.context_window and self.context_window.is_visible())
+        return bool(self.context_window and self.context_window.is_open())
 
     def open_context_dialog(
         self,
@@ -207,6 +207,9 @@ class OverlayWindow:
         on_apply: Callable[[str], None] | None = None,
         on_reset: Callable[[], None] | None = None,
     ) -> None:
+        if self.context_window:
+            self.context_window._is_visible = True
+
         def _do_open():
             if self.context_window:
                 self.context_window.show(current_text, on_apply=on_apply, on_reset=on_reset)

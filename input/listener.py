@@ -37,6 +37,7 @@ def start_global_listener(
     on_exit: Callable[[], None],
     commands_enabled_getter: Callable[[], bool],
     is_typing_getter: Callable[[], bool] | None = None,
+    is_context_open_getter: Callable[[], bool] | None = None,
     on_cancel_typing: Callable[[], bool] | None = None,
     debug: bool = False,
 ) -> CompositeListener:
@@ -57,6 +58,9 @@ def start_global_listener(
             cb()
 
     def _handle_trigger(trigger: str) -> None:
+        if is_context_open_getter and is_context_open_getter():
+            return
+
         mods = get_active_modifiers()
         if debug:
             print(f"[hotkey debug] trigger='{trigger}', mods={mods}", flush=True)

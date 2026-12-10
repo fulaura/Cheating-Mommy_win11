@@ -82,6 +82,7 @@ def default_config() -> dict[str, Any]:
             "word_mistake_rate": 0.06,
             "punctuation_pause_ms": [120, 280],
             "word_pause_ms": [35, 110],
+            "guided_typing": False,
             "save_to_clipboard": False,
         },
         "ui": {

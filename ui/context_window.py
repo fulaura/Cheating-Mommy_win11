@@ -55,6 +55,10 @@ class ContextWindow:
         self.on_reset: Callable[[], None] | None = None
         self._is_visible: bool = False
 
+    def is_open(self) -> bool:
+        """Thread-safe visibility check safe to call from input listener threads."""
+        return bool(self._is_visible)
+
     def is_visible(self) -> bool:
         if self.top is None or not self._is_visible:
             return False
@@ -283,6 +287,7 @@ class ContextWindow:
         self.top.protocol("WM_DELETE_WINDOW", self.hide)
         self.top.bind("<Escape>", lambda e: self.hide())
         self.top.bind("<Control-Return>", lambda e: self._on_apply_clicked())
+        self.top.bind("<Destroy>", lambda e: setattr(self, "_is_visible", False) if e.widget is self.top else None)
 
     def _on_apply_clicked(self) -> None:
         val = ""

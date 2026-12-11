@@ -1,0 +1,91 @@
+{
+  "mouse": {
+    "smooth": true,
+    "duration": 0.18,
+    "steps": 20,
+    "curve_strength": 0.0,
+    "speed": 0.0,
+    "path_mode": "direct",
+    "jitter": 0.0
+  },
+  "ocr": {
+    "lang": "rus+eng",
+    "config": "",
+    "mode": "chunk",
+    "x_thresh": 20,
+    "y_thresh": 4,
+    "group_y_thresh": 35,
+    "crop_bbox": [],
+    "crop_clamp": true
+  },
+  "hotkeys": {
+    "toggle_commands": "l",
+    "window_visibility": "k",
+    "turned_on_by_default": true,
+    "visible_by_default": true,
+    "answer_key": "p",
+    "copy_key": "o",
+    "info_key": "i",
+    "context_key": ";",
+    "type_key": "t"
+  },
+  "typing": {
+    "wpm": [
+      120,
+      200
+    ],
+    "dwell_ms": [
+      40,
+      85
+    ],
+    "typo_rate": 0.015,
+    "word_mistake_rate": 0.06,
+    "punctuation_pause_ms": [
+      120,
+      280
+    ],
+    "word_pause_ms": [
+      35,
+      110
+    ],
+    "guided_typing": false,
+    "save_to_clipboard": false
+  },
+  "ui": {
+    "window_pos": "mouse",
+    "window_size": [
+      420,
+      260
+    ],
+    "transparency": 1.0,
+    "background_color": "#111111",
+    "border_color": "#2a2a2a",
+    "border_thickness": 2,
+    "header_visible": true,
+    "logs": {
+      "history_max": 10,
+      "size": 11,
+      "text_color": "#ffffff",
+      "action_log": true,
+      "input": true
+    },
+    "hint": {
+      "visible": true,
+      "color": "#888888",
+      "size": 9
+    },
+    "context_window": {
+      "rectangle_opacity": 0.35,
+      "rectangle_thickness": 1,
+      "button_size": 9,
+      "button_opacity": 0.8
+    }
+  },
+  "device": {
+    "active": true,
+    "save_photo": true,
+    "save_dir": "device/captures",
+    "save_session_log": "device/logs",
+    "device_context": ""
+  }
+}

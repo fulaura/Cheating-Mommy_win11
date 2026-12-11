@@ -862,6 +862,20 @@ def compile_update_credentials_tool(repo_root: Path, dev_key_hash: str) -> None:
     subprocess.run(cmd, cwd=str(repo_root), check=True)
 
 
+def write_clean_default_config(repo_root: Path, dist_dir: Path) -> Path:
+    """Writes a clean default config_default.json into dist/ for installer packaging."""
+    repo_str = str(repo_root)
+    if repo_str not in sys.path:
+        sys.path.insert(0, repo_str)
+    from core.config import default_config
+
+    dist_dir.mkdir(parents=True, exist_ok=True)
+    out_path = dist_dir / "config_default.json"
+    out_path.write_text(json.dumps(default_config(), indent=2) + "\n", encoding="utf-8")
+    print(f"      [Build] Exported clean installer defaults -> {out_path.name}", flush=True)
+    return out_path
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build hardened Cheating Mommy binaries.")
     parser.add_argument("--app-name", default="Cheating Mommy", help="Target application name.")
@@ -895,6 +909,7 @@ def main() -> int:
 
     print("[6/6] Packaging executables via PyInstaller...", flush=True)
     build_executables(stage_dir, dist_dir, work_dir, args.app_name, hidden_imports)
+    write_clean_default_config(repo_root, dist_dir)
 
     print("\n[OK] Protected build completed successfully!", flush=True)
     return 0

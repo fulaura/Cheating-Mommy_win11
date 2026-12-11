@@ -1,6 +1,9 @@
 #include <windows.h>
 #include <wincrypt.h>
+#include <algorithm>
 #include <cctype>
+#include <cstdint>
+#include <cstdio>
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -27,7 +30,10 @@ static const std::string EFFECTIVE_BAKED_HASH = "";
 #endif
 
 static const std::string ENTROPY_SALT = "CheatingMommy::Credentials::v2";
+static const std::string PORTABLE_SALT = "CheatingMommy::Portable::v2|";
 static const std::string MAGIC_HEADER = "ENC:v1:";
+static const std::string PORTABLE_MAGIC_HEADER = "ENC:v2:";
+static const std::string PORTABLE_FLAG_NAME = "portable.flag";
 
 std::string b64_encode(const BYTE* data, DWORD len) {
     if (!data || len == 0) return "";
@@ -114,30 +120,280 @@ std::string dpapi_decrypt(const std::string& ciphertext) {
     return std::string(reinterpret_cast<const char*>(raw.data()), raw.size());
 }
 
-std::filesystem::path appdata_dir() {
+std::vector<BYTE> sha256_raw(const std::vector<BYTE>& input) {
+    std::vector<BYTE> out;
+    HCRYPTPROV hProv = 0;
+    HCRYPTHASH hHash = 0;
+    if (!CryptAcquireContextA(&hProv, nullptr, nullptr, PROV_RSA_AES, CRYPT_VERIFYCONTEXT)) {
+        return out;
+    }
+    if (!CryptCreateHash(hProv, CALG_SHA_256, 0, 0, &hHash)) {
+        CryptReleaseContext(hProv, 0);
+        return out;
+    }
+    if (!input.empty() &&
+        !CryptHashData(hHash, input.data(), static_cast<DWORD>(input.size()), 0)) {
+        CryptDestroyHash(hHash);
+        CryptReleaseContext(hProv, 0);
+        return out;
+    }
+    BYTE hash_bytes[32]{};
+    DWORD hash_len = sizeof(hash_bytes);
+    if (CryptGetHashParam(hHash, HP_HASHVAL, hash_bytes, &hash_len, 0) && hash_len == 32) {
+        out.assign(hash_bytes, hash_bytes + 32);
+    }
+    CryptDestroyHash(hHash);
+    CryptReleaseContext(hProv, 0);
+    return out;
+}
+
+std::vector<BYTE> hmac_sha256_raw(const std::vector<BYTE>& key, const std::vector<BYTE>& msg) {
+    std::vector<BYTE> k = key.size() > 64 ? sha256_raw(key) : key;
+    k.resize(64, 0);
+    std::vector<BYTE> i_pad(64 + msg.size());
+    std::vector<BYTE> o_pad(64 + 32);
+    for (size_t i = 0; i < 64; ++i) {
+        i_pad[i] = k[i] ^ 0x36;
+        o_pad[i] = k[i] ^ 0x5C;
+    }
+    std::copy(msg.begin(), msg.end(), i_pad.begin() + 64);
+    std::vector<BYTE> inner = sha256_raw(i_pad);
+    if (inner.size() != 32) return {};
+    std::copy(inner.begin(), inner.end(), o_pad.begin() + 64);
+    return sha256_raw(o_pad);
+}
+
+std::filesystem::path get_exe_dir() {
     char exe_path[MAX_PATH]{};
     DWORD len = GetModuleFileNameA(nullptr, exe_path, MAX_PATH);
     if (len > 0) {
-        std::filesystem::path exe_dir = std::filesystem::path(exe_path).parent_path();
-        std::vector<std::filesystem::path> hint_paths = {
-            exe_dir / "data_dir.txt",
-            exe_dir.parent_path() / "data_dir.txt",
-        };
-        for (const auto& p : hint_paths) {
-            std::ifstream hint(p);
-            if (!hint) {
-                continue;
-            }
+        return std::filesystem::path(exe_path).parent_path();
+    }
+    return std::filesystem::current_path();
+}
+
+std::string get_drive_root_str(const std::filesystem::path& p) {
+    std::error_code ec;
+    std::filesystem::path abs_p = std::filesystem::absolute(p, ec);
+    std::string root = (ec ? p : abs_p).root_path().string();
+    if (!root.empty() && root.back() != '\\') {
+        root.push_back('\\');
+    }
+    return root;
+}
+
+bool is_removable_drive(const std::filesystem::path& p) {
+    std::string root = get_drive_root_str(p);
+    if (root.empty()) return false;
+    return GetDriveTypeA(root.c_str()) == DRIVE_REMOVABLE;
+}
+
+std::string get_volume_serial_hex(const std::filesystem::path& p) {
+    std::string root = get_drive_root_str(p);
+    if (root.empty()) return "";
+    DWORD serial = 0;
+    if (!GetVolumeInformationA(root.c_str(), nullptr, 0, &serial, nullptr, nullptr, nullptr, 0) || serial == 0) {
+        return "";
+    }
+    char buf[16]{};
+    snprintf(buf, sizeof(buf), "%08X", static_cast<unsigned int>(serial));
+    return std::string(buf);
+}
+
+std::filesystem::path resolve_hinted_dir(const std::string& raw_line, const std::filesystem::path& hint_base) {
+    std::string cleaned = raw_line;
+    while (!cleaned.empty() && (cleaned.front() == '"' || cleaned.front() == '\'' || cleaned.front() == ' ')) {
+        cleaned.erase(cleaned.begin());
+    }
+    while (!cleaned.empty() && (cleaned.back() == '"' || cleaned.back() == '\'' || cleaned.back() == ' ')) {
+        cleaned.pop_back();
+    }
+    if (cleaned.empty()) return {};
+
+    std::filesystem::path hp(cleaned);
+    if (hp.is_relative()) {
+        return (hint_base / hp).lexically_normal();
+    }
+
+    std::error_code ec;
+    std::filesystem::path h_root = hp.root_path();
+    if (std::filesystem::exists(hp, ec) || (!h_root.empty() && std::filesystem::exists(h_root, ec))) {
+        return hp;
+    }
+
+    std::filesystem::path base_abs = std::filesystem::absolute(hint_base, ec);
+    std::string base_drive = base_abs.root_name().string();
+    if (!base_drive.empty()) {
+        std::string rel_tail = hp.relative_path().string();
+        std::filesystem::path swapped = std::filesystem::path(base_drive + "\\") / rel_tail;
+        if (std::filesystem::exists(swapped, ec) || is_removable_drive(hint_base)) {
+            return swapped;
+        }
+    }
+    return hp;
+}
+
+bool is_portable_mode(std::filesystem::path* out_base = nullptr) {
+    std::filesystem::path exe_dir = get_exe_dir();
+    std::vector<std::filesystem::path> bases = {exe_dir, exe_dir.parent_path()};
+    std::error_code ec;
+    for (const auto& base : bases) {
+        if (base.empty()) continue;
+        if (std::filesystem::exists(base / PORTABLE_FLAG_NAME, ec)) {
+            if (out_base) *out_base = base;
+            return true;
+        }
+        std::filesystem::path hint_file = base / "data_dir.txt";
+        std::ifstream hint(hint_file);
+        if (hint) {
             std::string line;
             std::getline(hint, line);
-            while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) {
+            while (!line.empty() && (line.back() == '\r' || line.back() == '\n' || line.back() == ' ')) {
                 line.pop_back();
             }
-            if (!line.empty()) {
-                std::filesystem::create_directories(line);
-                return std::filesystem::path(line);
+            if (!line.empty() && std::filesystem::path(line).is_relative()) {
+                if (out_base) *out_base = base;
+                return true;
             }
         }
+    }
+    if (is_removable_drive(exe_dir)) {
+        if (out_base) *out_base = exe_dir;
+        return true;
+    }
+    return false;
+}
+
+bool derive_portable_keys(const std::string& serial_hex, std::vector<BYTE>& enc_key, std::vector<BYTE>& mac_key) {
+    if (serial_hex.empty()) return false;
+    std::vector<BYTE> seed(PORTABLE_SALT.begin(), PORTABLE_SALT.end());
+    for (char c : serial_hex) {
+        seed.push_back(static_cast<BYTE>(std::toupper(static_cast<unsigned char>(c))));
+    }
+    std::vector<BYTE> master = sha256_raw(seed);
+    if (master.size() != 32) return false;
+    std::vector<BYTE> enc_in = master;
+    enc_in.insert(enc_in.end(), {'e', 'n', 'c'});
+    std::vector<BYTE> mac_in = master;
+    mac_in.insert(mac_in.end(), {'m', 'a', 'c'});
+    enc_key = sha256_raw(enc_in);
+    mac_key = sha256_raw(mac_in);
+    return enc_key.size() == 32 && mac_key.size() == 32;
+}
+
+std::vector<BYTE> xor_keystream(const std::vector<BYTE>& data, const std::vector<BYTE>& enc_key, const std::vector<BYTE>& nonce) {
+    std::vector<BYTE> out(data.size());
+    size_t offset = 0;
+    uint32_t counter = 0;
+    while (offset < data.size()) {
+        std::vector<BYTE> blk_in = enc_key;
+        blk_in.insert(blk_in.end(), nonce.begin(), nonce.end());
+        blk_in.push_back(static_cast<BYTE>((counter >> 24) & 0xFF));
+        blk_in.push_back(static_cast<BYTE>((counter >> 16) & 0xFF));
+        blk_in.push_back(static_cast<BYTE>((counter >> 8) & 0xFF));
+        blk_in.push_back(static_cast<BYTE>(counter & 0xFF));
+        std::vector<BYTE> block = sha256_raw(blk_in);
+        if (block.size() != 32) return {};
+        size_t chunk = (std::min)(block.size(), data.size() - offset);
+        for (size_t i = 0; i < chunk; ++i) {
+            out[offset + i] = data[offset + i] ^ block[i];
+        }
+        offset += chunk;
+        counter++;
+    }
+    return out;
+}
+
+std::string portable_encrypt(const std::string& plaintext, const std::filesystem::path& vol_target) {
+    std::string serial = get_volume_serial_hex(vol_target);
+    if (serial.empty()) return dpapi_encrypt(plaintext);
+    std::vector<BYTE> enc_key, mac_key;
+    if (!derive_portable_keys(serial, enc_key, mac_key)) return dpapi_encrypt(plaintext);
+
+    std::vector<BYTE> nonce(16);
+    HCRYPTPROV hProv = 0;
+    if (!CryptAcquireContextA(&hProv, nullptr, nullptr, PROV_RSA_AES, CRYPT_VERIFYCONTEXT) ||
+        !CryptGenRandom(hProv, 16, nonce.data())) {
+        if (hProv) CryptReleaseContext(hProv, 0);
+        return dpapi_encrypt(plaintext);
+    }
+    CryptReleaseContext(hProv, 0);
+
+    std::vector<BYTE> plain_bytes(plaintext.begin(), plaintext.end());
+    std::vector<BYTE> ct = xor_keystream(plain_bytes, enc_key, nonce);
+
+    std::vector<BYTE> mac_msg(PORTABLE_MAGIC_HEADER.begin(), PORTABLE_MAGIC_HEADER.end());
+    mac_msg.insert(mac_msg.end(), nonce.begin(), nonce.end());
+    mac_msg.insert(mac_msg.end(), ct.begin(), ct.end());
+    std::vector<BYTE> tag = hmac_sha256_raw(mac_key, mac_msg);
+    if (tag.size() != 32) return dpapi_encrypt(plaintext);
+
+    std::vector<BYTE> payload;
+    payload.reserve(16 + ct.size() + 32);
+    payload.insert(payload.end(), nonce.begin(), nonce.end());
+    payload.insert(payload.end(), ct.begin(), ct.end());
+    payload.insert(payload.end(), tag.begin(), tag.end());
+    return PORTABLE_MAGIC_HEADER + b64_encode(payload.data(), static_cast<DWORD>(payload.size()));
+}
+
+std::string portable_decrypt(const std::string& ciphertext, const std::filesystem::path& vol_target) {
+    std::string serial = get_volume_serial_hex(vol_target);
+    if (serial.empty()) return "";
+    std::string encoded = ciphertext.substr(PORTABLE_MAGIC_HEADER.size());
+    while (!encoded.empty() && (encoded.back() == '\r' || encoded.back() == '\n' || encoded.back() == ' ')) {
+        encoded.pop_back();
+    }
+    std::vector<BYTE> raw;
+    if (!b64_decode(encoded, raw) || raw.size() < 48) {
+        return "";
+    }
+    std::vector<BYTE> nonce(raw.begin(), raw.begin() + 16);
+    std::vector<BYTE> ct(raw.begin() + 16, raw.end() - 32);
+    std::vector<BYTE> tag(raw.end() - 32, raw.end());
+
+    std::vector<BYTE> enc_key, mac_key;
+    if (!derive_portable_keys(serial, enc_key, mac_key)) return "";
+
+    std::vector<BYTE> mac_msg(PORTABLE_MAGIC_HEADER.begin(), PORTABLE_MAGIC_HEADER.end());
+    mac_msg.insert(mac_msg.end(), nonce.begin(), nonce.end());
+    mac_msg.insert(mac_msg.end(), ct.begin(), ct.end());
+    std::vector<BYTE> expected = hmac_sha256_raw(mac_key, mac_msg);
+    if (expected.size() != 32) return "";
+    BYTE diff = 0;
+    for (size_t i = 0; i < 32; ++i) {
+        diff |= (expected[i] ^ tag[i]);
+    }
+    if (diff != 0) return "";
+
+    std::vector<BYTE> pt = xor_keystream(ct, enc_key, nonce);
+    return std::string(reinterpret_cast<const char*>(pt.data()), pt.size());
+}
+
+std::filesystem::path appdata_dir() {
+    std::filesystem::path exe_dir = get_exe_dir();
+    std::vector<std::filesystem::path> bases = {exe_dir, exe_dir.parent_path()};
+    for (const auto& base : bases) {
+        if (base.empty()) continue;
+        std::filesystem::path p = base / "data_dir.txt";
+        std::ifstream hint(p);
+        if (!hint) continue;
+        std::string line;
+        std::getline(hint, line);
+        while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) {
+            line.pop_back();
+        }
+        std::filesystem::path resolved = resolve_hinted_dir(line, base);
+        if (!resolved.empty()) {
+            std::filesystem::create_directories(resolved);
+            return resolved;
+        }
+    }
+
+    std::filesystem::path portable_base;
+    if (is_portable_mode(&portable_base)) {
+        std::filesystem::path dir = portable_base / "data";
+        std::filesystem::create_directories(dir);
+        return dir;
     }
 
     const char* appdata = std::getenv("APPDATA");
@@ -186,7 +442,14 @@ void save_kv(const std::string& path, const std::unordered_map<std::string, std:
 
     std::ofstream file_out(path, std::ios::binary | std::ios::trunc);
     if (file_out) {
-        file_out << dpapi_encrypt(out.str());
+        std::filesystem::path p_base;
+        if (is_portable_mode(&p_base)) {
+            std::filesystem::path target(path);
+            std::string serial = get_volume_serial_hex(target);
+            file_out << portable_encrypt(out.str(), serial.empty() ? p_base : target);
+        } else {
+            file_out << dpapi_encrypt(out.str());
+        }
     }
 }
 
@@ -207,7 +470,20 @@ std::unordered_map<std::string, std::string> load_kv(const std::string& path) {
     std::string content((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     in.close();
 
-    std::string decrypted = dpapi_decrypt(content);
+    bool is_v2 = content.size() >= PORTABLE_MAGIC_HEADER.size() &&
+                 content.compare(0, PORTABLE_MAGIC_HEADER.size(), PORTABLE_MAGIC_HEADER) == 0;
+    bool is_v1 = content.size() >= MAGIC_HEADER.size() &&
+                 content.compare(0, MAGIC_HEADER.size(), MAGIC_HEADER) == 0;
+
+    std::string decrypted;
+    if (is_v2) {
+        std::filesystem::path src(source_path);
+        std::filesystem::path fallback_base = get_exe_dir();
+        is_portable_mode(&fallback_base);
+        decrypted = portable_decrypt(content, get_volume_serial_hex(src).empty() ? fallback_base : src);
+    } else {
+        decrypted = dpapi_decrypt(content);
+    }
     std::istringstream iss(decrypted);
     std::string line;
     while (std::getline(iss, line)) {
@@ -221,7 +497,7 @@ std::unordered_map<std::string, std::string> load_kv(const std::string& path) {
     }
 
     bool needs_upgrade = (source_path == legacy) ||
-                         (!content.empty() && content.compare(0, MAGIC_HEADER.size(), MAGIC_HEADER) != 0);
+                         (!content.empty() && !is_v1 && !is_v2);
     if (needs_upgrade) {
         save_kv(path, kv);
         if (source_path == legacy) {

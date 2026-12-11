@@ -1,2 +1,2 @@
 #define AppName "Cheating Mommy"
-#define AppVersion "2.2.1"
+#define AppVersion "2.3.0"

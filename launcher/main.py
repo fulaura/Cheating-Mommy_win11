@@ -13,7 +13,7 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from core.credentials import get_appdata_dir
+from core.credentials import get_appdata_dir, is_portable_mode
 from core.security import enforce_runtime_security
 from launcher.api import LauncherApi
 
@@ -94,7 +94,7 @@ def apply_native_window_styling(api: LauncherApi):
 
     # Apply persisted launcher settings (stealth / taskbar visibility)
     try:
-        saved_settings = api.load_settings()
+        saved_settings = api._load_preferences()
         if saved_settings:
             api.apply_launcher_settings(saved_settings)
     except Exception:
@@ -140,8 +140,13 @@ def run_launcher():
     # Start background thread to apply native styling and icon once HWND is active
     threading.Thread(target=apply_native_window_styling, args=(api,), daemon=True).start()
 
-    # Start pywebview engine
-    webview.start(debug=False)
+    # Start pywebview engine (keep WebView2 cache on USB in portable mode)
+    if is_portable_mode():
+        storage_dir = os.path.join(get_appdata_dir(), "webview_data")
+        os.makedirs(storage_dir, exist_ok=True)
+        webview.start(debug=False, private_mode=False, storage_path=storage_dir)
+    else:
+        webview.start(debug=False)
 
 
 if __name__ == "__main__":
